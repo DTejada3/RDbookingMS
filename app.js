@@ -4552,7 +4552,7 @@
    * Back button / back gesture: closes the open pop-up (with its own Cancel/Close button), then returns from a screen
    * to the menu (the booking form asks first when it has unsaved changes), then "Press back again to exit".
    * Keep this block when updating Index.html. */
-  var SESSION_STORE_KEY = 'bk_session', SESSION_KEEP_DAYS = 7;
+  var SESSION_STORE_KEY = 'bk_session', SESSION_KEEP_DAYS = 7, SESSION_SERVER_HOURS = 6;
   function saveSession_() {
     setTimeout(function () {
       try { if (TOKEN && TOKEN !== 'dev' && !PROVIDER && LKEY) localStorage.setItem(SESSION_STORE_KEY, JSON.stringify({ t: TOKEN, k: LKEY, at: Date.now() })); } catch (e) {}
@@ -4564,6 +4564,8 @@
       if (TOKEN || PROVIDER || /[?&]admin=/.test(location.search)) return false;
       var s = JSON.parse(localStorage.getItem(SESSION_STORE_KEY) || 'null');
       if (!s || !s.t || s.k !== LKEY || Date.now() - Number(s.at || 0) > SESSION_KEEP_DAYS * 86400000) { clearSession_(); return false; }
+      // The server forgets a session after 6 hours without use; an older one would only fail, so go straight to the PIN.
+      if (Date.now() - Number(s.at || 0) > SESSION_SERVER_HOURS * 3600000) { clearSession_(); return false; }
       unlock(String(s.t));                            // the server checks it: if it has ended, the PIN screen comes back
       return true;
     } catch (e) { return false; }
