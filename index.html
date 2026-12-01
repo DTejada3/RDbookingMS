@@ -55,7 +55,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=54494b79b0">
+<link rel="stylesheet" href="app.css?v=f4d25edaa2">
 <script>
   /* ---------- PHONE FIT ----------
    * Some phones open pages in "Desktop site" mode (Chrome: menu > Desktop site; Safari: Request Desktop Website).
@@ -399,7 +399,7 @@
       </div>
       <div class="panel adm-sec">
         <h3>Check-in and check-out times</h3>
-        <p class="hint">Set the times used when a booking type is chosen for this resort. Untick Enabled to hide a booking type for this resort. New bookings use these times. Saved bookings keep the times they were saved with.</p>
+        <p class="hint">Set the times used when a booking type is chosen for this resort. Untick Enabled to hide a booking type for this resort. New bookings use these times. Saved bookings keep the times they were saved with. Display name is optional: it renames a booking type everywhere it is shown (booking form, calendar, lists and receipts) without changing its times or prices. Leave it blank for the standard name.</p>
         <table class="adm-t" id="admTimes"></table>
         <div class="adm-actions"><button class="primary" id="btnSaveTimes" type="button">Save Times</button></div>
         <div class="adm-msg" id="admTimesMsg"></div>
@@ -1103,7 +1103,7 @@
   </div>
 </div>
 
-<script src="app.js?v=b73520455c"></script>
+<script src="app.js?v=f8cc21b21c"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

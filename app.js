@@ -1195,9 +1195,12 @@
     if (m <= 0) m += 1440;
     return hoursText_(m / 60) + ' (' + SLOT_WORD[k] + ' slot)';
   }
-  function typeName(k, resort, times) { var T = times || BT(resort); return slotName_(k, T && T[k]); }      // from the resort's current times
-  function bookingTypeName(b, resort) {                        // a saved booking: from its own check-in and check-out (keeps its name)
-    var k = b && b.bookType;
+  /* Update 35: a resort can rename a booking type in Times and Fees (Display name). Only the shown name changes. */
+  function typeLabel_(k, resort, times) { var T = times || BT(resort); return (T && T[k] && T[k].label) ? String(T[k].label) : ''; }
+  function typeName(k, resort, times) { var T = times || BT(resort); return typeLabel_(k, null, T) || slotName_(k, T && T[k]); }      // from the resort's current times
+  function bookingTypeName(b, resort) {                        // a saved booking: its resort's display name, else from its own check-in and check-out
+    var k = b && b.bookType, lab = k ? typeLabel_(k, resort || (b && b.resort)) : '';
+    if (lab) return lab;
     if (SLOT_WORD[k] && b.checkIn && b.checkOut) {
       var h = (pdate(String(b.checkIn).replace('T', ' ').slice(0, 16)) - pdate(String(b.checkOut).replace('T', ' ').slice(0, 16))) / -3600000;
       if (h > 0) return hoursText_(h) + ' (' + SLOT_WORD[k] + ' slot)';
@@ -1254,9 +1257,9 @@
     TYPE_KEYS.forEach(function(k){
       var c = T[k];
       if (c.enabled === false) return;
-      html += '<option value="' + k + '">' + esc(slotName_(k, c)) + ' (' + t12(c.inT) + ' to ' + t12(c.outT) + ')</option>';
+      html += '<option value="' + k + '">' + esc(typeLabel_(k, null, T) || slotName_(k, c)) + ' (' + t12(c.inT) + ' to ' + t12(c.outT) + ')</option>';
     });
-    return html + '<option value="custom">' + TYPE_LABELS.custom + '</option>';
+    return html + '<option value="custom">' + esc(typeLabel_('custom', null, T) || TYPE_LABELS.custom) + '</option>';
   }
   function buildTypeOptions() {
     var cur = $('bookType').value;
@@ -2156,7 +2159,7 @@
 
     types.forEach(function(x){
       var taken = x.hits.length > 0, c = x.c;
-      h += '<div class="qd-card' + (taken ? ' taken' : '') + '"><div class="qh"><span>' + esc(slotName_(x.k, x.c)) + '</span>' +
+      h += '<div class="qd-card' + (taken ? ' taken' : '') + '"><div class="qh"><span>' + esc(x.c.label || slotName_(x.k, x.c)) + '</span>' +
            '<span class="qd-chip ' + (taken ? 'taken' : 'free') + '">' + (taken ? 'Not available' : 'Available') + '</span></div>' +
            '<div class="qt">' + esc(t12(c.inT)) + ' to ' + esc(t12(c.outT)) + (c.days ? ' (next day)' : ' (same day)') + '</div>' +
            x.hits.map(function(b){ return qdHit(b, true); }).join('') + '</div>';
@@ -2166,7 +2169,7 @@
     h += '<div class="qd-sec">Bookings on ' + esc(fmtDate(day)) + ' (' + onDay.length + ')</div>';
     if (!onDay.length) h += '<div class="qd-res ok" style="margin-top:8px">No guest is booked on this date.</div>';
     onDay.forEach(function(b){
-      var blocks = types.filter(function(x){ return x.hits.indexOf(b) > -1; }).map(function(x){ return slotName_(x.k, x.c); });
+      var blocks = types.filter(function(x){ return x.hits.indexOf(b) > -1; }).map(function(x){ return x.c.label || slotName_(x.k, x.c); });
       h += '<div class="qd-hit" style="border-color:#dbe6e8;color:var(--ink)"><b>' + esc(b.name) + '</b> &middot; ' + esc(b.invoiceNo) + ' &middot; ' + esc(b.bookType ? bookingTypeName(b) : 'Custom') +
            '<br>In: ' + esc(fmtDateTime(b.checkIn.replace(' ', 'T'))) + '<br>Out: ' + esc(fmtDateTime(b.checkOut.replace(' ', 'T'))) +
            '<br>' + (blocks.length ? '<span class="qd-flag">Blocks</span>' + esc(blocks.join(', ')) : '<span style="color:var(--muted)">Does not block any standard booking type.</span>') + '</div>';
@@ -2526,17 +2529,20 @@
     var res = $('admResort').value;
     if (!res) { $('admTimes').innerHTML = ''; $('admFees').innerHTML = ''; $('admAmen').innerHTML = ''; return; }
     var T = admData.types[res] || defaultTimes();
-    var h = '<tr><th>Booking type</th><th>Check-in time</th><th>Check-out time</th><th>Check-out day</th><th>Enabled</th></tr>';
+    var h = '<tr><th>Booking type</th><th>Display name</th><th>Check-in time</th><th>Check-out time</th><th>Check-out day</th><th>Enabled</th></tr>';
+    var nameCell = function(k, std, lab){ return '<td data-label="Display name" class="tt-label"><input type="text" maxlength="40" data-k="' + k + '" data-f="label" value="' + esc(lab || '') + '" placeholder="' + esc(std) + '"><div class="tt-hint" data-tt-hint="' + k + '"></div></td>'; };
     TYPE_KEYS.forEach(function(k){
       var c = T[k];
-      h += '<tr><td class="tt-name"><b data-tt-name="' + k + '">' + esc(slotName_(k, c)) + '</b></td>' +
+      h += '<tr><td class="tt-name"><b data-tt-name="' + k + '">' + esc(slotName_(k, c)) + '</b></td>' + nameCell(k, slotName_(k, c), c.label) +
         '<td data-label="Check-in"><input type="time" data-k="' + k + '" data-f="in" value="' + c.inT + '"></td>' +
         '<td data-label="Check-out"><input type="time" data-k="' + k + '" data-f="out" value="' + c.outT + '"></td>' +
         '<td data-label="Check-out day"><select data-k="' + k + '" data-f="days"><option value="0"' + (c.days ? '' : ' selected') + '>Same day</option><option value="1"' + (c.days ? ' selected' : '') + '>Next day</option></select></td>' +
         '<td data-label="Enabled" class="tt-en"><input type="checkbox" data-k="' + k + '" data-f="enabled" style="width:20px;height:20px"' + (c.enabled === false ? '' : ' checked') + '></td></tr>';
     });
+    h += '<tr><td class="tt-name"><b>' + esc(TYPE_LABELS.custom) + '</b></td>' + nameCell('custom', TYPE_LABELS.custom, T.custom && T.custom.label) +
+         '<td colspan="4" class="tt-na">Times are chosen on each booking.</td></tr>';
     $('admTimes').innerHTML = h;
-    ttNames_();
+    ttNames_(); ttHints_();
     $('admFees').innerHTML = ''; $('admAmen').innerHTML = '';
     var shared = [];
     // a 0-priced item is a free amenity: it is listed in its own section
@@ -2548,11 +2554,18 @@
     admDirty = {times:false, fees:false};
   }
   // the 22 Hours names follow the times while they are being edited
+  function ttHints_() {
+    [].forEach.call(document.querySelectorAll('#admTimes [data-f="label"]'), function(inp){
+      var hint = document.querySelector('#admTimes [data-tt-hint="' + inp.getAttribute('data-k') + '"]'), v = inp.value.trim();
+      if (hint) hint.textContent = v ? 'Shown as \u201c' + v + '\u201d' : 'Uses the standard name';
+    });
+  }
   function ttNames_() {
     ['morning22', 'evening22'].forEach(function(k){
       var el = document.querySelector('#admTimes [data-tt-name="' + k + '"]'); if (!el) return;
       var v = function(f){ var x = document.querySelector('#admTimes [data-k="' + k + '"][data-f="' + f + '"]'); return x ? x.value : ''; };
       el.textContent = slotName_(k, {inT:v('in'), outT:v('out'), days:v('days') === '1' ? 1 : 0});
+      var inp = document.querySelector('#admTimes [data-k="' + k + '"][data-f="label"]'); if (inp) inp.placeholder = el.textContent;
     });
   }
   function emptyNote_(id) {
@@ -2576,6 +2589,11 @@
     box.appendChild(d);
     return d;
   }
+  function renderTimesAndFees_names_(res) {      // after saving, the boxes show what was kept (a name equal to the standard one is cleared)
+    var T = admData.types[res] || {};
+    TYPE_KEYS.concat(['custom']).forEach(function(k){ var inp = document.querySelector('#admTimes [data-k="' + k + '"][data-f="label"]'); if (inp) inp.value = (T[k] && T[k].label) || ''; });
+    ttHints_();
+  }
   function markDirty(which) {
     admDirty[which] = true;
     if (which === 'times') admMsg('admTimesMsg', 'You have unsaved changes.', 'dirty');
@@ -2585,8 +2603,9 @@
     var res = $('admResort').value, t = {};
     TYPE_KEYS.forEach(function(k){
       var q = function(f){ return document.querySelector('#admTimes [data-k=' + k + '][data-f=' + f + ']'); };
-      t[k] = {inT: q('in').value, outT: q('out').value, days: parseInt(q('days').value, 10), enabled: q('enabled').checked};
+      t[k] = {inT: q('in').value, outT: q('out').value, days: parseInt(q('days').value, 10), enabled: q('enabled').checked, label: q('label').value.trim()};
     });
+    var cl = document.querySelector('#admTimes [data-k=custom][data-f=label]'); t.custom = {label: cl ? cl.value.trim() : ''};
     setBusy($('btnSaveTimes'), true, 'Saving...'); admMsg('admTimesMsg', '');
     RUN
       .withSuccessHandler(function(r){
@@ -2594,7 +2613,8 @@
         if (!r.ok) { admMsg('admTimesMsg', r.message, 'err'); return; }
         admData.types[res] = r.types; admDirty.times = false;
         loadBookingTypes();      // refresh the form, quick check and calendar with the new times
-        admMsg('admTimesMsg', 'Times saved for ' + res + '. New bookings will use them.', 'ok');
+        admMsg('admTimesMsg', 'Times and names saved for ' + res + '. New bookings will use the times; the names show everywhere.', 'ok');
+        renderTimesAndFees_names_(res);
       })
       .withFailureHandler(function(e){ setBusy($('btnSaveTimes'), false); if (admFail(e)) return; admMsg('admTimesMsg', 'Could not save: ' + e.message, 'err'); })
       .saveTypeTimes(TOKEN, ADMIN_TOKEN, res, t);
@@ -3695,7 +3715,7 @@
     }
     admLastResort = $('admResort').value; admMsg('admTimesMsg', ''); admMsg('admFeesMsg', ''); renderTimesAndFees();
   });
-  $('admTimes').addEventListener('input', function(){ markDirty('times'); ttNames_(); });
+  $('admTimes').addEventListener('input', function(){ markDirty('times'); ttNames_(); ttHints_(); });
   $('admTimes').addEventListener('change', function(){ markDirty('times'); ttNames_(); });
   ['admFees', 'admAmen'].forEach(function(id){
     $(id).addEventListener('input', function(){ markDirty('fees'); });
