@@ -3240,7 +3240,7 @@
     sub.push(esc(REP_VIEWS[V] || ''));
     var logos = f.resort ? [RESORTS[f.resort]] : CFG.resorts;
     var sources = !f.resort && logos.length > 1 && CFG.businessLogo ? [CFG.businessLogo] : logos.filter(Boolean).map(logoSrcOf).filter(Boolean);
-    var rpLogo = sources.map(function(src){ return '<img class="rp-logo" src="' + attr(src) + '" alt="">'; }).join('');
+    var rpLogo = sources.length ? '<div class="rp-logos">' + sources.map(function(src){ return '<img class="rp-lg" src="' + attr(src) + '" alt="">'; }).join('') + '</div>' : '';
     var h = '<div class="rp-h"><div class="ttl">' + rpLogo + '<div><h3>Financial Report</h3><div class="sub">' + sub.join(' &middot; ') + '</div></div></div>' +
             '<div class="gen">Generated ' + esc(new Date().toLocaleString('en-US', {month:'short', day:'numeric', year:'numeric', hour:'numeric', minute:'2-digit'})) + '</div></div>';
 
