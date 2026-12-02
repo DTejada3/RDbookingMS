@@ -55,8 +55,53 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=5fa0523aae">
+<link rel="stylesheet" href="app.css?v=67169e4596">
 <script>
+  /* ---------- INTERFACE CHOICE (update 41) ----------
+   * Modern (the update 39 theme) or Classic (the look before it). The choice is kept on this device (localStorage rd_ui).
+   * Classic takes the theme rules (everything after #ui-theme-start in the stylesheet) out of the page and keeps
+   * them, so switching back puts them in again without reloading. Runs in <head>, before the page is drawn. */
+  window.UiTheme = (function () {
+    var KEY = 'rd_ui', root = document.documentElement, kept = null;
+    function mode() { try { return localStorage.getItem(KEY) === 'classic' ? 'classic' : 'modern'; } catch (e) { return 'modern'; } }
+    function find() {
+      for (var i = 0; i < document.styleSheets.length; i++) {
+        var s = document.styleSheets[i], r = null;
+        try { r = s.cssRules; } catch (e) { r = null; }
+        if (!r) continue;
+        for (var j = 0; j < r.length; j++) if (r[j].selectorText === '#ui-theme-start') return { sheet: s, at: j };
+      }
+      return null;
+    }
+    function css(classic) {
+      var f = find(); if (!f) return;
+      var rules = f.sheet.cssRules;
+      if (classic && !kept) {
+        kept = [];
+        for (var i = f.at + 1; i < rules.length; i++) kept.push(rules[i].cssText);
+        for (var k = rules.length - 1; k > f.at; k--) f.sheet.deleteRule(k);
+      } else if (!classic && kept) {
+        for (var n = 0; n < kept.length; n++) { try { f.sheet.insertRule(kept[n], f.sheet.cssRules.length); } catch (e) {} }
+        kept = null;
+      }
+    }
+    function apply(m) {
+      var classic = m === 'classic';
+      if (window.PhoneFit) PhoneFit.reset();          // its copied phone rules must not be kept with the theme
+      css(classic);
+      root.classList.toggle('ui-classic', classic);
+      if (window.PhoneFit) PhoneFit.refresh();
+    }
+    function set(m) {
+      m = m === 'classic' ? 'classic' : 'modern';
+      try { if (m === 'classic') localStorage.setItem(KEY, 'classic'); else localStorage.removeItem(KEY); } catch (e) {}
+      apply(m);
+      return m;
+    }
+    try { apply(mode()); } catch (e) {}
+    return { mode: mode, set: set, classic: function () { return mode() === 'classic'; } };
+  })();
+
   /* ---------- PHONE FIT ----------
    * Some phones open pages in "Desktop site" mode (Chrome: menu > Desktop site; Safari: Request Desktop Website).
    * The browser then ignores the viewport tag, lays the page out 980px wide and shrinks it: tiny text, desktop columns.
@@ -133,6 +178,7 @@
     function later() { clearTimeout(timer); timer = setTimeout(fit, 150); }
     window.PhoneFit = {
       refresh: fit,
+      reset: reset,                                           // used by UiTheme before it takes rules out or puts them back
       active: function () { return applied !== 1; },
       // receipt images are drawn from the page: drawing happens at normal scale, then the fit returns
       suspend: function () { var z = root.style.zoom; if (!z) return function () {}; root.style.zoom = ''; return function () { root.style.zoom = z; }; }
@@ -313,6 +359,7 @@
     <div id="menuMsg"></div>
     <div class="menu-foot" id="menuFoot"></div>
     <div class="menu-dl" id="menuDl" style="display:none"></div>
+    <div class="menu-ui" id="menuUi"></div>
   </div>
 </div>
 
@@ -444,6 +491,14 @@
     </div>
 
     <div id="tab_biz" class="adm-tab" style="display:none">
+      <div class="panel" id="uiPanel">
+        <h3>Interface <span style="font-weight:600;font-size:13px;color:var(--muted)">(this device only)</span></h3>
+        <p class="adm-hint">Choose how the app looks on this phone or computer. The change shows at once and is remembered the next time you sign in. Bookings, receipts and reports are the same in both.</p>
+        <div class="ui-opts" role="radiogroup" aria-label="Interface">
+          <button type="button" class="ui-opt" data-ui="modern" role="radio" aria-checked="false"><span class="ui-pv m" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Modern <span class="ui-now">&#10003; In use</span></b><small>Bottom bar on phones, sidebar on computers, guest cards on top.</small></button>
+          <button type="button" class="ui-opt" data-ui="classic" role="radio" aria-checked="false"><span class="ui-pv c" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Classic <span class="ui-now">&#10003; In use</span></b><small>The Main Menu with colored cards and Back buttons, as before.</small></button>
+        </div>
+      </div>
       <div class="panel" id="dlPanel">
         <h3>Download folder <span style="font-weight:600;font-size:13px;color:var(--muted)">(this device only)</span></h3>
         <p class="adm-hint">Confirmation pictures, calendar pictures and report PDFs save here. Each computer or browser keeps its own choice.</p>
@@ -1108,7 +1163,7 @@
     <div class="list" id="subBody"></div>
   </div>
 </div>
-<div id="loadBlock" role="status" aria-live="polite"><div class="ld-card"><div class="ld-row" aria-hidden="true"><span class="sk ld-av"></span><div><span class="sk h"></span><span class="sk l"></span></div></div><span class="sk l" aria-hidden="true"></span><span id="loadTxt">Loading...</span></div></div>
+<div id="loadBlock" role="status" aria-live="polite"><div class="ld-card"><span class="ld-spin ui-c"></span><div class="ld-row" aria-hidden="true"><span class="sk ld-av"></span><div><span class="sk h"></span><span class="sk l"></span></div></div><span class="sk l" aria-hidden="true"></span><span id="loadTxt">Loading...</span></div></div>
 
 <!-- Send receipt (update 39): the picture is ready; share it with the phone's share menu or download it -->
 <div class="modal-bg" id="shareBg" style="z-index:66">
@@ -1161,7 +1216,7 @@
   </div>
 </div>
 
-<script src="app.js?v=01978fadb9"></script>
+<script src="app.js?v=e357ccb71c"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

@@ -781,6 +781,42 @@
   .wiz-err { color:#c62828; font-size:13px; min-height:16px; margin-top:4px; }
   @media (max-width:600px) { .wiz-2 { grid-template-columns:minmax(0,1fr); } .wiz-card { padding:14px; } .wiz-top h3 { font-size:16px; } }
 
+  /* ================= UPDATE 41: INTERFACE CHOICE (Modern / Classic) =================
+   * Admin Settings > Business > Interface, and the line under the Dashboard. Saved per device (localStorage rd_ui).
+   * Classic: UiTheme takes every rule after #ui-theme-start (the UPDATE 39 theme) out of the page, and html gets
+   * the class ui-classic. Rules for both looks go ABOVE #ui-theme-start; theme rules go below it. */
+  .ui-opts { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:10px; }
+  .ui-opt { display:block; position:relative; text-align:left; background:#fff; border:2px solid #dbe4e7; border-radius:14px; padding:10px; cursor:pointer; font:inherit; color:inherit; }
+  .ui-opt:hover { border-color:#9fc9cf; }
+  .ui-opt.on { border-color:var(--teal); box-shadow:0 0 0 3px rgba(15,118,110,.14); }
+  .ui-opt .ui-pv { display:block; height:74px; border-radius:9px; overflow:hidden; border:1px solid #e3eaec; position:relative; }
+  .ui-opt b { display:block; font-size:14px; margin-top:8px; }
+  .ui-opt small { display:block; font-size:12px; color:var(--muted); line-height:1.35; margin-top:2px; }
+  .ui-opt { height:100%; box-sizing:border-box; }
+  .ui-opt .ui-now { display:none; font-size:11px; font-weight:700; color:#fff; background:var(--teal); border-radius:999px; padding:2px 7px; margin-left:4px; vertical-align:1px; white-space:nowrap; }
+  .ui-opt.on .ui-now { display:inline-block; }
+  .ui-pv.m { background:#F8FAFC; }
+  .ui-pv.m i { position:absolute; left:8px; right:8px; height:14px; border-radius:5px; background:#fff; border:1px solid #E2E8F0; }
+  .ui-pv.m i:nth-child(1) { top:8px; border-left:3px solid #F59E0B; }
+  .ui-pv.m i:nth-child(2) { top:27px; }
+  .ui-pv.m i:nth-child(3) { left:0; right:0; bottom:0; height:16px; border-radius:0; border:0; border-top:1px solid #E2E8F0; }
+  .ui-pv.m i:nth-child(4) { left:50%; bottom:7px; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:#0F766E; border:0; }
+  .ui-pv.c { background:#eef4f5; }
+  .ui-pv.c i { position:absolute; width:calc(50% - 12px); height:24px; border-radius:6px; }
+  .ui-pv.c i:nth-child(1) { left:8px; top:8px; background:#0b7d8e; }
+  .ui-pv.c i:nth-child(2) { right:8px; top:8px; background:#3f9b5a; }
+  .ui-pv.c i:nth-child(3) { left:8px; top:40px; background:#c0782a; }
+  .ui-pv.c i:nth-child(4) { right:8px; top:40px; background:#6b5bb5; }
+  .menu-ui { font-size:13px; color:var(--muted); margin-top:6px; text-align:center; }
+  .menu-ui button { background:none; border:0; padding:0; color:#0b7d8e; font-weight:700; cursor:pointer; font-size:13px; text-decoration:underline; }
+  /* Classic: the menu and back buttons as before update 39 */
+  html.ui-classic #appNav, html.ui-classic .menu-h, html.ui-classic #btnRepExp, html.ui-classic #btnExRep, html.ui-classic .up-more { display:none !important; }
+  html.ui-classic #loadBlock .ld-row, html.ui-classic #loadBlock .sk { display:none; }
+  #loadBlock .ld-spin.ui-c { display:none; }
+  html.ui-classic #loadBlock .ld-spin.ui-c { display:block; }
+  @media (max-width:520px) { .ui-opts { gap:8px; } .ui-opt { padding:8px; } .ui-opt small { font-size:11.5px; } }
+  #ui-theme-start {}
+
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================
    * Deep teal for main buttons and the active tab; off-white page, white cards, #E2E8F0 borders.
    * Amber = balance due, emerald = paid / in-house, rose = conflicts and cancel.

@@ -420,7 +420,8 @@
     if (!$('qdResort').value && active.length) $('qdResort').value = active[0];
   }
   function applyBusinessText() {
-    $('menuSub').textContent = CFG.settings.businessName || ''; $('navBiz').textContent = CFG.settings.businessName || '';
+    $('menuSub').textContent = UiTheme.classic() ? (CFG.settings.businessName || '') + '. What would you like to do?' : (CFG.settings.businessName || '');
+    $('navBiz').textContent = CFG.settings.businessName || '';
     $('agentWrap').style.display = CFG.settings.agentEnabled ? '' : 'none';
   }
   function buildModeOptions() {
@@ -895,7 +896,7 @@
     wrap.style.height = (r.offsetHeight * s) + 'px';
   }
 
-  function setStatus(msg, cls) { var s = $('status'); s.textContent = msg; s.className = cls || ''; if (cls === 'ok' && msg) notify(msg); }
+  function setStatus(msg, cls) { var s = $('status'); s.textContent = msg; s.className = cls || ''; if (cls === 'ok' && msg && !UiTheme.classic()) notify(msg); }
 
   /* ---------- payment proof ---------- */
   var proofData = '';
@@ -1389,11 +1390,12 @@
   }
   function upMsg(msg, cls) {
     var m = $('upMsg');
-    if (cls === 'ok' && msg) { m.textContent = ''; m.className = 'upmsg'; notify(msg); return; }   // update 39: success shows as a bottom toast
+    if (cls === 'ok' && msg && !UiTheme.classic()) { m.textContent = ''; m.className = 'upmsg'; notify(msg); return; }   // update 39: success shows as a bottom toast
     m.textContent = msg; m.className = 'upmsg ' + (cls || '');
   }
   /* skeleton placeholder cards while a list loads (update 39) */
   function skelCards(n) {
+    if (UiTheme.classic()) return '<div class="empty">Loading...</div>';   // Classic: plain text, as before
     var h = '';
     for (var i = 0; i < (n || 3); i++) h += '<div class="sk-card" aria-hidden="true"><span class="sk h"></span><span class="sk l"></span><span class="sk s"></span></div>';
     return '<div role="status" aria-label="Loading">' + h + '</div>';
@@ -1581,7 +1583,7 @@
     if (lg) { li.src = lg; li.style.display = ''; } else { li.removeAttribute('src'); li.style.display = 'none'; }
     $('calTitle').textContent = MONTHS[calM] + ' ' + calY;
     $('calMsg').textContent = 'Loading...'; $('calGrid').classList.add('loading');
-    if (!$('calGrid').children.length) $('calGrid').innerHTML = new Array(36).join('<div class="cal-cell" aria-hidden="true"></div>');   // placeholder days while the first month loads
+    if (!$('calGrid').children.length && !UiTheme.classic()) $('calGrid').innerHTML = new Array(36).join('<div class="cal-cell" aria-hidden="true"></div>');   // placeholder days while the first month loads
     var first = calY + '-' + pad2(calM + 1) + '-01';
     var last = calY + '-' + pad2(calM + 1) + '-' + pad2(new Date(calY, calM + 1, 0).getDate());
     RUN
@@ -2205,6 +2207,40 @@
   $('btnSaveRecord').addEventListener('click', function(){ saveFlow(false); });
   $('btnCalDl').addEventListener('click', downloadCalendarImage);
   DL.wire();
+
+  /* ---------- interface choice (update 41): Modern or Classic on this device (UiTheme in <head> swaps the styles) ----------
+   * Classic puts the menu back in its old order and wording; the screens stay the same. */
+  var UI_DASH_ORDER = {
+    modern: ['.menu-top', '#menuSub', '#subBanner', '#menuReferral', '#guestBanner', '#dashMsg', '#upcomingSummary'],
+    classic: ['#subBanner', '#upcomingSummary', '#guestBanner', '#dashMsg', '.menu-top', '#menuReferral', '#menuSub']
+  };
+  function uiLayout_() {
+    var classic = UiTheme.classic(), wrap = document.querySelector('#menuScreen .menu-wrap'), before = wrap.querySelector('.menu-h');
+    UI_DASH_ORDER[classic ? 'classic' : 'modern'].forEach(function(sel){ var el = wrap.querySelector(sel); if (el) wrap.insertBefore(el, before); });
+    wrap.querySelector('.menu-top h1').textContent = classic ? 'Main Menu' : 'Dashboard';
+    $('btnBackMenu').innerHTML = '&lsaquo; Back to ' + (classic ? 'Main Menu' : 'Dashboard');
+    var biz = CFG.settings.businessName || '';
+    $('menuSub').textContent = classic ? biz + '. What would you like to do?' : biz;
+    Array.prototype.forEach.call(document.querySelectorAll('#uiPanel .ui-opt'), function(b){
+      var on = b.getAttribute('data-ui') === UiTheme.mode();
+      b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    $('menuUi').innerHTML = 'Interface: <b>' + (classic ? 'Classic' : 'Modern') + '</b> &middot; <button type="button" data-ui="' + (classic ? 'modern' : 'classic') + '">Switch to ' + (classic ? 'Modern' : 'Classic') + '</button>';
+  }
+  function uiSwitch(m) {
+    if (m === UiTheme.mode()) return;
+    UiTheme.set(m);
+    uiLayout_();
+    if (curScreen_) navSync(curScreen_);
+    renderBanner();
+    if (curScreen_ === 'form') fitPreview();
+    notify(m === 'classic' ? 'Switched to the Classic interface on this device.' : 'Switched to the Modern interface on this device.');
+  }
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('#uiPanel [data-ui], #menuUi [data-ui]') : null;
+    if (b) uiSwitch(b.getAttribute('data-ui'));
+  });
+  uiLayout_();
   $('btnNew').addEventListener('click', function(){
     if (!(editing && editing.closed)) { newBooking(); return; }
     var inv = editing.invoiceNo; editing.done = true; newBooking();                // Cancel Editing on a reopened booking: back to closed, then to the list
@@ -2277,7 +2313,7 @@
     $('expenseScreen').style.display = (n === 'expenses') ? '' : 'none';
     $('closedScreen').style.display = (n === 'closed') ? '' : 'none';
     $('adminScreen').style.display = (n === 'admin') ? '' : 'none';
-    navSync(n);
+    curScreen_ = n; navSync(n);
     if (n === 'form') fitPreview();
     if (n === 'menu') refreshDash();
     window.scrollTo(0, 0);
@@ -2285,9 +2321,9 @@
   /* ---------- navigation (update 39): bottom bar on phones, sidebar on computers ----------
    * Each item does what its Dashboard card does; leaving a form with unsaved details still asks first. */
   var NAV_CARD = {'new':'mnNew', cal:'mnCal', up:'mnUp', rep:'mnRep', closed:'mnClosed', quick:'mnQuick', exp:'mnExp', admin:'mnAdmin'};
-  var navPending = null;
+  var navPending = null, curScreen_ = '';
   function navSync(n) {
-    document.documentElement.classList.add('has-nav');
+    document.documentElement.classList.toggle('has-nav', !UiTheme.classic());   // Classic: no bar, Back buttons instead
     Array.prototype.forEach.call(document.querySelectorAll('#appNav .nv'), function(b){
       var own = (b.getAttribute('data-for') || '').split(' '), also = (b.getAttribute('data-also') || '').split(' ');
       b.classList.toggle('on', own.indexOf(n) > -1);
@@ -2451,7 +2487,7 @@
   /* ---------- main menu: in-house guests banner and ended-booking notifications ---------- */
   var DASH = {active: [], alerts: []}, pendingSettle = null, alOpenInv = '';
   function dashNote(msg, cls) {
-    var d = $('dashMsg'), ok = !!msg && cls !== 'err';
+    var d = $('dashMsg'), ok = !!msg && cls !== 'err' && !UiTheme.classic();   // Classic: the message stays on the menu
     d.textContent = ok ? '' : (msg || ''); d.className = cls === 'err' ? 'err' : '';
     if (ok) notify(msg);                                        // update 39: success shows as a bottom toast
     var m = $('alMsg'); m.textContent = msg || ''; m.className = 'upmsg ' + (cls || '');
@@ -2493,6 +2529,17 @@
   function renderBanner() {
     var box = $('guestBanner'), list = DASH.active || [];
     if (CFG.settings.showInHouseBanner === false || !list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    if (UiTheme.classic()) {                                    // Classic: one line per guest, as before update 39
+      box.innerHTML = list.map(function(g){
+        var due = g.balance > 0.004;
+        return '<div class="gb"><div class="tagline">Guest in-house now</div>' +
+          '<span class="who">' + esc(g.name) + '</span><span class="chip2">' + esc(g.resort) + '</span>' +
+          '<span class="meta">Check-out: <b>' + esc(coText(g.checkOut)) + '</b></span><span class="sp"></span>' +
+          (due ? '<span class="meta">Balance: <b>' + esc(peso(g.balance)) + '</b></span><button type="button" data-settle="' + attr(g.invoiceNo) + '">Confirm balance paid</button>'
+               : '<span class="paidtag">&#10003; Fully paid</span>') + '</div>';
+      }).join('');
+      box.style.display = 'block'; return;
+    }
     // update 39: cards pinned to the top of the Dashboard, with one-tap Settle balance and Send receipt
     box.innerHTML = '<div class="gb-grid">' + list.map(function(g){
       var due = g.balance > 0.004;
@@ -2662,7 +2709,7 @@
 
   /* ---------- admin settings ---------- */
   var ADMIN_TOKEN = '', admData = null, admDirty = {times:false, fees:false}, admLastResort = '', admOwnerMasked = '';
-  function admMsg(id, text, cls) { var e = $(id); e.textContent = text || ''; e.className = 'adm-msg' + (cls ? ' ' + cls : ''); if (cls === 'ok' && text) notify(text); }
+  function admMsg(id, text, cls) { var e = $(id); e.textContent = text || ''; e.className = 'adm-msg' + (cls ? ' ' + cls : ''); if (cls === 'ok' && text && !UiTheme.classic()) notify(text); }
   function admFail(e) {
     if (authFail(e)) return true;
     if (e && String(e.message || e).indexOf('ADMIN_EXPIRED') > -1) { ADMIN_TOKEN = ''; showScreen('menu'); promptAdmin('Admin access timed out. Please enter the Admin PIN again.'); return true; }
@@ -3785,7 +3832,7 @@
   function setBusy(btn, on, label) { btn.disabled = on; if (on) { btn.setAttribute('data-l', btn.textContent); btn.textContent = label; } else if (btn.getAttribute('data-l')) { btn.textContent = btn.getAttribute('data-l'); } }
   function showPin(msg) {
     $('app').style.display = 'none'; $('menuScreen').style.display = 'none'; $('reportScreen').style.display = 'none'; $('expenseScreen').style.display = 'none'; $('adminScreen').style.display = 'none'; $('closedScreen').style.display = 'none'; $('pinScreen').style.display = 'flex';
-    document.documentElement.classList.remove('has-nav');
+    document.documentElement.classList.remove('has-nav'); curScreen_ = '';
     pinState('enter'); if (msg) pinMsg(msg, 'err');
     loadPinCalendar();
   }
