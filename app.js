@@ -905,7 +905,30 @@
     $('proofBox').style.display = show ? 'block' : 'none';
     if (!show) clearProof();
   }
-  function clearProof() { proofData = ''; $('proofFile').value = ''; $('proofPrev').style.display = 'none'; }
+  function clearProof() { proofData = ''; proofUp = null; $('proofFile').value = ''; $('proofPrev').style.display = 'none'; }
+  /* Update 36: the screenshot is uploaded right after it is attached, while the rest of the form is filled in, so Save
+   * does not wait for Drive. If that upload is still running at Save, the save waits for it; if it failed, the
+   * screenshot is sent with the save as before. */
+  var proofUp = null;
+  function startProofUpload_(data) {
+    if (!TOKEN || !data) return;
+    var prev = proofUp, job = { state: 'up', data: data, id: '', waiters: [] }, session = TOKEN;
+    proofUp = job;
+    var done = function(id){ job.state = 'done'; job.id = id || ''; var w = job.waiters; job.waiters = []; w.forEach(function(f){ try { f(); } catch (e) {} }); };
+    RUN.withSuccessHandler(function(r){ done(TOKEN === session && r && r.ok ? r.id : ''); })
+       .withFailureHandler(function(){ done(''); })
+       .uploadProof(TOKEN, data, prev && prev.id ? prev.id : '');
+  }
+  function proofThen_(go) {                      // runs go() once the screenshot upload (if any) has finished
+    var job = proofUp;
+    if (!job || job.state !== 'up' || job.data !== proofData) { go(); return; }
+    setStatus('Uploading the payment screenshot...');
+    job.waiters.push(go);
+  }
+  function applyProof_(data) {                   // the uploaded file instead of the picture itself
+    if (data && data.proof && proofUp && proofUp.state === 'done' && proofUp.id && proofUp.data === data.proof) { data.proofId = proofUp.id; data.proof = ''; }
+    return data;
+  }
   function shrinkImage(file, cb) {
     var reader = new FileReader();
     reader.onload = function(e) {
@@ -1885,6 +1908,7 @@
     var session = TOKEN, data = collectData($('invoiceNo').value.trim() === savedInvoice && savedInvoice !== '');
     var done = function(msg, cls){ if (TOKEN !== session) return; saving = false; $('btnDownload').disabled = false; $('btnSaveRecord').disabled = false; syncSaveLock_(); setStatus(msg, cls); };
 
+    proofThen_(function(){ if (TOKEN !== session) return; applyProof_(data); setStatus('Saving to sheet...');
     RUN
       .withSuccessHandler(function(res){
         if (TOKEN !== session) return;
@@ -1913,6 +1937,7 @@
         done('Could not save: ' + e.message, 'err');
       })
       .saveBooking(TOKEN, data, true);
+    });
   }
 
   /* ---------- marketer autocomplete ---------- */
@@ -2080,6 +2105,7 @@
       else if (reset) { newBooking(); showScreen('menu'); menuNote(msg); }
       else setStatus(msg, cls);
     };
+    proofThen_(function(){ if (TOKEN !== session) return; applyProof_(data); setStatus('Saving changes...');
     RUN
       .withSuccessHandler(function(res){
         if (TOKEN !== session) return;
@@ -2101,6 +2127,7 @@
       })
       .withFailureHandler(function(e){ if (TOKEN !== session || authFail(e)) return; if (/overlap/i.test(e.message)) { markMissing(['checkIn', 'checkOut']); loadUpcoming(); } finish('Could not save: ' + e.message, 'err', false); })
       .saveBooking(TOKEN, data, true);
+    });
   }
 
   /* ---------- wire up ---------- */
@@ -2172,7 +2199,7 @@
   $('proofFile').addEventListener('change', function(){
     var f = this.files[0];
     if (!f) { clearProof(); return; }
-    shrinkImage(f, function(data){ proofData = data; var im = $('proofPrev'); im.src = data; im.style.display = 'block'; });
+    shrinkImage(f, function(data){ proofData = data; var im = $('proofPrev'); im.src = data; im.style.display = 'block'; startProofUpload_(data); });
   });
   window.addEventListener('resize', fitPreview);
   /* ---------- screens: menu / form / report ---------- */
