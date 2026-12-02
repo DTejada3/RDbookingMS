@@ -420,7 +420,7 @@
     if (!$('qdResort').value && active.length) $('qdResort').value = active[0];
   }
   function applyBusinessText() {
-    $('menuSub').textContent = CFG.settings.businessName + '. What would you like to do?';
+    $('menuSub').textContent = CFG.settings.businessName || ''; $('navBiz').textContent = CFG.settings.businessName || '';
     $('agentWrap').style.display = CFG.settings.agentEnabled ? '' : 'none';
   }
   function buildModeOptions() {
@@ -895,7 +895,7 @@
     wrap.style.height = (r.offsetHeight * s) + 'px';
   }
 
-  function setStatus(msg, cls) { var s = $('status'); s.textContent = msg; s.className = cls || ''; }
+  function setStatus(msg, cls) { var s = $('status'); s.textContent = msg; s.className = cls || ''; if (cls === 'ok' && msg) notify(msg); }
 
   /* ---------- payment proof ---------- */
   var proofData = '';
@@ -1052,7 +1052,7 @@
           if (savedInvoice === inv) savedInvoice = '';
         }
         pendingDelete = null;
-        $('upList').innerHTML = '<div class="empty">Refreshing...</div>';
+        $('upList').innerHTML = skelCards(3);
         loadUpcoming(renderUpcoming);
       })
       .withFailureHandler(function(e){ if (authFail(e)) return;
@@ -1101,7 +1101,7 @@
         closePermDelete();
         if (savedInvoice === inv) savedInvoice = '';
         upMsg('Booking ' + inv + ' was permanently deleted.', 'ok');
-        $('upList').innerHTML = '<div class="empty">Refreshing...</div>';
+        $('upList').innerHTML = skelCards(3);
         loadUpcoming(renderUpcoming);
       })
       .withFailureHandler(function(e){ setBusy(btn, false); if (authFail(e)) return; $('delBkMsg').textContent = 'Could not delete: ' + e.message; permDeleteReady(); })
@@ -1111,7 +1111,7 @@
   function openUpcoming() {
     $('modalBg').style.display = 'flex';
     $('upSearch').value = ''; $('upResort').value = ''; showCanceled = false; upMsg('');
-    $('upList').innerHTML = '<div class="empty">Loading...</div>';
+    $('upList').innerHTML = skelCards(3);
     loadUpcoming(renderUpcoming);
   }
 
@@ -1183,7 +1183,7 @@
     function remember(h) { handle = h; loaded = Promise.resolve(h); setMode(h ? 'folder' : ''); return db(true, function(s){ return h ? s.put(h, 'folder') : s.delete('folder'); }).catch(function(){}); }
     function exists(h) { var it = h.keys ? h.keys() : h.values(); return it.next().then(function(){ return true; }, function(e){ return !(e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')); }); }
     function where(h) { return h ? h.name : ''; }
-    function toast(msg) { var t = $('dlToast'); if (!t) return; t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function(){ t.classList.remove('on'); }, 4200); }
+    function toast(msg) { var t = $('dlToast'); if (!t) return; t.textContent = msg; t.classList.remove('err'); t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function(){ t.classList.remove('on'); }, 4200); }
     function browserSave(blob, name) {
       var a = document.createElement('a'), url = URL.createObjectURL(blob);
       a.href = url; a.download = name; document.body.appendChild(a); a.click();
@@ -1303,6 +1303,9 @@
   }
   /* ---------- image export ---------- */
   function downloadImage(root, invoiceNo, guestName) {
+    return receiptPng_(root, invoiceNo, guestName).then(function(r){ return DL.save(r.blob, r.file); });
+  }
+  function receiptPng_(root, invoiceNo, guestName) {           // the receipt as a PNG: {blob, file}
     var session = TOKEN;
     var clone = (root || $('receipt')).cloneNode(true);
     clone.removeAttribute('id');
@@ -1319,9 +1322,62 @@
       var inv = String(invoiceNo !== undefined ? invoiceNo : $('invoiceNo').value).replace(/[^\w.-]+/g, '') || 'confirmation';
       var name = String(guestName !== undefined ? guestName : $('name').value || 'guest').replace(/[^a-z0-9]+/gi, '_');
       var file = 'Booking_' + inv + '_' + name + '.png';
-      return canvasBlob_(canvas, 'image/png').then(function(blob){ return DL.save(blob, file); });
+      return canvasBlob_(canvas, 'image/png').then(function(blob){ return {blob: blob, file: file}; });
     });
   }
+
+  /* ---------- bottom toasts (update 39) ---------- */
+  function notify(msg, kind) {
+    if (!msg) return;
+    var t = $('dlToast'); if (!t) return;
+    DL.toast(msg);
+    t.classList.toggle('err', kind === 'err');
+  }
+
+  /* ---------- Send receipt from the Dashboard (update 39) ----------
+   * Makes the booking's receipt picture, then opens the phone's share menu (Messenger, Viber, email...).
+   * Sharing needs a fresh tap, so a small panel offers Share / Download. Where sharing files is not possible
+   * (most computers), the picture downloads as before. */
+  var shareFile_ = null;
+  function sendReceipt(inv, btn) {
+    var label = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing...';
+    var reset = function(){ btn.disabled = false; btn.textContent = label; };
+    RUN
+      .withSuccessHandler(function(d){
+        if (!d) { reset(); notify('Booking not found.', 'err'); return; }
+        var root = document.createElement('div');
+        root.className = 'receipt';
+        mountReceipt(root, d.resort || DEFAULT_RESORT);
+        fillReceipt(root, d);
+        receiptPng_(root, d.invoiceNo, d.name)
+          .then(function(r){ reset(); offerShare_(r, d); })
+          .catch(function(e){ reset(); notify('Could not create the receipt: ' + e.message, 'err'); });
+      })
+      .withFailureHandler(function(e){ if (authFail(e)) return; reset(); notify('Could not load the booking: ' + e.message, 'err'); })
+      .getBooking(TOKEN, inv);
+  }
+  function canShareFile_(f) { try { return !!(f && navigator.share && navigator.canShare && navigator.canShare({files: [f]})); } catch (e) { return false; } }
+  function saveReceipt_(r) {
+    return DL.save(r.blob, r.file).then(function(s){ if (!(s && s.where === 'folder')) notify('Receipt downloaded.'); }, function(e){ notify(e.message, 'err'); });
+  }
+  function offerShare_(r, d) {
+    var f = null;
+    try { f = new File([r.blob], r.file, {type: 'image/png'}); } catch (e) { f = null; }
+    if (!canShareFile_(f)) { saveReceipt_(r); return; }
+    shareFile_ = {r: r, f: f, d: d};
+    $('shareText').textContent = 'Booking confirmation for ' + (d.name || 'the guest') + ' (' + d.invoiceNo + ').';
+    $('shareFile').textContent = r.file; $('shareMsg').textContent = '';
+    $('shareBg').style.display = 'flex';
+  }
+  $('btnShareGo').addEventListener('click', function(){
+    var s = shareFile_; if (!s) return;
+    navigator.share({files: [s.f], title: 'Booking confirmation ' + s.d.invoiceNo})
+      .then(function(){ $('shareBg').style.display = 'none'; shareFile_ = null; notify('Receipt shared.'); })
+      .catch(function(e){ if (e && e.name === 'AbortError') return; $('shareMsg').textContent = 'Could not open sharing: ' + (e && e.message || e) + ' Use Download instead.'; });
+  });
+  $('btnShareDl').addEventListener('click', function(){ var s = shareFile_; $('shareBg').style.display = 'none'; shareFile_ = null; if (s) saveReceipt_(s.r); });
+  $('btnShareX').addEventListener('click', function(){ $('shareBg').style.display = 'none'; shareFile_ = null; });
+  $('shareBg').addEventListener('click', function(e){ if (e.target === this) { this.style.display = 'none'; shareFile_ = null; } });
 
   /* ---------- regenerate a saved booking's receipt (does not touch the form) ---------- */
   function fillReceipt(root, d) {
@@ -1331,7 +1387,17 @@
     renderReceiptFees(root, frows);
     setFeeCell(root, frows, d.feesDetail ? '' : addFeeText(String(d.additionalFees || '')));
   }
-  function upMsg(msg, cls) { var m = $('upMsg'); m.textContent = msg; m.className = 'upmsg ' + (cls || ''); }
+  function upMsg(msg, cls) {
+    var m = $('upMsg');
+    if (cls === 'ok' && msg) { m.textContent = ''; m.className = 'upmsg'; notify(msg); return; }   // update 39: success shows as a bottom toast
+    m.textContent = msg; m.className = 'upmsg ' + (cls || '');
+  }
+  /* skeleton placeholder cards while a list loads (update 39) */
+  function skelCards(n) {
+    var h = '';
+    for (var i = 0; i < (n || 3); i++) h += '<div class="sk-card" aria-hidden="true"><span class="sk h"></span><span class="sk l"></span><span class="sk s"></span></div>';
+    return '<div role="status" aria-label="Loading">' + h + '</div>';
+  }
   function regenerate(i, btn) {
     var b = upcoming[i]; if (!b) return;
     btn.disabled = true; btn.textContent = 'Generating...'; upMsg('');
@@ -1514,12 +1580,13 @@
     var lg = calLogoSrc(), li = $('calLogo');
     if (lg) { li.src = lg; li.style.display = ''; } else { li.removeAttribute('src'); li.style.display = 'none'; }
     $('calTitle').textContent = MONTHS[calM] + ' ' + calY;
-    $('calMsg').textContent = 'Loading...';
+    $('calMsg').textContent = 'Loading...'; $('calGrid').classList.add('loading');
+    if (!$('calGrid').children.length) $('calGrid').innerHTML = new Array(36).join('<div class="cal-cell" aria-hidden="true"></div>');   // placeholder days while the first month loads
     var first = calY + '-' + pad2(calM + 1) + '-01';
     var last = calY + '-' + pad2(calM + 1) + '-' + pad2(new Date(calY, calM + 1, 0).getDate());
     RUN
-      .withSuccessHandler(function(list){ if (req === calReq) { $('calMsg').textContent = ''; renderCalendar(list || []); } })
-      .withFailureHandler(function(e){ if (authFail(e)) return; $('calMsg').textContent = 'Could not load the calendar: ' + e.message; })
+      .withSuccessHandler(function(list){ if (req === calReq) { $('calMsg').textContent = ''; $('calGrid').classList.remove('loading'); renderCalendar(list || []); } })
+      .withFailureHandler(function(e){ $('calGrid').classList.remove('loading'); if (authFail(e)) return; $('calMsg').textContent = 'Could not load the calendar: ' + e.message; })
       .getCalendarBookings(TOKEN, $('calResort').value, addDays(first, -2) + ' 00:00', addDays(last, 2) + ' 23:59');
   }
   // The two halves of a date box: 'U' = Day slot (the resort's Day Tour times), 'L' = Overnight slot
@@ -2210,9 +2277,35 @@
     $('expenseScreen').style.display = (n === 'expenses') ? '' : 'none';
     $('closedScreen').style.display = (n === 'closed') ? '' : 'none';
     $('adminScreen').style.display = (n === 'admin') ? '' : 'none';
+    navSync(n);
     if (n === 'form') fitPreview();
     if (n === 'menu') refreshDash();
     window.scrollTo(0, 0);
+  }
+  /* ---------- navigation (update 39): bottom bar on phones, sidebar on computers ----------
+   * Each item does what its Dashboard card does; leaving a form with unsaved details still asks first. */
+  var NAV_CARD = {'new':'mnNew', cal:'mnCal', up:'mnUp', rep:'mnRep', closed:'mnClosed', quick:'mnQuick', exp:'mnExp', admin:'mnAdmin'};
+  var navPending = null;
+  function navSync(n) {
+    document.documentElement.classList.add('has-nav');
+    Array.prototype.forEach.call(document.querySelectorAll('#appNav .nv'), function(b){
+      var own = (b.getAttribute('data-for') || '').split(' '), also = (b.getAttribute('data-also') || '').split(' ');
+      b.classList.toggle('on', own.indexOf(n) > -1);
+      b.classList.toggle('on2', also.indexOf(n) > -1);     // phones only: Bookings lights for Closed bookings, Finance for Expenses
+      if (b.classList.contains('on')) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    if (window.PhoneFit && PhoneFit.active()) setTimeout(PhoneFit.refresh, 0);
+  }
+  function navGo(t) {
+    if (t === 'lock') { $('btnMenuLock').click(); return; }
+    if (isShown_($('app'))) {
+      if (t === 'cal' || t === 'up' || t === 'quick') { $(NAV_CARD[t]).click(); return; }   // look-ups open over the form, as its own buttons do
+      if (t === 'new') { $('btnNew').click(); return; }
+      if (formIsDirty()) { navPending = t; $('leaveBg').style.display = 'flex'; return; }
+      newBooking();
+    }
+    if (t === 'menu') { showScreen('menu'); return; }
+    if (NAV_CARD[t]) $(NAV_CARD[t]).click();
   }
   function openForm() { newBooking(); showScreen('form'); }
   function formIsDirty() {
@@ -2230,7 +2323,7 @@
   function openClosed(note, releasing) {
     if (releasing) { showScreen('closed'); $('clList').innerHTML = '<div class="cl-empty">Closing ' + esc(releasing) + ' again...</div>'; releaseReopen_(releasing, function(){ openClosed(note); }); return; }
     showScreen('closed'); $('clMsg').textContent = note || ''; $('clSearch').value = '';
-    $('clList').innerHTML = '<div class="cl-empty">Loading closed bookings...</div>';
+    $('clList').innerHTML = skelCards(3);
     var seq = ++clSeq;
     RUN.withSuccessHandler(function(r){
         if (seq !== clSeq) return;
@@ -2352,7 +2445,9 @@
   /* ---------- main menu: in-house guests banner and ended-booking notifications ---------- */
   var DASH = {active: [], alerts: []}, pendingSettle = null, alOpenInv = '';
   function dashNote(msg, cls) {
-    var d = $('dashMsg'); d.textContent = msg || ''; d.className = cls === 'err' ? 'err' : '';
+    var d = $('dashMsg'), ok = !!msg && cls !== 'err';
+    d.textContent = ok ? '' : (msg || ''); d.className = cls === 'err' ? 'err' : '';
+    if (ok) notify(msg);                                        // update 39: success shows as a bottom toast
     var m = $('alMsg'); m.textContent = msg || ''; m.className = 'upmsg ' + (cls || '');
   }
   function findDash(inv) {
@@ -2392,14 +2487,16 @@
   function renderBanner() {
     var box = $('guestBanner'), list = DASH.active || [];
     if (CFG.settings.showInHouseBanner === false || !list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
-    box.innerHTML = list.map(function(g){
+    // update 39: cards pinned to the top of the Dashboard, with one-tap Settle balance and Send receipt
+    box.innerHTML = '<div class="gb-grid">' + list.map(function(g){
       var due = g.balance > 0.004;
-      return '<div class="gb"><div class="tagline">Guest in-house now</div>' +
-        '<span class="who">' + esc(g.name) + '</span><span class="chip2">' + esc(g.resort) + '</span>' +
-        '<span class="meta">Check-out: <b>' + esc(coText(g.checkOut)) + '</b></span><span class="sp"></span>' +
-        (due ? '<span class="meta">Balance: <b>' + esc(peso(g.balance)) + '</b></span><button type="button" data-settle="' + attr(g.invoiceNo) + '">Confirm balance paid</button>'
-             : '<span class="paidtag">&#10003; Fully paid</span>') + '</div>';
-    }).join('');
+      return '<div class="gb' + (due ? ' due' : '') + '"><div class="gb-top"><span class="tagline">Guest in-house now</span>' +
+        (due ? '<span class="gb-pill am">Balance ' + esc(peso(g.balance)) + '</span>' : '<span class="gb-pill em">&#10003; Fully paid</span>') + '</div>' +
+        '<span class="who">' + esc(g.name) + '</span>' +
+        '<span class="meta">' + esc(g.resort) + ' &middot; Check-out: <b>' + esc(coText(g.checkOut)) + '</b></span>' +
+        '<div class="gb-acts">' + (due ? '<button type="button" class="gb-main" data-settle="' + attr(g.invoiceNo) + '">Settle balance</button>' : '') +
+        '<button type="button" data-send="' + attr(g.invoiceNo) + '">Send receipt</button></div></div>';
+    }).join('') + '</div>';
     box.style.display = 'block';
   }
   function renderBell() {
@@ -2559,7 +2656,7 @@
 
   /* ---------- admin settings ---------- */
   var ADMIN_TOKEN = '', admData = null, admDirty = {times:false, fees:false}, admLastResort = '', admOwnerMasked = '';
-  function admMsg(id, text, cls) { var e = $(id); e.textContent = text || ''; e.className = 'adm-msg' + (cls ? ' ' + cls : ''); }
+  function admMsg(id, text, cls) { var e = $(id); e.textContent = text || ''; e.className = 'adm-msg' + (cls ? ' ' + cls : ''); if (cls === 'ok' && text) notify(text); }
   function admFail(e) {
     if (authFail(e)) return true;
     if (e && String(e.message || e).indexOf('ADMIN_EXPIRED') > -1) { ADMIN_TOKEN = ''; showScreen('menu'); promptAdmin('Admin access timed out. Please enter the Admin PIN again.'); return true; }
@@ -3162,10 +3259,13 @@
     var year = $('repYear').value || String(new Date().getFullYear());
     var filters = repFilters(); filters.year = year; filters.month = filters.month || String(new Date().getMonth()+1);
     $('repMsg').textContent = 'Building the report...';
+    var rc = $('repContent');                                   // update 39: placeholder cards (first load) or a soft pulse (reload)
+    if (!rc.children.length || rc.querySelector('.sk')) rc.innerHTML = '<div aria-hidden="true"><span class="sk h" style="height:22px;width:45%"></span><span class="sk s" style="margin-top:10px"></span><div class="sk-kpis"><span class="sk"></span><span class="sk"></span><span class="sk"></span></div><span class="sk" style="height:140px;margin-top:14px;border-radius:12px"></span></div>';
+    else rc.classList.add('loading');
     RUN
       .withSuccessHandler(function(d){
         if (req !== repReq) return;
-        $('repMsg').textContent = '';
+        $('repMsg').textContent = ''; $('repContent').classList.remove('loading');
         if (!repYearsFilled || $('repYear').options.length !== d.years.length) {
           var cur = $('repYear').value || year;
           $('repYear').innerHTML = d.years.map(function(y){ return '<option>' + y + '</option>'; }).join('');
@@ -3174,7 +3274,7 @@
         }
         repData = d; repLoadedFilters = filters; renderReport(d, filters); $('btnRepDl').disabled = false;
       })
-      .withFailureHandler(function(e){ if (authFail(e)) return; $('repMsg').textContent = 'Could not build the report: ' + e.message; })
+      .withFailureHandler(function(e){ var c = $('repContent'); c.classList.remove('loading'); if (c.querySelector('.sk')) c.innerHTML = ''; if (authFail(e)) return; $('repMsg').textContent = 'Could not build the report: ' + e.message; })
       .getReportData(TOKEN, filters.resort, mode, year, filters.month, filters.basis, filters.from, filters.to);
   }
   function pesoE(v) { return esc(peso(v || 0)); }
@@ -3502,9 +3602,11 @@
   function loadExpenses(cb) {
     if (!(window.google && google.script)) { EXPENSES = []; renderExpenses(); return; }
     exMsg('Loading expenses...');
+    var xl = $('exList');                                       // update 39: placeholder cards (first load) or a soft pulse (reload)
+    if (!xl.children.length || xl.querySelector('.sk')) xl.innerHTML = skelCards(3); else xl.classList.add('loading');
     RUN
-      .withSuccessHandler(function(list){ EXPENSES = list || []; exMsg(''); fillExYears(); fillExLists(); renderExpenses(); if (cb) cb(); })
-      .withFailureHandler(function(e){ if (authFail(e)) return; exMsg('Could not load the expenses: ' + e.message, 'err'); })
+      .withSuccessHandler(function(list){ $('exList').classList.remove('loading'); EXPENSES = list || []; exMsg(''); fillExYears(); fillExLists(); renderExpenses(); if (cb) cb(); })
+      .withFailureHandler(function(e){ var x = $('exList'); x.classList.remove('loading'); if (x.querySelector('.sk')) x.innerHTML = ''; if (authFail(e)) return; exMsg('Could not load the expenses: ' + e.message, 'err'); })
       .getExpenses(TOKEN);
   }
   function openExpenses() {
@@ -3676,7 +3778,8 @@
   }
   function setBusy(btn, on, label) { btn.disabled = on; if (on) { btn.setAttribute('data-l', btn.textContent); btn.textContent = label; } else if (btn.getAttribute('data-l')) { btn.textContent = btn.getAttribute('data-l'); } }
   function showPin(msg) {
-    $('app').style.display = 'none'; $('menuScreen').style.display = 'none'; $('reportScreen').style.display = 'none'; $('expenseScreen').style.display = 'none'; $('adminScreen').style.display = 'none'; $('pinScreen').style.display = 'flex';
+    $('app').style.display = 'none'; $('menuScreen').style.display = 'none'; $('reportScreen').style.display = 'none'; $('expenseScreen').style.display = 'none'; $('adminScreen').style.display = 'none'; $('closedScreen').style.display = 'none'; $('pinScreen').style.display = 'flex';
+    document.documentElement.classList.remove('has-nav');
     pinState('enter'); if (msg) pinMsg(msg, 'err');
     loadPinCalendar();
   }
@@ -3835,8 +3938,22 @@
   $('btnMenuLock').addEventListener('click', function(){ lockApp(); });
   $('btnMenu').addEventListener('click', leaveForm);
   $('btnBackMenu').addEventListener('click', leaveForm);
-  $('btnStay').addEventListener('click', function(){ $('leaveBg').style.display = 'none'; });
-  $('btnLeave').addEventListener('click', function(){ $('leaveBg').style.display = 'none'; goMenu(); });
+  $('btnStay').addEventListener('click', function(){ navPending = null; $('leaveBg').style.display = 'none'; });
+  $('btnLeave').addEventListener('click', function(){
+    var t = navPending; navPending = null;
+    $('leaveBg').style.display = 'none'; goMenu();
+    if (t && t !== 'menu') navGo(t);                 // the tab that was tapped on the form
+  });
+  $('appNav').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-go]') : null;
+    if (b) navGo(b.getAttribute('data-go'));
+  });
+  $('modalBg').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-upgo]') : null; if (!b) return;
+    $('modalBg').style.display = 'none'; navGo(b.getAttribute('data-upgo'));
+  });
+  $('btnRepExp').addEventListener('click', function(){ navGo('exp'); });
+  $('btnExRep').addEventListener('click', function(){ navGo('rep'); });
   function needCfg() { if (CFG_READY) return false; menuNote('Still loading your settings. Please try again in a moment.'); return true; }
   $('mnNew').addEventListener('click', function(){ if (needCfg()) return; menuNote(''); openForm(); });
   $('mnCal').addEventListener('click', function(){ if (needCfg()) return; menuNote(''); openCalendar(); });
@@ -4015,6 +4132,8 @@
   $('guestBanner').addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('[data-settle]') : null;
     if (b) askSettle(b.getAttribute('data-settle'));
+    var s = e.target.closest ? e.target.closest('[data-send]') : null;
+    if (s) sendReceipt(s.getAttribute('data-send'), s);
   });
   $('alList').addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null; if (!btn) return;
@@ -4657,7 +4776,7 @@
       }).join('') + '<div class="dd-empty" style="padding:8px 0;font-size:12.5px">Guest names and payment details are shown after you sign in with your PIN.</div>';
       return;
     }
-    $('dayList').innerHTML = '<div class="dd-empty">Loading booking details…</div>';
+    $('dayList').innerHTML = skelCards(2);
     var req = ++dayReq;
     RUN.withSuccessHandler(function(rows){
         if (req !== dayReq) return;
@@ -4769,7 +4888,7 @@
   var BACK_CLOSERS = { modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
     prevBg: 'btnPrevClose', cancelBg: 'btnCancelNo', payBg: 'btnPayX', resLimBg: 'btnResLimNo', delResBg: 'btnDelResNo', exBg: 'btnExCancel',
     exPhBg: 'btnExPhClose', exDelBg: 'btnExDelNo', delBkBg: 'btnDelBkNo', alBg: 'btnAlClose', stlBg: 'btnStlNo', subBg: 'btnSubX',
-    leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose' };
+    leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX' };
   function isShown_(el) { return !!el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'; }
   function topPopup_() {
     var best = null, bestZ = -1, all = document.querySelectorAll('[id$="Bg"]');

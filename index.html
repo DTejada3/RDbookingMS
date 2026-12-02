@@ -55,7 +55,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=418554df94">
+<link rel="stylesheet" href="app.css?v=1e22465d8f">
 <script>
   /* ---------- PHONE FIT ----------
    * Some phones open pages in "Desktop site" mode (Chrome: menu > Desktop site; Safari: Request Desktop Website).
@@ -273,16 +273,33 @@
   </div>
 </div>
 
-<!-- ================= MAIN MENU ================= -->
+<!-- ================= NAVIGATION (update 39): bottom bar on phones, sidebar on computers ================= -->
+<nav id="appNav" aria-label="Main">
+  <div class="nv-brand"><b>RD Booking</b><small id="navBiz"></small></div>
+  <button class="nv" type="button" data-go="menu" data-for="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></button>
+  <button class="nv" type="button" data-go="cal" data-for=""><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span>Calendar</span></button>
+  <button class="nv nv-fab" type="button" data-go="new" data-for="form" title="New booking"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New booking</span></button>
+  <button class="nv" type="button" data-go="up" data-for="" data-also="closed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>Bookings</span></button>
+  <button class="nv" type="button" data-go="rep" data-for="report" data-also="expenses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.2A9 9 0 1 0 20.8 14H10z"/><path d="M14 3.5A9 9 0 0 1 20.5 10H14z"/></svg><span>Finance</span></button>
+  <button class="nv nv-x" type="button" data-go="closed" data-for="closed"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Closed bookings</span></button>
+  <button class="nv nv-x" type="button" data-go="quick" data-for=""><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Quick date check</span></button>
+  <button class="nv nv-x" type="button" data-go="exp" data-for="expenses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Expenses</span></button>
+  <button class="nv nv-x" type="button" data-go="admin" data-for="admin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Admin Settings</span></button>
+  <div class="nv-sep nv-x" aria-hidden="true"></div>
+  <button class="nv nv-x nv-lock" type="button" data-go="lock" data-for=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Lock</span></button>
+</nav>
+
+<!-- ================= MAIN MENU (Dashboard) ================= -->
 <div id="menuScreen" style="display:none">
   <div class="menu-wrap">
+    <div class="menu-top"><h1>Dashboard</h1><div class="menu-tools"><button class="sub-btn" id="btnSub" type="button" style="display:none" title="Your subscription"></button><button class="bell-btn" id="btnBell" type="button" title="Ended bookings that need attention" aria-label="Ended bookings that need attention"><span aria-hidden="true">&#128276;</span><span class="cnt" id="bellCnt">0</span></button><button class="lock-btn" id="btnMenuLock" type="button" style="float:none">&#128274; Lock</button></div></div>
+    <p class="menu-sub" id="menuSub"></p>
     <div id="subBanner"></div>
-    <div id="upcomingSummary" aria-live="polite" hidden></div>
+    <div class="ref-banner" id="menuReferral" hidden></div>
     <div id="guestBanner" aria-live="polite"></div>
     <div id="dashMsg"></div>
-    <div class="menu-top"><h1>Main Menu</h1><div class="menu-tools"><button class="sub-btn" id="btnSub" type="button" style="display:none" title="Your subscription"></button><button class="bell-btn" id="btnBell" type="button" title="Ended bookings that need attention" aria-label="Ended bookings that need attention"><span aria-hidden="true">&#128276;</span><span class="cnt" id="bellCnt">0</span></button><button class="lock-btn" id="btnMenuLock" type="button" style="float:none">&#128274; Lock</button></div></div>
-    <div class="ref-banner" id="menuReferral" hidden></div>
-    <p class="menu-sub" id="menuSub">What would you like to do?</p>
+    <div id="upcomingSummary" aria-live="polite" hidden></div>
+    <h2 class="menu-h"><span class="ph-only">More tools</span><span class="pc-only">Shortcuts</span></h2>
     <div class="menu-grid">
       <button class="menu-card" id="mnNew" type="button"><span class="ic">&#10133;</span><span class="t">Start New Booking</span><span class="d">Fill in the booking form and create the confirmation receipt.</span></button>
       <button class="menu-card c2" id="mnCal" type="button"><span class="ic">&#128197;</span><span class="t">Check Calendar</span><span class="d">See which dates and time slots are already booked.</span></button>
@@ -305,6 +322,7 @@
     <div class="rep-top">
       <button class="ghost" id="btnExBack" type="button">&lsaquo; Menu</button>
       <h2>Resort Expenses</h2>
+      <button class="ghost" id="btnExRep" type="button">Report</button>
       <button class="primary" id="btnExAdd" type="button">+ Add Expense</button>
     </div>
     <div class="panel rep-filters">
@@ -342,6 +360,7 @@
     <div class="rep-top">
       <button class="ghost" id="btnRepBack" type="button">&lsaquo; Menu</button>
       <h2>Financial Report</h2>
+      <button class="ghost" id="btnRepExp" type="button">Expenses</button>
       <button class="primary" id="btnRepDl" type="button" disabled>Download PDF</button>
     </div>
     <div class="panel rep-filters">
@@ -598,7 +617,7 @@
       <button class="primary" id="btnSaveChanges" type="button" style="display:none">Review &amp; Save Changes</button>
       <button class="ghost" id="btnCalendar" type="button">Check Calendar</button>
       <button class="ghost" id="btnUpcoming" type="button">View Upcoming Bookings</button>
-      <button class="ghost" id="btnBackMenu" type="button">&lsaquo; Back to Main Menu</button>
+      <button class="ghost" id="btnBackMenu" type="button">&lsaquo; Back to Dashboard</button>
       <button class="ghost" id="btnNew" type="button">Start New Booking</button>
     </div>
     <div id="status"></div>
@@ -620,6 +639,7 @@
       <input id="upSearch" type="search" placeholder="Search invoice number or guest name">
       <button class="ghost" id="btnToggleCanceled" type="button">Show Canceled Bookings</button>
     </div>
+    <div class="up-more"><button class="ghost" type="button" data-upgo="closed">Closed bookings &rsaquo;</button><button class="ghost" type="button" data-upgo="quick">Quick date check &rsaquo;</button></div>
     <div class="upmsg" id="upMsg"></div>
     <div class="list" id="upList"></div>
   </div>
@@ -1088,15 +1108,30 @@
     <div class="list" id="subBody"></div>
   </div>
 </div>
-<div id="loadBlock" role="status" aria-live="polite"><div class="ld-card"><span class="ld-spin"></span><span id="loadTxt">Loading...</span></div></div>
+<div id="loadBlock" role="status" aria-live="polite"><div class="ld-card"><div class="ld-row" aria-hidden="true"><span class="sk ld-av"></span><div><span class="sk h"></span><span class="sk l"></span></div></div><span class="sk l" aria-hidden="true"></span><span id="loadTxt">Loading...</span></div></div>
+
+<!-- Send receipt (update 39): the picture is ready; share it with the phone's share menu or download it -->
+<div class="modal-bg" id="shareBg" style="z-index:66">
+  <div class="confirm-card">
+    <h3 class="ok">Receipt ready</h3>
+    <p id="shareText"></p>
+    <div class="share-file" id="shareFile"></div>
+    <div class="adm-msg err" id="shareMsg"></div>
+    <div class="btns">
+      <button class="ghost" id="btnShareDl" type="button">Download</button>
+      <button class="primary" id="btnShareGo" type="button">Share</button>
+    </div>
+    <div class="btns" style="margin-top:8px"><button class="ghost" id="btnShareX" type="button">Close</button></div>
+  </div>
+</div>
 
 <div class="modal-bg" id="leaveBg" style="z-index:60">
   <div class="confirm-card">
     <h3 class="ok">Leave this form?</h3>
-    <p>You have details that are not saved yet. If you go back to the menu, they will be cleared.</p>
+    <p>You have details that are not saved yet. If you leave the form, they will be cleared.</p>
     <div class="btns">
       <button class="ghost" id="btnStay" type="button">Stay on the form</button>
-      <button class="btn-danger" id="btnLeave" type="button">Back to menu</button>
+      <button class="btn-danger" id="btnLeave" type="button">Leave the form</button>
     </div>
   </div>
 </div>
@@ -1126,7 +1161,7 @@
   </div>
 </div>
 
-<script src="app.js?v=f7a52af736"></script>
+<script src="app.js?v=fc74daceae"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
