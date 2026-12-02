@@ -840,6 +840,22 @@
   @media(prefers-reduced-motion:reduce) { .pz-p { animation:none; } .pz-o { animation:none; stroke-opacity:0; } .pz-full { animation:none; opacity:1; } .pz { animation:pzCalm 1.6s ease-in-out infinite alternate; } }
   @keyframes pzCalm { from { opacity:1; } to { opacity:.55; } }
 
+  /* ---------- month and year picker on the calendar (update 45; both interfaces): tap the month name ---------- */
+  .cal-head { position:relative; }
+  .cal-head .mon { background:none; color:inherit; padding:6px 10px; border-radius:10px; cursor:pointer; font-weight:800; font-size:17px; }
+  .cal-head .mon::after { content:' \25BE'; font-size:13px; opacity:.55; }
+  .cal-head .mon:hover, .cal-head .mon[aria-expanded="true"] { background:rgba(15,118,110,.1); }
+  .cal-head .cal-pick { position:absolute; z-index:6; top:calc(100% + 4px); left:50%; transform:translateX(-50%); width:min(300px, calc(100% - 24px)); box-sizing:border-box; background:#fff; border:1px solid #E2E8F0; border-radius:16px; box-shadow:0 14px 34px rgba(15,23,42,.22); padding:10px 12px 12px; }
+  .cal-head .cal-pick[hidden] { display:none; }
+  .cal-head .cp-yr { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+  .cal-head .cp-yr b { font-size:17px; }
+  .cal-head .cp-yr button { padding:6px 14px; font-size:18px; line-height:1; }
+  .cal-head .cp-months { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
+  .cal-head .cp-m { background:#F1F5F9; color:#0F172A; padding:11px 0; font-size:14px; font-weight:700; border-radius:10px; }
+  .cal-head .cp-m:hover { background:#E2E8F0; }
+  .cal-head .cp-m.now { box-shadow:inset 0 0 0 1.5px #0F766E; }
+  .cal-head .cp-m.on { background:#0F766E; color:#fff; }
+
   /* ---------- dark mode button and fixes (update 44; both interfaces). The dark colors come from DarkMode in <head>. */
   .nv-short { display:none; }
   .theme-btn { color:#475569; line-height:0; padding:7px 10px; }
@@ -1050,3 +1066,16 @@
   .dl-toast.err::before { background:var(--rose); }
   .share-file { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; background:#F1F5F9; border-radius:10px; padding:8px 10px; word-break:break-all; }
   @media(prefers-reduced-motion:reduce) { .modal-bg, .modal-bg > .modal, .modal-bg > .confirm-card, .sk, .cal-grid.loading .cal-cell, #repContent.loading, #exList.loading, #clList.loading { animation:none !important; } }
+
+  /* ---------- Dashboard tiles in one column (update 45) ----------
+   * Each tile is a row: icon, name (and its description on computers), arrow. The Closed bookings tile is gone:
+   * it is under Bookings (the "Closed bookings" button in that list) and in the sidebar. */
+  #mnClosed { display:none; }
+  .menu-grid { grid-template-columns:minmax(0, 1fr); gap:8px; }
+  .menu-grid .menu-card { display:grid; grid-template-columns:40px minmax(0, 1fr) 14px; column-gap:12px; align-items:center; padding:12px 14px; }
+  .menu-grid .menu-card .ic { grid-column:1; grid-row:1 / span 2; width:40px; height:40px; margin:0; }
+  .menu-grid .menu-card .t { grid-column:2; grid-row:1; }
+  .menu-grid .menu-card .d { grid-column:2; grid-row:2; margin-top:2px; }
+  .menu-grid .menu-card::after { content:'\203A'; grid-column:3; grid-row:1 / span 2; font-size:22px; line-height:1; color:var(--muted); }
+  .menu-grid .menu-card:hover::after { color:var(--teal); }
+  @media (max-width:959px) { .menu-grid .menu-card .ic, .menu-grid .menu-card::after { grid-row:1; } }   /* phones show no description: one line */

@@ -2288,6 +2288,35 @@
   $('calBg').addEventListener('click', function(e){ if (e.target === this) this.style.display = 'none'; });
   $('calPrev').addEventListener('click', function(){ calMove(-1); });
   $('calNext').addEventListener('click', function(){ calMove(1); });
+  /* ---------- month and year picker (update 45): tap the month name on the calendar ---------- */
+  var cpY = 0;
+  function calPickRender_() {
+    var now = new Date();
+    $('cpYear').textContent = cpY;
+    $('cpMonths').innerHTML = MONTHS.map(function(n, i){
+      var cls = (cpY === calY && i === calM) ? ' on' : (cpY === now.getFullYear() && i === now.getMonth()) ? ' now' : '';
+      return '<button type="button" class="cp-m' + cls + '" data-m="' + i + '" aria-label="' + n + ' ' + cpY + '">' + n.slice(0, 3) + '</button>';
+    }).join('');
+  }
+  function calPickOpen_(open) {
+    var p = $('calPick');
+    if (open === undefined) open = p.hidden;
+    if (open) { cpY = calY; calPickRender_(); }
+    p.hidden = !open;
+    $('calTitle').setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  $('calTitle').addEventListener('click', function(){ calPickOpen_(); });
+  $('cpPrev').addEventListener('click', function(){ cpY--; calPickRender_(); });
+  $('cpNext').addEventListener('click', function(){ cpY++; calPickRender_(); });
+  $('cpMonths').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-m]') : null; if (!b) return;
+    calY = cpY; calM = +b.getAttribute('data-m');
+    calPickOpen_(false); loadCalendar();
+  });
+  document.addEventListener('click', function(e){                // a tap anywhere else closes it
+    var p = $('calPick');
+    if (!p.hidden && !p.contains(e.target) && !$('calTitle').contains(e.target)) calPickOpen_(false);
+  });
   $('calToday').addEventListener('click', function(){ var n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); loadCalendar(); });
   $('calResort').addEventListener('change', function(){ fillKey(); loadCalendar(); });
   $('re_shades').addEventListener('input', function(e){
@@ -4954,6 +4983,49 @@
     exPhBg: 'btnExPhClose', exDelBg: 'btnExDelNo', delBkBg: 'btnDelBkNo', alBg: 'btnAlClose', stlBg: 'btnStlNo', subBg: 'btnSubX',
     leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX' };
   function isShown_(el) { return !!el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'; }
+
+  /* ---------- swipe down to close (update 45; Modern interface, phones) ----------
+   * On the Calendar, the Bookings list and the day's bookings (opened from a calendar date), dragging down from the
+   * handle or the title bar moves the sheet with the finger; letting go past a quarter of its height (or a quick
+   * flick) closes it with its own close button, otherwise it springs back. The rest of the sheet scrolls as before. */
+  (function () {
+    var PHONE = window.matchMedia ? matchMedia('(max-width:640px)') : null;
+    ['calBg', 'modalBg', 'dayBg'].forEach(function (id) {
+      var bg = $(id), m = bg && bg.querySelector('.modal'); if (!m) return;
+      var y0 = 0, t0 = 0, dy = 0, on = false;
+      m.addEventListener('touchstart', function (e) {
+        if (UiTheme.classic() || !PHONE || !PHONE.matches || e.touches.length !== 1) return;
+        var y = e.touches[0].clientY, top = m.getBoundingClientRect().top, head = m.querySelector('header');
+        var limit = head ? head.getBoundingClientRect().bottom : top + 64;
+        if (y > limit) return;                                       // only the handle and the title bar
+        on = true; y0 = y; t0 = Date.now(); dy = 0; m.style.transition = 'none';
+      }, { passive: true });
+      m.addEventListener('touchmove', function (e) {
+        if (!on) return;
+        dy = Math.max(0, e.touches[0].clientY - y0);
+        m.style.transform = dy ? 'translateY(' + dy + 'px)' : '';
+        bg.style.backgroundColor = dy ? 'rgba(15,23,42,' + Math.max(0, .45 - dy / m.offsetHeight * .45).toFixed(3) + ')' : '';
+        if (dy > 4 && e.cancelable) e.preventDefault();               // no page scroll or pull-to-refresh while dragging
+      }, { passive: false });
+      function end() {
+        if (!on) return; on = false;
+        var flick = dy > 40 && dy / Math.max(1, Date.now() - t0) > .6;
+        m.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+        if (dy > m.offsetHeight * .25 || flick) {
+          m.style.transform = 'translateY(100%)';
+          setTimeout(function () {
+            m.style.transition = ''; m.style.transform = ''; bg.style.backgroundColor = '';
+            var b = $(BACK_CLOSERS[id]); if (b) b.click(); else bg.style.display = 'none';
+          }, 200);
+        } else {
+          m.style.transform = ''; bg.style.backgroundColor = '';
+          setTimeout(function () { m.style.transition = ''; }, 230);
+        }
+      }
+      m.addEventListener('touchend', end);
+      m.addEventListener('touchcancel', end);
+    });
+  })();
   function topPopup_() {
     var best = null, bestZ = -1, all = document.querySelectorAll('[id$="Bg"]');
     for (var i = 0; i < all.length; i++) {
@@ -4964,6 +5036,7 @@
     return best;
   }
   function handleBack_() {                                          // true = Back was used inside the app
+    if (!$('calPick').hidden) { calPickOpen_(false); return true; }   // the month picker closes first
     var p = topPopup_();
     if (p) { var b = $(BACK_CLOSERS[p.id]); if (b) { if (!b.disabled) b.click(); } else p.style.display = 'none'; return true; }
     if (isShown_($('licScreen')) || isShown_($('pinScreen'))) return false;

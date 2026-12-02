@@ -55,7 +55,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=1ac477c65e">
+<link rel="stylesheet" href="app.css?v=516c9d8b2e">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -863,7 +863,11 @@
       <img id="calLogo" class="cal-logo" alt="">
       <select id="calResort"></select>
       <button class="ghost" id="calPrev" type="button">&lsaquo;</button>
-      <div class="mon" id="calTitle"></div>
+      <button class="mon" id="calTitle" type="button" aria-haspopup="true" aria-expanded="false" title="Choose month and year"></button>
+      <div class="cal-pick" id="calPick" role="dialog" aria-label="Choose month and year" hidden>
+        <div class="cp-yr"><button type="button" class="ghost" id="cpPrev" aria-label="Previous year">&lsaquo;</button><b id="cpYear"></b><button type="button" class="ghost" id="cpNext" aria-label="Next year">&rsaquo;</button></div>
+        <div class="cp-months" id="cpMonths"></div>
+      </div>
       <button class="ghost" id="calNext" type="button">&rsaquo;</button>
       <button class="ghost" id="calToday" type="button">Today</button>
     </div>
@@ -1372,7 +1376,7 @@
   </div>
 </div>
 
-<script src="app.js?v=5a11d0ca4e"></script>
+<script src="app.js?v=9203f3c23c"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
