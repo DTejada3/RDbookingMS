@@ -840,6 +840,16 @@
   @media(prefers-reduced-motion:reduce) { .pz-p { animation:none; } .pz-o { animation:none; stroke-opacity:0; } .pz-full { animation:none; opacity:1; } .pz { animation:pzCalm 1.6s ease-in-out infinite alternate; } }
   @keyframes pzCalm { from { opacity:1; } to { opacity:.55; } }
 
+  /* ---------- dark mode button and fixes (update 44; both interfaces). The dark colors come from DarkMode in <head>. */
+  .nv-short { display:none; }
+  .theme-btn { color:#475569; line-height:0; padding:7px 10px; }
+  .theme-btn svg { width:19px; height:19px; display:block; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .theme-btn .ic-sun { display:none; }
+  html.dark .theme-btn .ic-sun { display:block; } html.dark .theme-btn .ic-moon { display:none; }
+  html.dark .theme-btn { color:#FCD34D !important; }
+  html.dark { color-scheme:dark; }
+  /* hand-made dark fixes use !important: the automatic twins are more specific than any normal rule */
+  html.dark .dl-toast { background:#1E293B !important; color:#F1F5F9 !important; box-shadow:0 8px 24px rgba(0,0,0,.45); }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================
@@ -974,7 +984,10 @@
     #appNav .nv-fab svg { width:26px; height:26px; stroke-width:2.4; }
     #appNav .nv-fab span { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
     #appNav .nv-fab.on { color:#fff; background:var(--teal-d); }
-    #mnNew, #mnCal, #mnUp, #mnRep { display:none; }
+    #mnNew, #mnCal, #mnUp, #mnAdmin { display:none; }          /* update 44: Admin is in the bar, Financial Report is a card */
+    #appNav .nv[data-go="rep"] { display:none !important; }
+    #appNav .nv-x[data-go="admin"] { display:flex !important; }
+    #appNav .nv-short { display:inline; } #appNav .nv-long { display:none; }
     .menu-h .ph-only { display:inline; } .menu-h .pc-only { display:none; }
     .menu-grid { grid-template-columns:1fr 1fr; }
     .menu-grid .menu-card { padding:12px; }

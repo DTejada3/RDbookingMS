@@ -1317,7 +1317,7 @@
     holder.appendChild(clone);
     document.body.appendChild(holder);
     var resumeFit = window.PhoneFit ? PhoneFit.suspend() : function(){};   // draw the image at normal scale (see PHONE FIT)
-    return html2canvas(clone, {scale:2, backgroundColor:'#ffffff', useCORS:true})
+    return html2canvas(clone, {scale:2, backgroundColor:'#ffffff', useCORS:true, onclone:function(d){ d.documentElement.classList.remove('dark'); }})   // receipts are always drawn light
       .then(function(canvas){ resumeFit(); return canvas; }, function(e){ resumeFit(); throw e; })
       .then(function(canvas){
       document.body.removeChild(holder);
@@ -4181,6 +4181,14 @@
   ['qdResort', 'qdDate'].forEach(function(id){ $(id).addEventListener('change', runQuick); });
   // ----- in-house guests banner, notification bell -----
   $('btnBell').addEventListener('click', openAlerts);
+  /* dark mode button (update 44): sun/moon beside the bell, remembered on this device (DarkMode in <head>) */
+  function themeBtnSync_() {
+    var d = DarkMode.on(), b = $('btnTheme');
+    b.setAttribute('aria-pressed', d ? 'true' : 'false');
+    b.title = d ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute('aria-label', b.title);
+  }
+  $('btnTheme').addEventListener('click', function(){ DarkMode.toggle(); themeBtnSync_(); });
+  themeBtnSync_();
   $('btnAlClose').addEventListener('click', function(){ $('alBg').style.display = 'none'; });
   $('btnMarkAllPaid').addEventListener('click', askSettleAll);
   $('alBg').addEventListener('click', function(e){ if (e.target === this) this.style.display = 'none'; });

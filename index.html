@@ -55,8 +55,162 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=b9974b86e7">
+<link rel="stylesheet" href="app.css?v=1ac477c65e">
 <script>
+  /* ---------- DARK MODE (update 44) ----------
+   * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
+   * The dark colors are worked out here from the page's own styles, so every screen, pop-up and card follows and
+   * new styles need no extra work: for each style rule with colors, a twin rule "html.dark <selector>" is added
+   * right after it with light backgrounds made dark, dark text made light and borders dimmed. Strong colors
+   * (teal buttons, amber, rose) are kept. Receipts are paper: the twin rules skip everything inside .receipt.
+   * Runs before UiTheme, so the Modern theme's twins are taken out and put back together with the theme. */
+  window.DarkMode = (function () {
+    var KEY = 'rd_dark', root = document.documentElement, rootStyle = null;
+    function on() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+    function hsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+      if (d) {
+        s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+        h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h *= 60;
+      }
+      return [h, s, l];
+    }
+    function css(h, s, l, a) {
+      return 'hsla(' + Math.round(h) + ',' + Math.round(s * 100) + '%,' + Math.round(l * 100) + '%,' + (a === undefined ? 1 : a) + ')';
+    }
+    function parse(c) {                                        // '#fff', '#0f766e', 'rgb(1, 2, 3)', 'rgba(1,2,3,.5)', 'white'
+      c = c.trim().toLowerCase();
+      if (c === 'white') return [255, 255, 255, 1];
+      if (c === 'black') return [0, 0, 0, 1];
+      var m = /^#([0-9a-f]{3,8})$/.exec(c);
+      if (m) {
+        var x = m[1];
+        if (x.length === 3 || x.length === 4) x = x.replace(/./g, '$&$&');
+        if (x.length !== 6 && x.length !== 8) return null;
+        return [parseInt(x.substr(0, 2), 16), parseInt(x.substr(2, 2), 16), parseInt(x.substr(4, 2), 16), x.length === 8 ? parseInt(x.substr(6, 2), 16) / 255 : 1];
+      }
+      m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,\/]+([\d.]+%?))?\s*\)$/.exec(c);
+      if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (/%$/.test(m[4]) ? parseFloat(m[4]) / 100 : +m[4])];
+      return null;
+    }
+    // role: 'text' (color), 'bg' (backgrounds), 'line' (borders), 'any' (custom properties, svg fill/stroke)
+    function flip(c, role, name) {
+      var p = parse(c); if (!p) return null;
+      var a = p[3], t = hsl(p[0], p[1], p[2]), h = t[0], s = t[1], l = t[2];
+      var chroma = (Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2])) / 255;   // near-whites have a high HSL s but little color
+      var neutral = s < .18 || chroma < .16 || l >= .86 || l <= .16;
+      // custom properties: light ones (page, cards, lines, tints) turn dark; dark ones stay, because "color:var(--x)"
+      // is resolved and lightened where it is used, except --ink and --muted, which inline styles use for text
+      if (role === 'any' && /^--/.test(name || '') && l < .5 && !/^--(ink|muted)$/.test(name)) return null;
+      if (neutral) {
+        if (l >= .5) {
+          if (role === 'text') return null;                                         // light text stays light
+          var tint = s >= .18 && l < .995;
+          return css(tint ? h : 222, tint ? s * .45 : .3, (tint ? .12 : .09) + (1 - l) * .75, a);
+        }
+        if (role === 'bg' || role === 'line') return null;                          // dark backgrounds stay dark
+        return css(h, Math.min(s, .25), .93 - l * .5, a);                           // dark text becomes light
+      }
+      if (role === 'text' && l < .45) return css(h, Math.min(s, .75), .72, a);      // strong dark text (links, titles)
+      return null;                                                                  // strong colors stay as they are
+    }
+    function resolveVar(v) {
+      var m = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/.exec(v.trim()); if (!m) return null;
+      rootStyle = rootStyle || getComputedStyle(root);
+      return rootStyle.getPropertyValue(m[1]).trim() || null;
+    }
+    var COLOR = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/g;
+    function roleOf(p) {
+      if (p === 'color' || p === '-webkit-text-fill-color' || p === 'caret-color' || p === 'text-decoration-color') return 'text';
+      if (p === 'background-color' || p === 'background-image') return 'bg';
+      if (/^border(-\w+)*-color$/.test(p) || p === 'outline-color' || p === 'column-rule-color') return 'line';
+      if (p.indexOf('--') === 0 || p === 'fill' || p === 'stroke') return 'any';
+      return '';
+    }
+    // A twin repeats EVERY color declaration of its rule (changed or not): twins are all more specific than the
+    // normal rules, so a twin that left a color out would let a less specific rule's twin win over it.
+    function shorthandOf(st, p) {                              // 'border:1px solid var(--line)' reads as '' for its parts
+      var m = /^border-(top|right|bottom|left)-color$/.exec(p), list = [];
+      if (/^background-/.test(p)) list = ['background'];
+      else if (m) list = ['border-' + m[1], 'border', 'border-color'];
+      else if (p === 'outline-color') list = ['outline'];
+      for (var i = 0; i < list.length; i++) if (st.getPropertyValue(list[i])) return list[i];
+      return '';
+    }
+    function darkDecls(st) {
+      var out = [], done = {};
+      for (var i = 0; i < st.length; i++) {
+        var p = st[i], role = roleOf(p); if (!role) continue;
+        var v = st.getPropertyValue(p), nv = null;
+        if (!v) {                                               // part of a shorthand that uses var(): repeat the shorthand
+          var sh = shorthandOf(st, p);
+          if (sh && !done[sh]) { done[sh] = 1; out.push(sh + ':' + st.getPropertyValue(sh) + (st.getPropertyPriority(sh) ? ' !important' : '')); }
+          continue;
+        }
+        if (/var\(/.test(v)) {
+          if (role === 'text') { var rv = resolveVar(v); nv = rv ? flip(rv, 'text') : null; }   // other variables follow the html.dark :root twin
+        } else {
+          var ch = false;
+          nv = v.replace(COLOR, function (c) { var f = flip(c, role, p); if (f) { ch = true; return f; } return c; });
+          if (!ch) nv = null;
+        }
+        out.push(p + ':' + (nv || v) + (st.getPropertyPriority(p) ? ' !important' : ''));
+      }
+      return out.length ? out.join(';') : '';
+    }
+    function splitSel(s) {                                     // split on commas that are not inside ( )
+      var out = [], depth = 0, cur = '';
+      for (var i = 0; i < s.length; i++) {
+        var ch = s[i];
+        if (ch === '(') depth++; else if (ch === ')') depth--;
+        if (ch === ',' && !depth) { out.push(cur); cur = ''; } else cur += ch;
+      }
+      out.push(cur); return out;
+    }
+    var PSEUDO = /(::?(?:before|after|first-letter|first-line|placeholder|selection|marker|backdrop|-webkit-[\w-]+|-moz-[\w-]+))+$/;
+    function darkSel(sel) {
+      return splitSel(sel).map(function (s) {
+        s = s.trim();
+        var pm = PSEUDO.exec(s), pe = pm ? pm[0] : '', base = pm ? s.slice(0, pm.index) : s;
+        if (/^:root\b/.test(base)) base = 'html.dark' + base.slice(5);
+        else if (/^html(?=$|[.:#\[\s>~+])/.test(base)) base = 'html.dark' + base.slice(4);
+        else base = 'html.dark ' + base;
+        return base + ':not(.receipt, .receipt *)' + pe;
+      }).join(', ');
+    }
+    function walk(list) {
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        if (r.type === 1) {                                     // style rule
+          if (!r.style.length || /html\.dark/.test(r.selectorText)) continue;
+          var d = darkDecls(r.style); if (!d) continue;
+          try { (r.parentRule || r.parentStyleSheet).insertRule(darkSel(r.selectorText) + '{' + d + '}', i + 1); i++; } catch (e) {}
+        } else if (r.type === 4 || r.type === 12) {               // @media, @supports
+          if (/prefers-color-scheme/.test(r.conditionText || '')) continue;
+          walk(r.cssRules);
+        }
+      }
+    }
+    function make() {
+      for (var i = 0; i < document.styleSheets.length; i++) {
+        var s = document.styleSheets[i], r = null;
+        try { r = s.cssRules; } catch (e) { r = null; }
+        if (!r) continue;
+        for (var j = 0; j < r.length; j++) if (r[j].selectorText === '#ui-theme-start') { walk(r); return; }
+      }
+    }
+    function set(d) {
+      try { if (d) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) {}
+      root.classList.toggle('dark', !!d);
+      return !!d;
+    }
+    try { make(); } catch (e) {}
+    root.classList.toggle('dark', on());
+    return { on: on, set: set, toggle: function () { return set(!on()); } };
+  })();
+
   /* ---------- INTERFACE CHOICE (update 41) ----------
    * Modern (the update 39 theme) or Classic (the look before it). The choice is kept on this device (localStorage rd_ui).
    * Classic takes the theme rules (everything after #ui-theme-start in the stylesheet) out of the page and keeps
@@ -332,7 +486,7 @@
   <button class="nv nv-x" type="button" data-go="closed" data-for="closed"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Closed bookings</span></button>
   <button class="nv nv-x" type="button" data-go="quick" data-for=""><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Quick date check</span></button>
   <button class="nv nv-x" type="button" data-go="exp" data-for="expenses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Expenses</span></button>
-  <button class="nv nv-x" type="button" data-go="admin" data-for="admin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Admin Settings</span></button>
+  <button class="nv nv-x" type="button" data-go="admin" data-for="admin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span><span class="nv-long">Admin Settings</span><span class="nv-short">Admin</span></span></button>
   <div class="nv-sep nv-x" aria-hidden="true"></div>
   <button class="nv nv-x nv-lock" type="button" data-go="lock" data-for=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Lock</span></button>
 </nav>
@@ -340,7 +494,7 @@
 <!-- ================= MAIN MENU (Dashboard) ================= -->
 <div id="menuScreen" style="display:none">
   <div class="menu-wrap">
-    <div class="menu-top"><h1>Dashboard</h1><div class="menu-tools"><button class="sub-btn" id="btnSub" type="button" style="display:none" title="Your subscription"></button><button class="bell-btn" id="btnBell" type="button" title="Ended bookings that need attention" aria-label="Ended bookings that need attention"><span aria-hidden="true">&#128276;</span><span class="cnt" id="bellCnt">0</span></button><button class="lock-btn" id="btnMenuLock" type="button" style="float:none">&#128274; Lock</button></div></div>
+    <div class="menu-top"><h1>Dashboard</h1><div class="menu-tools"><button class="sub-btn" id="btnSub" type="button" style="display:none" title="Your subscription"></button><button class="bell-btn" id="btnBell" type="button" title="Ended bookings that need attention" aria-label="Ended bookings that need attention"><span aria-hidden="true">&#128276;</span><span class="cnt" id="bellCnt">0</span></button><button class="bell-btn theme-btn" id="btnTheme" type="button" title="Dark mode" aria-label="Dark mode" aria-pressed="false"><svg class="ic-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/></svg><svg class="ic-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button><button class="lock-btn" id="btnMenuLock" type="button" style="float:none">&#128274; Lock</button></div></div>
     <p class="menu-sub" id="menuSub"></p>
     <div id="subBanner"></div>
     <div class="ref-banner" id="menuReferral" hidden></div>
@@ -1218,7 +1372,7 @@
   </div>
 </div>
 
-<script src="app.js?v=975195ed1d"></script>
+<script src="app.js?v=5a11d0ca4e"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
