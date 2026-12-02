@@ -2559,6 +2559,7 @@
   }
   function renderBanner() {
     var box = $('guestBanner'), list = DASH.active || [];
+    if (sessionLoading && !DASH.now) { box.innerHTML = skelCards(2); box.style.display = 'block'; return; }   // update 46: placeholders while the app data loads
     if (CFG.settings.showInHouseBanner === false || !list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
     if (UiTheme.classic()) {                                    // Classic: one line per guest, as before update 39
       box.innerHTML = list.map(function(g){
@@ -2649,7 +2650,7 @@
     BOOK_TYPES_ALL = bundle.types || {};
     applyConfig(bundle.config);
     fees = bundle.fees || []; renderFeeList(currentFees(),detailOf(domRows())); update(); fitPreview();
-    applyBookingRefresh(bundle); sessionLoading = false; menuNote('');
+    applyBookingRefresh(bundle); sessionLoading = false; renderBanner(); menuNote('');
     if (CFG && CFG.setupWizard === true && !PROVIDER) openWizard();      // first sign-in of a new business
   }
   function refreshDash() {
@@ -3911,9 +3912,26 @@
       sessionLoading = true;
       if (bootstrap) { applySessionBootstrap(bootstrap); return; }
       var token = TOKEN;
-      RUN.withSuccessHandler(function(bundle){ if (TOKEN !== token) return; applySessionBootstrap(bundle); })
-        .withFailureHandler(function(e){if (TOKEN !== token) return; sessionLoading=false;if (!authFail(e)) menuNote('Could not load the app: '+e.message,true);})
-        .getSessionBootstrap(token, imgOpts_());
+      // Update 46: the Dashboard shows at once with placeholder cards while the data loads in the background (no
+      // full-screen loader); buttons that need the settings wait for them (needCfg). When reopening the app, the data
+      // was already asked for together with the subscription check (EARLY_BOOT), so it is usually here already.
+      var failed = function(e){ if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
+      var fetchNow = function(){
+        google.script.run.withSuccessHandler(function(bundle){ if (TOKEN !== token) return; try { applySessionBootstrap(bundle); } catch (x) { failed(x); } })
+          .withFailureHandler(failed).getSessionBootstrap(token, imgOpts_());
+      };
+      var early = EARLY_BOOT; EARLY_BOOT = null;
+      if (early && early.token === token) {
+        var take = function(){
+          if (TOKEN !== token) return;
+          if (early.ok) { try { applySessionBootstrap(early.val); } catch (x) { failed(x); } return; }
+          var msg = String((early.err && early.err.message) || early.err || '');
+          if (/SESSION_EXPIRED|LICENSE_BLOCKED/.test(msg)) failed(early.err); else fetchNow();      // a network hiccup: ask once more
+        };
+        if (early.done) take(); else early.wait = take;
+        return;
+      }
+      fetchNow();
     } else {      // opened outside Google (local preview only): a single sample resort, no data
       applyConfig({settings: CFG.settings, defaultResort: 'My Resort', resorts: [{name:'My Resort', active:true, style:'Modern', headerName:'My Resort', title:'RESERVATION CONFIRMATION',
         contactPerson:'', phone:'', address:'', web:'', c1:'#0b93a6', c2:'#7ad45c', terms:'Full payment must be settled upon arrival.', notes:'', deposit:'', exclHeading:'OPTIONAL ADD-ONS', thanks:'THANK YOU', termsHeading:'Terms and Conditions',
@@ -4963,16 +4981,33 @@
     }, 0);
   }
   function clearSession_() { try { localStorage.removeItem(SESSION_STORE_KEY); } catch (e) {} }
-  function resumeSession_() {
+  /** The saved session of this device if it can still be used, else null (and an unusable one is forgotten). */
+  function savedSession_() {
     try {
-      if (TOKEN || PROVIDER || /[?&]admin=/.test(location.search)) return false;
+      if (TOKEN || PROVIDER || /[?&]admin=/.test(location.search)) return null;
       var s = JSON.parse(localStorage.getItem(SESSION_STORE_KEY) || 'null');
-      if (!s || !s.t || s.k !== LKEY || Date.now() - Number(s.at || 0) > SESSION_KEEP_DAYS * 86400000) { clearSession_(); return false; }
+      if (!s || !s.t || s.k !== LKEY || Date.now() - Number(s.at || 0) > SESSION_KEEP_DAYS * 86400000) { clearSession_(); return null; }
       // The server forgets a session after 6 hours without use; an older one would only fail, so go straight to the PIN.
-      if (Date.now() - Number(s.at || 0) > SESSION_SERVER_HOURS * 3600000) { clearSession_(); return false; }
-      unlock(String(s.t));                            // the server checks it: if it has ended, the PIN screen comes back
-      return true;
-    } catch (e) { return false; }
+      if (Date.now() - Number(s.at || 0) > SESSION_SERVER_HOURS * 3600000) { clearSession_(); return null; }
+      return s;
+    } catch (e) { return null; }
+  }
+  function resumeSession_() {
+    var s = savedSession_(); if (!s) return false;
+    unlock(String(s.t));                              // the server checks it: if it has ended, the PIN screen comes back
+    return true;
+  }
+  /* Update 46: reopening the app asks for the subscription status AND the app data at the same time (they used to come
+   * one after the other, a whole extra wait). The data is only used once the subscription check says the app may open;
+   * if the session has ended, the PIN screen comes as before. */
+  var EARLY_BOOT = null;
+  function earlyBootstrap_() {
+    var s = savedSession_(); if (!s || !(window.google && google.script)) return;
+    var e = EARLY_BOOT = { token: String(s.t), done: false };
+    google.script.run
+      .withSuccessHandler(function(b){ e.done = true; e.ok = true; e.val = b; if (e.wait) e.wait(); })
+      .withFailureHandler(function(err){ e.done = true; e.ok = false; e.err = err; if (e.wait) e.wait(); })
+      .getSessionBootstrap(e.token, imgOpts_());
   }
   document.addEventListener('visibilitychange', function () {       // keep the "last used" time fresh while the app is in use
     if (document.visibilityState === 'hidden' && TOKEN) saveSession_();
@@ -5075,7 +5110,7 @@
 
   if (window.google && google.script) {
     // Client links select the business and still require its PIN. Provider tickets are a separate, one-time bypass.
-    var booted = false, boot = function(){ if (!booted) { booted = true; bootLicense(false); } };
+    var booted = false, boot = function(){ if (!booted) { booted = true; earlyBootstrap_(); bootLicense(false); } };   // update 46: both at once
     try {
       google.script.url.getLocation(function(loc){
         var ref = loc && loc.parameter && loc.parameter.ref; if (ref) $('regReferral').value = String(ref).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0,12);
