@@ -1131,6 +1131,153 @@
     if (isRequired('referred')) clearReferred();                    // required: the user must answer Yes or No
   }
 
+
+  /* ---------- DOWNLOAD FOLDER (update 36) ----------
+   * Chrome and Edge on a computer can save into a folder the user picks (File System Access API). The choice is kept in
+   * this browser only: the folder in IndexedDB, the mode ('folder' or 'browser') in localStorage. The first PDF or picture
+   * download asks where to save; later ones save there directly. If the folder was moved or deleted, or the browser
+   * wants permission again, the user is asked before anything is saved. Other browsers (phones, Safari, Firefox) download
+   * as before, into the browser's own Downloads folder. */
+  var DL = (function(){
+    var DBN = 'rd_downloads', STN = 'h', MODE = 'rd_dl_mode', handle = null, loaded = null, waiting = null;
+    function supported() { try { return !!(window.showDirectoryPicker && window.isSecureContext && window.top === window.self && window.indexedDB); } catch (e) { return false; } }
+    function mode() { try { return localStorage.getItem(MODE) || ''; } catch (e) { return ''; } }
+    function setMode(m) { try { if (m) localStorage.setItem(MODE, m); else localStorage.removeItem(MODE); } catch (e) {} }
+    function db(write, fn) {
+      return new Promise(function(res, rej){
+        var r = indexedDB.open(DBN, 1);
+        r.onupgradeneeded = function(){ r.result.createObjectStore(STN); };
+        r.onerror = function(){ rej(r.error); };
+        r.onsuccess = function(){
+          var d = r.result, tx, q;
+          try { tx = d.transaction(STN, write ? 'readwrite' : 'readonly'); q = fn(tx.objectStore(STN)); }
+          catch (e) { try { d.close(); } catch (e2) {} rej(e); return; }      // e.g. a folder this browser can't keep
+          tx.oncomplete = function(){ d.close(); res(q && q.result); }; tx.onerror = tx.onabort = function(){ d.close(); rej(tx.error); };
+        };
+      });
+    }
+    function load() { if (!supported()) return Promise.resolve(null); if (!loaded) loaded = db(false, function(s){ return s.get('folder'); }).then(function(h){ handle = h || null; return handle; }, function(){ return null; }); return loaded; }
+    function remember(h) { handle = h; loaded = Promise.resolve(h); setMode(h ? 'folder' : ''); return db(true, function(s){ return h ? s.put(h, 'folder') : s.delete('folder'); }).catch(function(){}); }
+    function exists(h) { var it = h.keys ? h.keys() : h.values(); return it.next().then(function(){ return true; }, function(e){ return !(e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')); }); }
+    function where(h) { return h ? h.name : ''; }
+    function toast(msg) { var t = $('dlToast'); if (!t) return; t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function(){ t.classList.remove('on'); }, 4200); }
+    function browserSave(blob, name) {
+      var a = document.createElement('a'), url = URL.createObjectURL(blob);
+      a.href = url; a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 4000);
+      return { where: 'browser', file: name };
+    }
+    function freeName(dir, name) {
+      var dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '', n = 1;
+      function next() {
+        var cand = n === 1 ? name : base + ' (' + n + ')' + ext;
+        return dir.getFileHandle(cand).then(function(){ n++; if (n > 99) return base + ' (' + Date.now() + ')' + ext; return next(); }, function(){ return cand; });
+      }
+      return next();
+    }
+    function writeTo(dir, blob, name) {
+      return freeName(dir, name).then(function(file){
+        return dir.getFileHandle(file, { create: true }).then(function(fh){ return fh.createWritable(); })
+          .then(function(w){ return w.write(blob).then(function(){ return w.close(); }); })
+          .then(function(){ return { where: 'folder', folder: where(dir), file: file }; });
+      });
+    }
+    // The prompt. why: 'first' | 'gone' | 'perm'. Resolves to {kind:'folder'|'browser'|'once'} or null (closed).
+    function ask(why) {
+      if (waiting) return waiting.p;
+      var res, p = new Promise(function(r){ res = r; }); waiting = { p: p, res: res };
+      var name = where(handle);
+      $('dlTitle').textContent = why === 'gone' ? 'Your download folder can’t be found' : why === 'perm' ? 'Allow saving to your download folder?' : 'Where should downloads be saved?';
+      $('dlText').innerHTML = why === 'gone' ? '<b>' + esc(name) + '</b> was moved, renamed or deleted. Choose a folder again; your download continues after that.' :
+        why === 'perm' ? 'Downloads save to <b>' + esc(name) + '</b>. The browser needs your OK to save there again.' :
+        'Choose a folder once. PDFs and pictures from this app will save there from now on. You can change it later in Admin Settings &rarr; Business.';
+      $('btnDlAllow').style.display = why === 'perm' ? '' : 'none'; $('dlAllowName').textContent = name;
+      $('btnDlPick').className = 'dl-opt ' + (why === 'perm' ? 'ghost' : 'primary');
+      $('dlPickT').textContent = why === 'perm' ? 'Choose a different folder…' : 'Choose a folder…';
+      $('dlMsg').textContent = ''; $('dlBg').style.display = 'flex';
+      return p;
+    }
+    function settle(v) { var w = waiting; waiting = null; $('dlBg').style.display = 'none'; if (w) w.res(v); renderSettings(); }
+    function pick() {
+      return window.showDirectoryPicker({ id: 'rd-downloads', mode: 'readwrite', startIn: 'downloads' })
+        .then(function(h){ return remember(h).then(function(){ return h; }); });
+    }
+    function onPick() {
+      pick().then(function(){ settle({ kind: 'folder' }); }, function(e){
+        if (e && e.name === 'AbortError') { $('dlMsg').textContent = 'No folder was chosen.'; return; }
+        $('dlMsg').textContent = 'That folder can’t be used (' + (e && e.message || 'not allowed') + '). Try another one, such as Documents.';
+      });
+    }
+    function onAllow() {
+      handle.requestPermission({ mode: 'readwrite' }).then(function(s){
+        if (s === 'granted') settle({ kind: 'folder' }); else $('dlMsg').textContent = 'Permission was not given. Choose a folder or use the browser’s Downloads folder.';
+      }, function(e){ $('dlMsg').textContent = 'Could not ask for permission: ' + e.message; });
+    }
+    // Decides where a download goes, asking when needed.
+    function target() {
+      if (!supported() || mode() === 'browser') return Promise.resolve({ kind: 'browser' });
+      return load().then(function(h){
+        if (!h) return ask('first');
+        return h.queryPermission({ mode: 'readwrite' }).then(function(s){
+          if (s === 'granted') return exists(h).then(function(ok){ if (ok) return { kind: 'folder' }; return remember(null).then(function(){ handle = h; return ask('gone'); }); });
+          return h.requestPermission({ mode: 'readwrite' }).then(function(s2){ return s2 === 'granted' ? exists(h).then(function(ok){ return ok ? { kind: 'folder' } : ask('gone'); }) : ask('perm'); }, function(){ return ask('perm'); });
+        });
+      }).then(function(t){ if (!t) return null; if (t.kind === 'browser') setMode('browser'); return t; });
+    }
+    // Saves a PDF or picture. Resolves to {where, folder, file}; rejects with "The download was canceled." when the prompt is closed.
+    function save(blob, name) {
+      return target().then(function(t){
+        if (!t) throw new Error('The download was canceled.');
+        if (t.kind !== 'folder') return browserSave(blob, name);
+        return writeTo(handle, blob, name).then(function(r){ toast('Saved ' + r.file + ' to ' + r.folder); return r; }, function(e){
+          if (e && (e.name === 'NotFoundError' || e.name === 'NotAllowedError' || e.name === 'InvalidStateError')) {
+            var why = e.name === 'NotAllowedError' ? 'perm' : 'gone';
+            if (why === 'gone') remember(null);
+            return ask(why).then(function(t2){
+              if (!t2) throw new Error('The download was canceled.');
+              return t2.kind === 'folder' ? writeTo(handle, blob, name).then(function(r){ toast('Saved ' + r.file + ' to ' + r.folder); return r; }) : browserSave(blob, name);
+            });
+          }
+          toast('Could not save to the folder (' + (e && e.message || e) + '). Downloaded normally instead.');
+          return browserSave(blob, name);
+        });
+      });
+    }
+    function renderSettings() {
+      var cur = $('dlCur'); if (!cur) return;
+      var md = $('menuDl'), sup = supported();
+      $('btnDlChange').disabled = !sup; $('btnDlUseBrowser').disabled = !sup || mode() === 'browser';
+      if (!sup) { cur.textContent = 'This browser always saves to its own Downloads folder. To choose a folder, use Chrome or Edge on a computer.'; if (md) md.style.display = 'none'; return; }
+      load().then(function(h){
+        var m = mode(), txt = m === 'browser' ? 'The browser’s Downloads folder (no prompt)' : (h && m === 'folder') ? h.name : 'Not chosen yet. You will be asked on the next download.';
+        cur.textContent = txt; $('btnDlUseBrowser').disabled = m === 'browser';
+        if (md) { md.style.display = ''; md.innerHTML = 'Downloads save to: <b>' + esc(txt) + '</b> &middot; <button type="button" id="btnMenuDl">Change</button>'; $('btnMenuDl').onclick = change; }
+      });
+    }
+    function change() {
+      if (!supported()) return;
+      pick().then(function(h){ $('dlSetMsg').textContent = 'Downloads will save to ' + h.name + '.'; renderSettings(); toast('Downloads will save to ' + h.name); },
+        function(e){ if (!(e && e.name === 'AbortError')) $('dlSetMsg').textContent = 'That folder can’t be used: ' + e.message; });
+    }
+    function useBrowser() { remember(null).then(function(){ setMode('browser'); $('dlSetMsg').textContent = 'Downloads will use the browser’s Downloads folder.'; renderSettings(); }); }
+    function wire() {
+      $('btnDlPick').addEventListener('click', onPick);
+      $('btnDlAllow').addEventListener('click', onAllow);
+      $('btnDlBrowser').addEventListener('click', function(){ remember(null).then(function(){ setMode('browser'); settle({ kind: 'browser' }); }); });
+      $('btnDlOnce').addEventListener('click', function(){ settle({ kind: 'once' }); });
+      $('btnDlX').addEventListener('click', function(){ settle(null); });
+      $('btnDlChange').addEventListener('click', change);
+      $('btnDlUseBrowser').addEventListener('click', useBrowser);
+      renderSettings();
+    }
+    return { save: save, wire: wire, renderSettings: renderSettings, supported: supported, toast: toast };
+  })();
+  function canvasBlob_(cv, type, q) {
+    return new Promise(function(res, rej){
+      if (cv.toBlob) cv.toBlob(function(b){ b ? res(b) : rej(new Error('The picture could not be created.')); }, type, q);
+      else fetch(cv.toDataURL(type, q)).then(function(r){ return r.blob(); }).then(res, rej);
+    });
+  }
   /* ---------- image export ---------- */
   function downloadImage(root, invoiceNo, guestName) {
     var session = TOKEN;
@@ -1149,9 +1296,7 @@
       var inv = String(invoiceNo !== undefined ? invoiceNo : $('invoiceNo').value).replace(/[^\w.-]+/g, '') || 'confirmation';
       var name = String(guestName !== undefined ? guestName : $('name').value || 'guest').replace(/[^a-z0-9]+/gi, '_');
       var file = 'Booking_' + inv + '_' + name + '.png';
-      var a = document.createElement('a');
-      a.download = file; a.href = canvas.toDataURL('image/png');
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      return canvasBlob_(canvas, 'image/png').then(function(blob){ return DL.save(blob, file); });
     });
   }
 
@@ -1642,10 +1787,9 @@
     g.fillText('Upper-left = AM, lower-right = PM. Day Tour fills AM; Overnight fills PM; ' + nMo + ' fills the whole date;', pad, ly + 30);
     g.fillText(nEv + ' fills PM on check-in and AM on check-out. Custom fills each Day Tour / Overnight slot it overlaps. Stripes = two bookings share a half.', pad, ly + 50);
     g.fillText('Labels: G# = guest number (check-in order this month) with its times; ' + nEv + ' and Custom show IN on check-in and OUT on check-out.', pad, ly + 70);
-    var a = document.createElement('a');
-    a.download = 'Calendar_' + M.resort.replace(/[^a-z0-9]+/gi, '-') + '_' + M.y + '-' + pad2(M.m + 1) + '.png';
-    a.href = cv.toDataURL('image/png');
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    var calFile = 'Calendar_' + M.resort.replace(/[^a-z0-9]+/gi, '-') + '_' + M.y + '-' + pad2(M.m + 1) + '.png';
+    canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, calFile); })
+      .catch(function(e){ $('calMsg').textContent = 'Could not save the calendar picture: ' + e.message; });
   }
 
   /* Required fields: validate() runs when Save / Review changes is pressed. Every empty required field is outlined in red
@@ -1966,6 +2110,7 @@
   $('btnDownload').addEventListener('click', function(){ saveFlow(true); });
   $('btnSaveRecord').addEventListener('click', function(){ saveFlow(false); });
   $('btnCalDl').addEventListener('click', downloadCalendarImage);
+  DL.wire();
   $('btnNew').addEventListener('click', function(){
     if (!(editing && editing.closed)) { newBooking(); return; }
     var inv = editing.invoiceNo; editing.done = true; newBooking();                // Cancel Editing on a reopened booking: back to closed, then to the list
@@ -3263,7 +3408,7 @@
       }
       var period=filters.mode==='range'?filters.from+'_to_'+filters.to:filters.year+(filters.mode==='month'?'-'+pad2(filters.month):'');
       var name='Financial-Report_'+(filters.resort||'All-Resorts').replace(/[^a-z0-9]+/gi,'-')+'_'+period+'_'+filters.view+'.pdf';
-      doc.save(name);$('repMsg').textContent='PDF downloaded.';
+      return DL.save(doc.output('blob'),name).then(function(r){$('repMsg').textContent=r.where==='folder'?'PDF saved to '+r.folder+' ('+r.file+').':'PDF downloaded.';});
     }).catch(function(e){$('repMsg').textContent='Could not create the PDF: '+e.message;}).finally(function(){button.disabled=!repData;});
   }
 

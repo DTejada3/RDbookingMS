@@ -55,7 +55,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=f4d25edaa2">
+<link rel="stylesheet" href="app.css?v=7f17a3e9ff">
 <script>
   /* ---------- PHONE FIT ----------
    * Some phones open pages in "Desktop site" mode (Chrome: menu > Desktop site; Safari: Request Desktop Website).
@@ -295,6 +295,7 @@
     </div>
     <div id="menuMsg"></div>
     <div class="menu-foot" id="menuFoot"></div>
+    <div class="menu-dl" id="menuDl" style="display:none"></div>
   </div>
 </div>
 
@@ -424,6 +425,13 @@
     </div>
 
     <div id="tab_biz" class="adm-tab" style="display:none">
+      <div class="panel" id="dlPanel">
+        <h3>Download folder <span style="font-weight:600;font-size:13px;color:var(--muted)">(this device only)</span></h3>
+        <p class="adm-hint">Confirmation pictures, calendar pictures and report PDFs save here. Each computer or browser keeps its own choice.</p>
+        <div class="dl-cur" id="dlCur"></div>
+        <div class="adm-btns"><button class="ghost" id="btnDlChange" type="button">Change folder</button><button class="ghost" id="btnDlUseBrowser" type="button">Use the browser&rsquo;s Downloads folder</button></div>
+        <div class="adm-msg" id="dlSetMsg"></div>
+      </div>
       <div class="panel adm-sec">
         <h3>Business settings</h3>
         <p class="hint">These apply to every resort.</p>
@@ -648,6 +656,21 @@
     <div class="dd-list" id="dayList"></div>
   </div>
 </div>
+<div class="modal-bg" id="dlBg" style="z-index:95">
+  <div class="modal dl-modal" role="dialog" aria-labelledby="dlTitle">
+    <header><h3 id="dlTitle">Where should downloads be saved?</h3><button class="x" id="btnDlX" type="button" aria-label="Close">&times;</button></header>
+    <div class="cl-ed-body">
+      <p class="cl-note" id="dlText" style="margin-top:0"></p>
+      <button class="dl-opt primary" id="btnDlPick" type="button"><b id="dlPickT">Choose a folder&hellip;</b><small id="dlPickS">Opens your computer&rsquo;s folder picker</small></button>
+      <button class="dl-opt ghost" id="btnDlAllow" type="button" style="display:none"><b>Allow saving to <span id="dlAllowName"></span></b><small>The browser asks once; choose &ldquo;Allow on every visit&rdquo; so it won&rsquo;t ask again</small></button>
+      <button class="dl-opt ghost" id="btnDlBrowser" type="button"><b>Use the browser&rsquo;s Downloads folder</b><small>Don&rsquo;t ask again (you can change this in Admin Settings &rarr; Business)</small></button>
+      <button class="dl-opt ghost" id="btnDlOnce" type="button"><b>Just this once</b><small>Download normally and ask again next time</small></button>
+      <div class="adm-msg" id="dlMsg"></div>
+    </div>
+  </div>
+</div>
+<div class="dl-toast" id="dlToast" role="status" aria-live="polite"></div>
+
 <div class="modal-bg" id="clOtpBg" style="z-index:90">
   <div class="modal cl-otp" role="dialog" aria-labelledby="clOtpTitle">
     <header><h3 id="clOtpTitle">Check the business email</h3><button class="x" id="btnClOtpX" type="button" aria-label="Close">&times;</button></header>
@@ -1103,7 +1126,7 @@
   </div>
 </div>
 
-<script src="app.js?v=f8cc21b21c"></script>
+<script src="app.js?v=1bbfdcfdd2"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
