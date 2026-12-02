@@ -30,7 +30,7 @@
     clearTimeout(busyCalls[id]); delete busyCalls[id]; busyN--;
     if (busyN <= 0) { busyN = 0; $('loadBlock').classList.remove('on'); }
   }
-  // the puzzle loader (update 42); Classic shows the hourglass instead (.pz-alt)
+  // the puzzle loader (update 42; Classic too since update 43)
   var PZ_HTML = (function(){ var s = document.querySelector('#loadBlock .pz'); return (s ? s.outerHTML : '') + '<span class="pz-alt">&#8987;</span>'; })();
   // keys are ignored too while the block is up (the mouse and touch are stopped by the overlay itself)
   document.addEventListener('keydown', function(e){ if (busyN > 0) { e.preventDefault(); e.stopPropagation(); } }, true);

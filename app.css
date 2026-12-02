@@ -813,9 +813,33 @@
   html.ui-classic #appNav, html.ui-classic .menu-h, html.ui-classic #btnRepExp, html.ui-classic #btnExRep, html.ui-classic .up-more { display:none !important; }
   html.ui-classic #loadBlock .ld-row, html.ui-classic #loadBlock .sk { display:none; }
   #loadBlock .ld-spin.ui-c { display:none; }
-  html.ui-classic #loadBlock .ld-spin.ui-c { display:block; }
   @media (max-width:520px) { .ui-opts { gap:8px; } .ui-opt { padding:8px; } .ui-opt small { font-size:11.5px; } }
-  .pz { display:none; }                     /* puzzle loader (update 42): Modern only; Classic keeps the spinner and the hourglass */
+  /* ---------- puzzle loader (update 42; both interfaces since update 43) ----------
+   * The app icon assembles from 6 interlocking pieces (shapes in .pz-defs at the top of <body>), holds, then fades
+   * and starts again. Only transform and opacity animate, so phones run it smoothly. The overlay still covers the
+   * whole page, so nothing underneath can be tapped, and keys are held back while it is on (see busyStart). */
+  .pz { display:block; width:150px; height:108px; overflow:visible; margin:0 auto; }
+  .pz-alt { display:none; }
+  .pz-p { transform-box:fill-box; transform-origin:center; animation:pzIn 2.8s var(--d, 0s) infinite both; will-change:transform, opacity; }
+  .pz-bg { fill:#fff; }
+  .pz-o { fill:none; stroke:#0F766E; stroke-width:2.5; stroke-linejoin:round; animation:pzSeam 2.8s var(--d, 0s) infinite both; }
+  @keyframes pzIn {
+    0%      { transform:translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.92); opacity:0; animation-timing-function:cubic-bezier(.3, 1.5, .55, 1); }
+    7%      { opacity:1; }
+    30%     { transform:none; opacity:1; }
+    80%     { transform:none; opacity:1; animation-timing-function:ease-in; }
+    94%, 100% { transform:scale(.97); opacity:0; }
+  }
+  @keyframes pzSeam { 0%, 30% { stroke-opacity:.55; } 42%, 100% { stroke-opacity:0; } }
+  .pz-full { opacity:0; animation:pzWhole 2.8s infinite both; }     /* the whole icon covers the joins once every piece is in */
+  @keyframes pzWhole { 0%, 50% { opacity:0; } 57%, 80% { opacity:1; } 90%, 100% { opacity:0; } }
+  html #loadBlock { background:rgba(248,250,252,.78); }          /* 'html' so the theme's own #loadBlock rules below do not win */
+  html #loadBlock .ld-card { flex-direction:column; align-items:center; gap:6px; width:auto; min-width:210px; padding:18px 26px 16px; border-radius:18px; border:1px solid #E2E8F0; box-shadow:0 12px 32px rgba(15,23,42,.18); color:#0F766E; font-weight:700; font-size:13.5px; letter-spacing:.01em; }
+  #loadBlock .ld-row, #loadBlock .ld-card > .sk { display:none; }
+  #licIcon .pz { width:170px; height:122px; margin:0 auto 4px; }
+  @media(prefers-reduced-motion:reduce) { .pz-p { animation:none; } .pz-o { animation:none; stroke-opacity:0; } .pz-full { animation:none; opacity:1; } .pz { animation:pzCalm 1.6s ease-in-out infinite alternate; } }
+  @keyframes pzCalm { from { opacity:1; } to { opacity:.55; } }
+
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================
@@ -1013,29 +1037,3 @@
   .dl-toast.err::before { background:var(--rose); }
   .share-file { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; background:#F1F5F9; border-radius:10px; padding:8px 10px; word-break:break-all; }
   @media(prefers-reduced-motion:reduce) { .modal-bg, .modal-bg > .modal, .modal-bg > .confirm-card, .sk, .cal-grid.loading .cal-cell, #repContent.loading, #exList.loading, #clList.loading { animation:none !important; } }
-
-  /* ---------- puzzle loader (update 42) ----------
-   * The app icon assembles from 6 interlocking pieces (shapes in .pz-defs at the top of <body>), holds, then fades
-   * and starts again. Only transform and opacity animate, so phones run it smoothly. The overlay still covers the
-   * whole page, so nothing underneath can be tapped, and keys are held back while it is on (see busyStart). */
-  .pz { display:block; width:150px; height:108px; overflow:visible; margin:0 auto; }
-  .pz-alt { display:none; }
-  .pz-p { transform-box:fill-box; transform-origin:center; animation:pzIn 2.8s var(--d, 0s) infinite both; will-change:transform, opacity; }
-  .pz-bg { fill:#fff; }
-  .pz-o { fill:none; stroke:var(--teal); stroke-width:2.5; stroke-linejoin:round; animation:pzSeam 2.8s var(--d, 0s) infinite both; }
-  @keyframes pzIn {
-    0%      { transform:translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.92); opacity:0; animation-timing-function:cubic-bezier(.3, 1.5, .55, 1); }
-    7%      { opacity:1; }
-    30%     { transform:none; opacity:1; }
-    80%     { transform:none; opacity:1; animation-timing-function:ease-in; }
-    94%, 100% { transform:scale(.97); opacity:0; }
-  }
-  @keyframes pzSeam { 0%, 30% { stroke-opacity:.55; } 42%, 100% { stroke-opacity:0; } }
-  .pz-full { opacity:0; animation:pzWhole 2.8s infinite both; }     /* the whole icon covers the joins once every piece is in */
-  @keyframes pzWhole { 0%, 50% { opacity:0; } 57%, 80% { opacity:1; } 90%, 100% { opacity:0; } }
-  #loadBlock { background:rgba(248,250,252,.78); }
-  #loadBlock .ld-card { align-items:center; gap:6px; width:auto; min-width:210px; padding:18px 26px 16px; color:var(--teal); font-weight:700; font-size:13.5px; letter-spacing:.01em; }
-  #loadBlock .ld-row, #loadBlock .ld-card > .sk { display:none; }
-  #licIcon .pz { width:170px; height:122px; margin:0 auto 4px; }
-  @media(prefers-reduced-motion:reduce) { .pz-p { animation:none; } .pz-o { animation:none; stroke-opacity:0; } .pz-full { animation:none; opacity:1; } .pz { animation:pzCalm 1.6s ease-in-out infinite alternate; } }
-  @keyframes pzCalm { from { opacity:1; } to { opacity:.55; } }
