@@ -30,6 +30,8 @@
     clearTimeout(busyCalls[id]); delete busyCalls[id]; busyN--;
     if (busyN <= 0) { busyN = 0; $('loadBlock').classList.remove('on'); }
   }
+  // the puzzle loader (update 42); Classic shows the hourglass instead (.pz-alt)
+  var PZ_HTML = (function(){ var s = document.querySelector('#loadBlock .pz'); return (s ? s.outerHTML : '') + '<span class="pz-alt">&#8987;</span>'; })();
   // keys are ignored too while the block is up (the mouse and touch are stopped by the overlay itself)
   document.addEventListener('keydown', function(e){ if (busyN > 0) { e.preventDefault(); e.stopPropagation(); } }, true);
   // Same chain as google.script.run: RUN.withSuccessHandler(f).withFailureHandler(g).serverFunction(args)
@@ -4297,7 +4299,7 @@
   }
   function licGate(l) {
     var r = l.reason, T = '', P = '', icon = '&#128274;', key = false, renew = false, sign = '', retry = '', other = false, demo = false, setup = '', fresh = false;
-    if (r === 'loading') { icon = '&#8987;'; T = 'Checking your subscription...'; P = 'One moment please.'; }
+    if (r === 'loading') { icon = PZ_HTML; T = 'Checking your subscription...'; P = 'One moment please.'; }
     else if (r === 'activate') {
       icon = '&#128273;'; demo = true;
       if (licMode === 'reg') { T = 'Start your free 7-day demo'; P = l.hosted === false ? 'Tell us who you are and the app opens straight away. One demo per email address.' : 'Tell us who you are. Your license key is emailed to you - enter it here and the app opens. One demo per email address.'; }
