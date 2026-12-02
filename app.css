@@ -609,8 +609,12 @@
   .lic-terms { display:flex; align-items:flex-start; gap:8px; margin:12px 0 2px; font-size:13.5px; font-weight:400; line-height:1.4; cursor:pointer; }
   .lic-terms input { width:auto; margin:2px 0 0; flex:0 0 auto; }
   .lic-terms a { color:#0b6d79; font-weight:700; }
-  #provBar { position:fixed; left:50%; bottom:10px; transform:translateX(-50%); z-index:200; display:none; background:#17333a; color:#fff; font-size:12.5px; font-weight:700;
-             padding:7px 14px; border-radius:20px; box-shadow:0 4px 14px rgba(0,0,0,.25); max-width:94vw; text-align:center; }
+  /* Provider view strip (update 40): pinned to the top, full width; the page moves down by its height (--prov-h)
+   * so it never covers a button. Pop-ups (z-index 50 and up) still open above it. */
+  #provBar { position:fixed; left:0; right:0; top:0; z-index:46; display:none; background:#0F172A; color:#fff; font-size:12.5px; font-weight:700; line-height:1.4;
+             padding:8px 14px; text-align:center; border-bottom:3px solid #F59E0B; }
+  html.prov body { padding-top:var(--prov-h, 40px); }
+  @media (min-width:960px) { html.prov.has-nav #provBar { left:var(--side-w, 232px); } }
   #licScreen .pin-input { margin-bottom:2px; }
   .pin-sub { margin-top:10px; font-size:12px; color:var(--muted); line-height:1.5; word-break:break-word; }
   .menu-top { flex-wrap:wrap; gap:6px 10px; }

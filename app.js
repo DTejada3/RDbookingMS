@@ -2307,6 +2307,12 @@
     if (t === 'menu') { showScreen('menu'); return; }
     if (NAV_CARD[t]) $(NAV_CARD[t]).click();
   }
+  /* Provider view strip (update 40): the page is pushed down by the strip's real height (it wraps on phones) */
+  function provPad_() {
+    var bar = $('provBar'); if (!bar || bar.style.display === 'none') return;
+    document.documentElement.style.setProperty('--prov-h', bar.offsetHeight + 'px');
+  }
+  window.addEventListener('resize', provPad_);
   function openForm() { newBooking(); showScreen('form'); }
   function formIsDirty() {
     return !!($('name').value.trim() || $('contact').value.trim() || $('bookingFee').value || $('checkIn').value || $('stayDate').value || editing || CUSTOM_FIELD_KEYS.some(function(key){return $(key).value.trim();}));
@@ -4658,7 +4664,7 @@
   var clientLinkSeq = 0;
   function clientEnter(link) {
     var request = ++clientLinkSeq;
-    lockApp('',true); PROVIDER = false; $('provBar').style.display = 'none'; setKey('');
+    lockApp('',true); PROVIDER = false; $('provBar').style.display = 'none'; document.documentElement.classList.remove('prov'); setKey('');
     $('licScreen').style.display = 'flex'; licGate({reason:'loading'}); $('licTitle').textContent = 'Opening your booking workspace...';
     google.script.run.withSuccessHandler(function(res){
       if (request !== clientLinkSeq) return;
@@ -4686,6 +4692,7 @@
         PROVIDER = true; LKEY = res.key || '';                  // kept in memory only: this device's own key is not replaced
         LIC = res.state; $('licScreen').style.display = 'none'; renderSub(LIC);
         var bar = $('provBar'); bar.textContent = 'Provider view: ' + (LIC.business || 'client') + ' - opened without the client\'s PIN. Close this tab when you are done.'; bar.style.display = 'block';
+        document.documentElement.classList.add('prov'); provPad_(); setTimeout(provPad_, 300);
         unlock(res.token); ADMIN_TOKEN = res.adminToken || 'provider';
       })
       .withFailureHandler(function(e){ bootLicense(false); setTimeout(function(){ licMsg('This provider link could not be opened: ' + (e && e.message ? e.message : e)); }, 1500); })
