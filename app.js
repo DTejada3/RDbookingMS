@@ -2290,6 +2290,7 @@
     $('menuUi').innerHTML = 'Interface: <b>' + (classic ? 'Classic' : 'Modern') + '</b> &middot; <button type="button" data-ui="' + (classic ? 'modern' : 'classic') + '">Switch to ' + (classic ? 'Modern' : 'Classic') + '</button>';
   }
   function uiSwitch(m) {
+    if (DEV_NEW) { DEV_NEW = false; try { localStorage.setItem('rd_dev_def', '1'); } catch (e) {} }      // update 52: chosen by hand
     if (m === UiTheme.mode()) return;
     UiTheme.set(m);
     uiLayout_();
@@ -4499,6 +4500,22 @@
     try { if (LKEY) localStorage.setItem('bk_license_key', LKEY); else localStorage.removeItem('bk_license_key'); } catch (e) {}
   }
   var PROVIDER = false;      // true when the provider opened this client's dashboard from the License Admin (no PIN)
+  /* Update 52: a device that signs in for the first time uses the provider's defaults once (License Admin >
+   * System & Holidays > Defaults for new devices): Modern or Classic, and where pictures and PDFs are saved.
+   * A device that already had a license key when this update arrived, or where either setting was chosen, is left alone. */
+  var DEV_NEW = false;
+  try {
+    DEV_NEW = !LKEY && !localStorage.getItem('rd_dev_def') && !localStorage.getItem('rd_ui') && !localStorage.getItem('rd_dl_mode');
+    if (!DEV_NEW) localStorage.setItem('rd_dev_def', '1');
+  } catch (e) { DEV_NEW = false; }
+  function devDefaults_(l) {
+    if (!DEV_NEW || PROVIDER || !l || !l.allowed || !l.deviceDefaults) return;
+    var d = l.deviceDefaults;
+    DEV_NEW = false;
+    try { localStorage.setItem('rd_dev_def', '1'); } catch (e) {}
+    if (d.dl === 'browser') { try { if (!localStorage.getItem('rd_dl_mode')) localStorage.setItem('rd_dl_mode', 'browser'); } catch (e) {} }
+    if (d.ui === 'classic' && UiTheme.mode() !== 'classic') uiSwitch('classic');
+  }
   var LIC = null, licMode = '', licTimer = null, licReq = 0;      // licReq: answers to older license checks are ignored after switching keys      // licMode: '' | 'key' (typing a different key) | 'reg' (demo sign-up form) | 'new' (replace a lost sheet)
   var LIC_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   function licDate(s) { var p = String(s || '').split('-'); return p.length === 3 ? LIC_MON[+p[1] - 1] + ' ' + (+p[2]) + ', ' + p[0] : ''; }
@@ -4712,6 +4729,7 @@
   // the days remaining, prices and renewal details: PIN page, menu button, reminder banner and the "Your subscription" box
   function renderSub(l) {
     LIC = l; renderClientReferral(l && l.allowed ? l.referral : null);
+    devDefaults_(l);                                   // update 52
     var on = !!(l && l.enabled && l.allowed), days = on ? licDays(l) : '';
     $('lnkPinKey').style.display = (on && l.hosted && !PROVIDER) ? 'inline-block' : 'none';
     $('pinSub').textContent = !on ? '' : [l.signedInAs ? 'Signed in as ' + l.signedInAs : '', l.tier ? l.tier + ' plan' : '', l.lifetime ? '' : days].filter(Boolean).join('  |  ');

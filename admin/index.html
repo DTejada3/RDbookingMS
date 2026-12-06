@@ -20,95 +20,231 @@
 <base target="_top">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>License Admin</title>
+<!-- License Admin page, update 6: grouped, mobile-first Admin Panel (Clients & Plans, Billing & Promos, System & Holidays, Tools & Diagnostics), dark mode -->
+<script>(function () { try { var v = localStorage.getItem('rdla_dark'); if (v === '1' || (v === null && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark'); } catch (e) {} })();</script>
 <style>
-  :root { --teal:#0f9aa8; --teal-d:#0b6d79; --ink:#17333a; --muted:#5b6f75; --line:#dfe9eb; --bg:#f1f5f6;
-          --ok:#1b7f3b; --ok-bg:#e2f4e7; --warn:#9a5b00; --warn-bg:#fdf0d5; --bad:#b3261e; --bad-bg:#fde7e5; --off:#56656a; --off-bg:#e7ecee; }
+  /* ===== License Admin, update 6: Modern Tropical Hospitality theme, light and dark (html.dark) ===== */
+  :root { --teal:#0F766E; --teal-d:#0F766E; --on-teal:#fff; --tl:#CCFBF1; --ink:#0F172A; --muted:#64748B; --line:#E2E8F0; --bg:#F8FAFC; --card:#fff; --sl:#EEF2F7;
+          --field:#fff; --field-line:#CBD5E1; --head:#F8FAFC; --veil:rgba(248,250,252,.6); --shadow:0 1px 2px rgba(15,23,42,.05);
+          --ok:#047857; --ok-bg:#D1FAE5; --warn:#B45309; --warn-bg:#FEF3C7; --bad:#BE123C; --bad-bg:#FFE4E6; --off:#475569; --off-bg:#EEF2F7;
+          --vio:#5B3FB4; --vio-bg:#EDE9FE; --top-h:0px; color-scheme:light; }
+  html.dark { --teal:#2DD4BF; --teal-d:#5EEAD4; --on-teal:#042F2E; --tl:#134E4A; --ink:#E2E8F0; --muted:#94A3B8; --line:#22304A; --bg:#0B1220; --card:#111A2B; --sl:#16213A;
+          --field:#0F172A; --field-line:#334155; --head:#0F1828; --veil:rgba(11,18,32,.6); --shadow:none;
+          --ok:#6EE7B7; --ok-bg:#0B2E24; --warn:#FBBF24; --warn-bg:#3A2A0A; --bad:#FB7185; --bad-bg:#3B1220; --off:#A3B1C6; --off-bg:#1E293B;
+          --vio:#C4B5FD; --vio-bg:#2A2150; color-scheme:dark; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; background:var(--bg); color:var(--ink); font-size:14px; -webkit-font-smoothing:antialiased; }
-  .wrap { max-width:1200px; margin:0 auto; padding:0 18px 40px; transition:max-width .2s ease; }
-  .top { display:flex; align-items:center; justify-content:space-between; gap:10px 12px; flex-wrap:wrap; position:sticky; top:0; z-index:20; background:var(--bg); padding:14px 0 10px; }
-  .tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .seg { display:inline-flex; background:#e1eaec; border-radius:10px; padding:3px; }
+  body { margin:0; font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; background:var(--bg); color:var(--ink); font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased; }
+  a { color:var(--teal-d); }
+  .ic svg { width:18px; height:18px; display:block; }
+
+  /* ---- layout: one nav that is a segmented bar on phones and a sidebar from 960px ---- */
+  .wrap { max-width:1180px; margin:0 auto; padding:0 16px 48px; }
+  .top { position:sticky; top:0; z-index:30; background:var(--bg); padding:12px 0 8px; border-bottom:1px solid var(--line); }
+  .trow { display:flex; align-items:center; gap:8px; }
+  .top h1 { margin:0; font-size:18px; font-weight:700; letter-spacing:-.01em; }
+  .top .me { color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ttl { flex:1; min-width:0; }
+  .top .tools { flex:none; }
+  .top .inst-btn { padding:6px 10px; font-size:12px; min-height:36px; }
+  .ib { flex:none; width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--muted); cursor:pointer; padding:0; }
+  .ib:hover { color:var(--teal-d); border-color:var(--teal); }
+  .pend { display:none; align-items:center; gap:6px; border:0; cursor:pointer; font:inherit; font-size:12px; font-weight:700; border-radius:999px; padding:6px 10px; background:var(--warn-bg); color:var(--warn); white-space:nowrap; }
+  .pend b { background:var(--warn); color:var(--card); border-radius:999px; min-width:20px; padding:0 6px; text-align:center; }
+  .srch { display:flex; align-items:center; gap:8px; margin-top:10px; background:var(--field); border:1px solid var(--field-line); border-radius:12px; padding:0 12px; height:42px; }
+  .srch:focus-within { outline:2px solid var(--teal); outline-offset:1px; }
+  .srch .ic { color:var(--muted); }
+  .srch input { border:0; outline:0; background:transparent; padding:0; height:100%; flex:1; min-width:0; }
+  .srch input:focus { outline:0; }
+  .pills { display:flex; gap:6px; overflow-x:auto; margin-top:8px; padding-bottom:2px; scrollbar-width:none; }
+  .pills::-webkit-scrollbar { display:none; }
+  .pill { flex:none; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; font:inherit; font-size:12.5px; font-weight:600; padding:6px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--muted); cursor:pointer; min-height:34px; }
+  .pill i { font-style:normal; font-size:11px; background:var(--sl); border-radius:999px; padding:0 7px; color:var(--muted); }
+  .pill.on { background:var(--teal); border-color:var(--teal); color:var(--on-teal); }
+  .pill.on i { background:rgba(255,255,255,.25); color:inherit; }
+  .kpi { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0 4px; }
+  .k { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 12px; min-width:0; box-shadow:var(--shadow); }
+  .k .l { font-size:12px; color:var(--muted); }
+  .k .n { font-size:22px; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+  .k .s { font-size:11.5px; color:var(--muted); }
+  .k.am .n { color:var(--warn); } .k.money .n { color:var(--teal-d); }
+  html { scroll-padding-top:calc(var(--top-h) + 70px); }
+  @media (min-width:960px) { html { scroll-padding-top:calc(var(--top-h) + 12px); } }
+  .gnav { position:sticky; top:var(--top-h); z-index:25; display:flex; gap:4px; margin:10px 0 12px; padding:4px; background:var(--sl); border-radius:14px; overflow-x:auto; scrollbar-width:none; }
+  .gnav::-webkit-scrollbar { display:none; }
+  .gnav .brand { display:none; }
+  .gnav button { flex:1 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:6px; border:0; background:none; font:inherit; font-size:13px; font-weight:600; color:var(--muted); padding:8px 10px; border-radius:10px; cursor:pointer; white-space:nowrap; min-height:40px; }
+  .gnav button .ic svg { width:16px; height:16px; }
+  .gnav button.on { background:var(--card); color:var(--teal-d); box-shadow:0 0 0 1px var(--line); }
+  .gnav .long { display:none; }
+  .tb { display:inline-block; background:var(--warn); color:var(--card); border-radius:999px; font-size:11px; padding:0 7px; line-height:18px; }
+  .navfoot { display:none; }
+  @media (min-width:960px) {
+    .wrap { padding-left:252px; max-width:1432px; }
+    .gnav { position:fixed; top:0; bottom:0; left:0; width:232px; margin:0; border-radius:0; flex-direction:column; gap:4px; padding:18px 12px; background:var(--card); border-right:1px solid var(--line); overflow-y:auto; z-index:35; }
+    .gnav .brand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:15px; margin:0 6px 16px; }
+    .gnav .brand span.lg-ic { width:34px; height:34px; border-radius:10px; background:var(--tl); color:var(--teal-d); display:flex; align-items:center; justify-content:center; }
+    .gnav button { flex:none; justify-content:flex-start; padding:10px 12px; font-size:14px; }
+    .gnav button.on { background:var(--tl); color:var(--teal-d); box-shadow:none; }
+    .gnav .short { display:none; } .gnav .long { display:inline; }
+    .gnav .tb { margin-left:auto; }
+    .navfoot { display:block; margin-top:auto; padding:10px 6px 0; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+    .kpi { grid-template-columns:repeat(4,1fr); }
+  }
+
+  /* ---- client cards ---- */
+  .cbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 10px; }
+  .cbar .sp { flex:1; }
+  .cbar .cnt { color:var(--muted); font-size:12.5px; }
+  .morebox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:4px 12px 12px; margin-bottom:10px; }
+  .morebox .grid3 { gap:0 12px; }
+  .cc { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:8px; box-shadow:var(--shadow); overflow:hidden; }
+  .cc.open { border-color:var(--teal); }
+  .ch { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; gap:10px; padding:12px 14px; width:100%; }
+  .ch:focus-visible { outline:2px solid var(--teal); outline-offset:-2px; }
+  .ch .nm { flex:1; min-width:0; }
+  .ch .nm b { display:block; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ch .nm span { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ch .ex { font-size:12px; text-align:right; white-space:nowrap; color:var(--muted); }
+  .ch .ex b { display:block; color:var(--ink); font-weight:600; }
+  .ch .ex.am, .ch .ex.am b { color:var(--warn); } .ch .ex.ro, .ch .ex.ro b { color:var(--bad); }
+  .ch .chev { color:var(--muted); transition:transform .15s; }
+  .cc.open .chev { transform:rotate(180deg); }
+  .cc .flags { display:flex; gap:6px; flex-wrap:wrap; padding:0 14px 10px; margin-top:-4px; }
+  .cc .flags:empty { display:none; }
+  .cb { display:none; border-top:1px solid var(--line); padding:12px 14px 14px; }
+  .cc.open .cb { display:block; }
+  .dl { display:grid; grid-template-columns:120px minmax(0,1fr); gap:6px 12px; margin:0 0 12px; font-size:13px; }
+  .dl dt { color:var(--muted); } .dl dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+  .hist { background:var(--sl); border-radius:10px; padding:8px 10px; margin:0 0 12px; font-size:12.5px; }
+  .hist div { display:flex; justify-content:space-between; gap:10px; padding:2px 0; }
+  .hist .void { text-decoration:line-through; color:var(--muted); }
+  .qa { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .qa .accsw { display:inline-flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; padding:4px 10px; border:1px solid var(--line); border-radius:10px; }
+  @media (min-width:960px) { .dl { grid-template-columns:150px minmax(0,1fr) 150px minmax(0,1fr); } }
+
+  /* ---- folding sections and tool rows ---- */
+  details.fold { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:10px; box-shadow:var(--shadow); }
+  details.fold > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:12px 14px; min-height:52px; }
+  details.fold > summary::-webkit-details-marker { display:none; }
+  details.fold > summary:focus-visible { outline:2px solid var(--teal); outline-offset:-2px; border-radius:14px; }
+  details.fold > summary .fi { width:34px; height:34px; flex:none; border-radius:10px; background:var(--tl); color:var(--teal-d); display:flex; align-items:center; justify-content:center; }
+  details.fold > summary .ft { flex:1; min-width:0; }
+  details.fold > summary .ft b { display:block; font-size:14.5px; }
+  details.fold > summary .ft > span { display:block; font-size:12px; color:var(--muted); }
+  details.fold > summary .chev { color:var(--muted); transition:transform .15s; }
+  details.fold[open] > summary .chev { transform:rotate(180deg); }
+  details.fold[open] > summary { border-bottom:1px solid var(--line); }
+  .fold-b { padding:12px 14px 14px; }
+  .fold-b > .card { border:0; box-shadow:none; padding:0; margin:0 0 16px; background:none; border-radius:0; }
+  .fold-b > .card + .card { border-top:1px solid var(--line); padding-top:14px; }
+  .nw { font-size:10.5px; padding:1px 7px; border-radius:999px; background:var(--warn-bg); color:var(--warn); font-weight:700; margin-left:4px; vertical-align:1px; }
+  .tool { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .tool:first-of-type { border-top:0; }
+  .tool .tl { flex:1 1 200px; min-width:0; }
+  .tool .tl b { display:block; } .tool .tl span { display:block; color:var(--muted); font-size:12px; }
+  .tool select { flex:1 1 220px; width:auto; }
+  .perf { margin-top:10px; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .perf .ph { display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--head); border-bottom:1px solid var(--line); }
+  .perf .ph b { flex:1; }
+  .perf pre { margin:0; padding:10px 12px; max-height:420px; overflow:auto; font-family:Consolas,Menlo,monospace; font-size:12px; line-height:1.45; white-space:pre; background:var(--field); color:var(--ink); }
+  .chk-list { margin-top:8px; }
+  .chk-row { display:flex; gap:10px; align-items:flex-start; padding:8px 0; border-top:1px solid var(--line); }
+  .chk-row:first-child { border-top:0; }
+  .chk-row .dot { flex:none; width:10px; height:10px; border-radius:50%; margin-top:6px; background:var(--ok); }
+  .chk-row.warn .dot { background:var(--warn); } .chk-row.bad .dot { background:var(--bad); }
+  .chk-row .tl { flex:1; min-width:0; } .chk-row .tl b { display:block; font-size:13px; } .chk-row .tl span { display:block; color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+  .hy { border-top:1px solid var(--line); padding:8px 0; }
+  .hy:first-child { border-top:0; }
+  .hy summary { cursor:pointer; display:flex; gap:10px; align-items:center; list-style:none; }
+  .hy summary::-webkit-details-marker { display:none; }
+  .hy summary .yr { font-weight:700; width:48px; }
+  .hy summary .src { flex:1; color:var(--muted); font-size:12.5px; }
+  .hy ul { margin:8px 0 0; padding:0 0 0 58px; font-size:12.5px; }
+  .hy li { padding:2px 0; }
+  .seg2 { display:inline-flex; background:var(--sl); border-radius:10px; padding:3px; gap:2px; flex-wrap:wrap; }
+  .seg2 label { margin:0; display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:8px; font-size:13px; font-weight:600; color:var(--muted); cursor:pointer; }
+  .seg2 input { position:absolute; opacity:0; width:1px; height:1px; }
+  .seg2 label:has(input:checked) { background:var(--card); color:var(--teal-d); box-shadow:0 0 0 1px var(--line); }
+  .seg2 label:has(input:focus-visible) { outline:2px solid var(--teal); }
+
+  /* ---- shared parts (from update 5, colors now from the theme) ---- */
+  .seg { display:inline-flex; background:var(--sl); border-radius:10px; padding:3px; }
   .seg button { border:0; background:none; font:inherit; font-size:12px; font-weight:700; color:var(--muted); padding:6px 10px; border-radius:8px; cursor:pointer; }
-  .seg button.on { background:#fff; color:var(--teal-d); box-shadow:0 1px 3px rgba(16,42,48,.16); }
-  .pend { display:none; align-items:center; gap:6px; border:0; cursor:pointer; font:inherit; font-size:12.5px; font-weight:800; border-radius:20px; padding:7px 12px; background:var(--warn-bg); color:var(--warn); }
-  .pend b { background:var(--warn); color:#fff; border-radius:20px; min-width:20px; padding:1px 6px; text-align:center; }
-  .tabs .tb { display:inline-block; margin-left:6px; background:var(--warn); color:#fff; border-radius:20px; font-size:11px; padding:1px 7px; vertical-align:1px; }
-  .top h1 { margin:0; font-size:22px; }
-  .top .me { color:var(--muted); font-size:12.5px; }
-  .tabs { display:flex; gap:4px; margin:6px 0 14px; border-bottom:2px solid var(--line); flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
-  .tabs button { background:none; border:0; padding:10px 14px; white-space:nowrap; border-radius:8px 8px 0 0; font:inherit; font-weight:700; color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px; }
-  .tabs button.on { color:var(--teal-d); border-bottom-color:var(--teal); }
+  .seg button.on { background:var(--card); color:var(--teal-d); box-shadow:0 1px 3px rgba(15,23,42,.16); }
   .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:10px; }
-  .tile { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px 14px; min-width:0; box-shadow:0 1px 2px rgba(16,42,48,.05); }
-  .tile .n { font-size:24px; font-weight:800; line-height:1.15; overflow-wrap:anywhere; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 14px; min-width:0; box-shadow:var(--shadow); }
+  .fold-b .tile { background:var(--head); box-shadow:none; }
+  .tile .n { font-size:22px; font-weight:800; line-height:1.15; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
   .tile .l { color:var(--muted); font-size:12.5px; margin-top:2px; }
   .tile .s { color:var(--muted); font-size:11.5px; margin-top:3px; }
   .tile.t-warn .n { color:var(--warn); } .tile.t-bad .n { color:var(--bad); } .tile.t-off .n { color:var(--off); } .tile.t-ok .n { color:var(--ok); }
-  .tile.t-money { background:#f6fbfb; } .tile.t-money .n { color:var(--teal-d); font-size:21px; }
-  .bar { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0 10px; }
+  .tile.t-money .n { color:var(--teal-d); font-size:20px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
   .bar input, .bar select { flex:1 1 170px; }
   .bar .grow { flex:3 1 240px; }
-  input, select, textarea { width:100%; padding:9px 10px; border:1px solid #c6d5d9; border-radius:8px; font:inherit; background:#fff; color:var(--ink); }
-  input:focus, select:focus, textarea:focus, button:focus-visible { outline:2px solid var(--teal); outline-offset:1px; }
-  input:disabled, select:disabled { background:#f1f5f6; color:var(--muted); }
+  input, select, textarea { width:100%; padding:9px 10px; border:1px solid var(--field-line); border-radius:10px; font:inherit; background:var(--field); color:var(--ink); }
+  input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible { outline:2px solid var(--teal); outline-offset:1px; }
+  input:disabled, select:disabled { background:var(--sl); color:var(--muted); }
   label { display:block; font-size:12px; font-weight:700; margin:12px 0 4px; }
   label.chk { display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:400; margin-top:14px; }
-  label.chk input { width:auto; }
-  .hint { color:var(--muted); font-size:12px; margin-top:4px; line-height:1.4; }
-  button.btn { font:inherit; font-weight:700; border:0; border-radius:8px; padding:9px 14px; cursor:pointer; background:var(--off-bg); color:var(--ink); white-space:nowrap; }
-  button.btn.pri { background:var(--teal); color:#fff; }
-  button.btn.danger { background:var(--bad-bg); color:var(--bad); }
-  button.btn.sm { padding:6px 10px; font-size:12.5px; }
+  label.chk input { width:18px; height:18px; flex:none; accent-color:var(--teal); }
+  .hint { color:var(--muted); font-size:12px; margin-top:4px; line-height:1.6; }
+  button.btn { font:inherit; font-weight:700; border:1px solid var(--line); border-radius:10px; padding:9px 14px; cursor:pointer; background:var(--card); color:var(--ink); white-space:nowrap; min-height:38px; }
+  button.btn.pri { background:var(--teal); border-color:var(--teal); color:var(--on-teal); }
+  button.btn.danger { background:var(--bad-bg); border-color:transparent; color:var(--bad); }
+  button.btn.sm { padding:6px 11px; font-size:12.5px; min-height:34px; }
   button.btn:hover { filter:brightness(.97); } button.btn:active { transform:translateY(1px); }
-  .b-one { background:#eef1f2; color:#44565b; } .b-sub { background:#e9e4fb; color:#4b3a9c; } .b-code { background:#e3f3f5; color:var(--teal-d); font-family:Consolas,Menlo,monospace; letter-spacing:.04em; cursor:pointer; }
-  .linkbox { display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:#f3f8f9; border:1px dashed var(--teal); border-radius:10px; padding:10px 12px; margin-top:8px; }
+  button:disabled { opacity:.65; cursor:progress; }
+  .b-one { background:var(--sl); color:var(--off); } .b-sub { background:var(--vio-bg); color:var(--vio); } .b-code { background:var(--tl); color:var(--teal-d); font-family:Consolas,Menlo,monospace; letter-spacing:.04em; cursor:pointer; }
+  .linkbox { display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:var(--head); border:1px dashed var(--teal); border-radius:10px; padding:10px 12px; margin-top:8px; }
   .linkbox code { flex:1 1 260px; font-family:Consolas,Menlo,monospace; font-size:12.5px; word-break:break-all; }
   h2.sec { font-size:15px; margin:18px 0 8px; }
+  .grp-h { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:6px 2px 10px; font-weight:700; }
   /* login */
-  #lgBg { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(140deg,#0b6d79 0%,#0f9aa8 55%,#55c9a6 100%); }
-  .lg { background:#fff; border-radius:18px; width:100%; max-width:380px; padding:28px 26px 24px; text-align:center; box-shadow:0 18px 50px rgba(6,40,46,.35); }
-  .lg .ic { width:58px; height:58px; border-radius:50%; background:#e3f3f5; display:flex; align-items:center; justify-content:center; font-size:26px; margin:0 auto 10px; }
+  #lgBg { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; background:linear-gradient(140deg,#0F766E 0%,#14B8A6 60%,#5EEAD4 100%); }
+  html.dark #lgBg { background:linear-gradient(140deg,#042F2E 0%,#0F766E 70%,#115E59 100%); }
+  .lg { background:var(--card); border-radius:20px; width:100%; max-width:380px; padding:28px 26px 24px; text-align:center; box-shadow:0 18px 50px rgba(4,47,46,.35); }
+  .lg .ic { width:58px; height:58px; border-radius:50%; background:var(--tl); display:flex; align-items:center; justify-content:center; font-size:26px; margin:0 auto 10px; }
   .lg h1 { margin:0 0 4px; font-size:21px; } .lg p { margin:0 0 14px; color:var(--muted); font-size:13.5px; line-height:1.45; }
   .lg label { text-align:left; }
   .lg input.pin { text-align:center; font-size:24px; letter-spacing:.45em; font-weight:800; padding:11px 8px; }
   .lg button.btn { width:100%; margin-top:14px; padding:12px; font-size:15px; }
   .lg .alt { display:inline-block; margin-top:12px; color:var(--teal-d); font-size:13px; font-weight:700; cursor:pointer; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-bottom:14px; box-shadow:0 1px 2px rgba(16,42,48,.05); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-bottom:12px; box-shadow:var(--shadow); }
   .card h2 { margin:0 0 4px; font-size:16px; }
-  .card p.sub { margin:0 0 6px; color:var(--muted); font-size:13px; line-height:1.45; }
+  .card p.sub { margin:0 0 6px; color:var(--muted); font-size:13px; line-height:1.6; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
   .grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:0 14px; }
   .grid5 { display:grid; grid-template-columns:repeat(5,1fr); gap:0 12px; }
   .cols { display:grid; grid-template-columns:3fr 2fr; gap:14px; }
-  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
-  th { text-align:left; font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); padding:10px 12px; border-bottom:1px solid var(--line); background:#f8fbfb; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  th { text-align:left; font-size:11.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); padding:10px 12px; border-bottom:1px solid var(--line); background:var(--head); }
   td { padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:middle; }
   tr:last-child td { border-bottom:0; }
-  td.num, th.num { text-align:right; white-space:nowrap; }
-  td .nm { font-weight:700; } td .em { color:var(--muted); font-size:12.5px; overflow-wrap:anywhere; }
+  td.num, th.num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  td .nm { font-weight:700; } td .em, .em { color:var(--muted); font-size:12.5px; overflow-wrap:anywhere; }
   tr.void td { color:var(--muted); text-decoration:line-through; } tr.void td:last-child { text-decoration:none; }
   .dmode { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-  .dmode label { margin:0; display:flex; gap:8px; align-items:flex-start; border:1px solid var(--line, #dfe6e8); border-radius:10px; padding:8px 10px; cursor:pointer; font-weight:400; }
+  .dmode label { margin:0; display:flex; gap:8px; align-items:flex-start; border:1px solid var(--line); border-radius:10px; padding:8px 10px; cursor:pointer; font-weight:400; }
   .dmode label b { font-weight:700; } .dmode input { width:auto; margin-top:3px; }
-  @media (max-width:560px) { .dmode { grid-template-columns:minmax(0,1fr); } }
-  .b-disc { background:#e8f5e9; color:#1b6b30; }
+  .b-disc { background:var(--ok-bg); color:var(--ok); }
   .prplans { display:flex; flex-wrap:wrap; gap:6px 18px; } .prplans label.chk { margin:0; }
-  .badge { display:inline-block; border-radius:20px; padding:3px 10px; font-size:12px; font-weight:700; white-space:nowrap; }
+  .badge { display:inline-block; border-radius:999px; padding:2px 9px; font-size:11.5px; font-weight:700; white-space:nowrap; }
   .b-ok { background:var(--ok-bg); color:var(--ok); } .b-warn { background:var(--warn-bg); color:var(--warn); }
   .b-bad { background:var(--bad-bg); color:var(--bad); } .b-off { background:var(--off-bg); color:var(--off); }
-  .b-tier { background:#e3f3f5; color:var(--teal-d); } .b-self { background:#ece8fb; color:#4b3a9c; font-size:11px; padding:2px 8px; margin-left:6px; }
+  .b-tier { background:var(--tl); color:var(--teal-d); } .b-self { background:var(--vio-bg); color:var(--vio); }
+  .b-life { background:var(--ok-bg); color:var(--ok); } .b-demo { background:var(--sl); color:var(--muted); }
   .acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
-  .sheet-link { display:inline-block; padding:6px 10px; background:#e3f3f5; border-radius:8px; color:var(--teal-d); font-size:12.5px; font-weight:700; text-decoration:none; }
-  .sw { position:relative; display:inline-block; width:44px; height:24px; }
+  .sheet-link { display:inline-flex; align-items:center; padding:6px 11px; background:var(--tl); border-radius:10px; color:var(--teal-d); font-size:12.5px; font-weight:700; text-decoration:none; min-height:34px; }
+  .sw { position:relative; display:inline-block; width:44px; height:24px; flex:none; }
   .sw input { position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; z-index:1; }
-  .sw span { position:absolute; inset:0; background:#b9c6ca; border-radius:24px; transition:background .15s; }
+  .sw span { position:absolute; inset:0; background:var(--field-line); border-radius:24px; transition:background .15s; }
   .sw span:after { content:''; position:absolute; width:18px; height:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:transform .15s; }
   .sw input:checked + span { background:var(--teal); }
   .sw input:checked + span:after { transform:translateX(20px); }
   .sw input:focus-visible + span { outline:2px solid var(--teal); outline-offset:2px; }
-  .empty { text-align:center; color:var(--muted); padding:30px 10px; background:#fff; border:1px dashed #c6d5d9; border-radius:12px; }
+  .empty { text-align:center; color:var(--muted); padding:28px 10px; background:var(--card); border:1px dashed var(--field-line); border-radius:12px; }
   .bars { display:flex; align-items:flex-end; gap:10px; height:150px; padding-top:18px; }
   .bars .b { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; min-width:0; }
   .bars .b i { display:block; width:100%; max-width:64px; background:var(--teal); border-radius:6px 6px 0 0; min-height:2px; }
@@ -116,47 +252,45 @@
   .bars .b .m { font-size:11.5px; color:var(--muted); margin-top:5px; }
   .kv div { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); }
   .kv div:last-child { border-bottom:0; } .kv b { white-space:nowrap; }
-  .bg { position:fixed; inset:0; background:rgba(10,30,35,.5); display:none; align-items:flex-start; justify-content:center; padding:24px 12px; overflow:auto; z-index:50; }
-  .dlg { background:#fff; border-radius:14px; width:100%; max-width:540px; padding:18px 20px 20px; }
+  .bg { position:fixed; inset:0; background:rgba(2,6,23,.55); display:none; align-items:flex-start; justify-content:center; padding:24px 12px; overflow:auto; z-index:50; }
+  .dlg { background:var(--card); border-radius:16px; width:100%; max-width:540px; padding:18px 20px 20px; border:1px solid var(--line); }
   .dlg h3 { margin:0 0 2px; font-size:18px; }
   .dlg .foot { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; flex-wrap:wrap; }
   .msg { min-height:18px; margin-top:10px; font-size:13px; font-weight:700; color:var(--bad); }
-  .keybox { background:#f3f8f9; border:1px dashed var(--teal); border-radius:10px; padding:12px; margin-top:10px; line-height:1.45; }
+  .keybox { background:var(--head); border:1px dashed var(--teal); border-radius:10px; padding:12px; margin-top:10px; line-height:1.45; }
   .keybox .k { font-family:Consolas,Menlo,monospace; font-size:17px; font-weight:700; letter-spacing:.04em; word-break:break-all; }
-  .b-req { background:#fff1cf; color:#8a4b00; font-size:11.5px; padding:2px 8px; margin-top:4px; }
-  .b-cancel { background:#ece8fb; color:#4b3a9c; font-size:11px; padding:2px 8px; margin-left:6px; }
+  .b-req { background:var(--warn-bg); color:var(--warn); }
+  .b-cancel { background:var(--vio-bg); color:var(--vio); }
   .qrbox { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; margin-top:8px; }
   .qrbox img { width:160px; height:160px; object-fit:contain; border:1px solid var(--line); border-radius:10px; background:#fff; }
-  .qrbox .none { width:160px; height:160px; border:1px dashed #c6d5d9; border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12.5px; text-align:center; padding:10px; }
-  .rc-img { display:inline-block; padding:6px 10px; background:#e3f3f5; border-radius:8px; color:var(--teal-d); font-size:12.5px; font-weight:700; text-decoration:none; }
-  .reqbox { margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .qrbox .none { width:160px; height:160px; border:1px dashed var(--field-line); border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12.5px; text-align:center; padding:10px; }
+  .rc-img { display:inline-block; padding:6px 10px; background:var(--tl); border-radius:8px; color:var(--teal-d); font-size:12.5px; font-weight:700; text-decoration:none; }
+  .reqbox { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
   .offer { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:400; margin:6px 0 0; color:var(--muted); }
   .offer input { width:auto; }
   .warnbox { background:var(--warn-bg); color:var(--warn); border-radius:8px; padding:9px 12px; font-size:13px; font-weight:700; margin:8px 0; display:none; }
   #tText { min-height:420px; font-family:Consolas,Menlo,monospace; font-size:12.5px; line-height:1.45; }
-  a.btnlink { display:inline-block; font-weight:700; border-radius:8px; padding:10px 16px; background:var(--teal); color:#fff; text-decoration:none; }
-  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:10px; font-weight:700; font-size:13.5px; display:none; z-index:90; max-width:92vw; }
-  #toast.bad { background:var(--bad); }
-  #busy { position:fixed; inset:0; background:rgba(255,255,255,.55); display:none; align-items:center; justify-content:center; z-index:150; font-weight:700; cursor:progress; }
+  a.btnlink { display:inline-block; font-weight:700; border-radius:10px; padding:10px 16px; background:var(--teal); color:var(--on-teal); text-decoration:none; }
+  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:10px 16px; border-radius:12px; font-weight:700; font-size:13.5px; display:none; z-index:120; max-width:92vw; box-shadow:0 8px 24px rgba(2,6,23,.25); }
+  #toast.bad { background:var(--bad); color:#fff; }
+  #busy { position:fixed; inset:0; background:var(--veil); display:none; align-items:center; justify-content:center; z-index:150; font-weight:700; cursor:progress; }
   body.is-loading { pointer-events:none; }                 /* loading: nothing can be clicked or typed until the server answers */
   body.is-loading #busy { pointer-events:auto; }
-  #busy div { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 20px; box-shadow:0 6px 24px rgba(0,0,0,.15); }
+  #busy div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 20px; box-shadow:0 6px 24px rgba(2,6,23,.15); }
   @media (max-width:860px) {
     .tiles { grid-template-columns:1fr 1fr; } .grid2, .grid3, .cols { grid-template-columns:1fr; } .grid5 { grid-template-columns:1fr 1fr; }
     table, tbody, tr, td { display:block; width:100%; } thead { display:none; }
-    table { border:0; background:none; } tr { background:#fff; border:1px solid var(--line); border-radius:12px; margin-bottom:10px; padding:6px 0; }
+    table { border:0; background:none; } tr { background:var(--card); border:1px solid var(--line); border-radius:12px; margin-bottom:10px; padding:6px 0; }
     td { border:0; padding:6px 12px; } td.num { text-align:left; } .acts { justify-content:flex-start; }
     td[data-l]:before { content:attr(data-l) ': '; color:var(--muted); font-size:12px; font-weight:700; }
   }
   @media (min-width:861px) and (max-width:1080px) { .tiles { grid-template-columns:1fr 1fr; } .grid5 { grid-template-columns:1fr 1fr 1fr; } .cols { grid-template-columns:1fr; } }
-  body { line-height:1.5; }
-  :root { --teal:#087581; }
-  button:disabled { opacity:.65; cursor:progress; }
-  label.chk input { width:18px; height:18px; flex:none; accent-color:var(--teal); }
-  .hint, .card p.sub { line-height:1.6; }
-  td.num, .tile .n { font-variant-numeric:tabular-nums; }
-  @media(max-width:540px) { input, select, textarea { font-size:16px; } .wrap { padding-left:12px; padding-right:12px; } .top { position:static; } }
-  @media(prefers-reduced-motion:reduce) { *, *:before, *:after { transition:none !important; scroll-behavior:auto !important; } }
+  @media (max-width:540px) {
+    input, select, textarea { font-size:16px; } .wrap { padding-left:12px; padding-right:12px; }
+    .top .me { display:none; } .k .n { font-size:19px; } .dl { grid-template-columns:104px minmax(0,1fr); }
+    .bg { padding:0; align-items:flex-end; } .dlg { border-radius:18px 18px 0 0; max-height:92vh; overflow:auto; }
+  }
+  @media (prefers-reduced-motion:reduce) { *, *:before, *:after { transition:none !important; scroll-behavior:auto !important; } }
 </style>
 </head>
 <body>
@@ -185,148 +319,77 @@
 </div>
 
 <div class="wrap" id="app" style="display:none">
-  <div class="top">
-    <div>
-      <h1>License Admin</h1>
-      <div class="me" id="me"></div>
+  <header class="top" id="topBar">
+    <div class="trow">
+      <div class="ttl"><h1>License Admin</h1><div class="me" id="me"></div></div>
+      <div class="tools trow">
+        <button class="pend" id="pendChip" type="button" title="Payment receipts waiting for your check"><b id="pendN">0</b> <span id="pendTxt">pending payments</span></button>
+        <button class="ib" id="btnTheme" type="button" aria-label="Dark mode" aria-pressed="false" title="Dark mode"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></span></button>
+        <button class="ib" id="btnChangePin" type="button" aria-label="Change Admin PIN" title="Change Admin PIN"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9"/><path d="m17 6 3 3"/></svg></span></button>
+        <button class="ib" id="btnLock" type="button" aria-label="Lock" title="Lock"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></button>
+      </div>
     </div>
-    <div class="tools">
-      <button class="pend" id="pendChip" type="button" title="Payment receipts waiting for your check"><b id="pendN">0</b> <span id="pendTxt">pending payments</span></button>
-      <button class="btn pri" id="btnRefreshAll" type="button" title="Runs set up / repair, takes access from expired clients and reloads everything">&#8635; Refresh All</button>
-      <button class="btn" id="btnChangePin" type="button">Change PIN</button>
-      <button class="btn" id="btnLock" type="button">Lock</button>
-    </div>
-  </div>
-  <div class="tabs" role="tablist">
-    <button class="on" data-tab="clients" type="button">Clients</button>
-    <button data-tab="money" type="button">Payments &amp; finance<span class="tb" id="tabPend" style="display:none"></span></button>
-    <button data-tab="expenses" type="button">Expenses</button>
-    <button data-tab="referrals" type="button">Referrals</button>
-    <button data-tab="promos" type="button">Promotions</button>
-    <button data-tab="pricing" type="button">Pricing &amp; renewal info</button>
-    <button data-tab="terms" type="button">Terms</button>
-    <button data-tab="alerts" type="button">Alerts &amp; setup</button>
+    <div class="srch"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><input id="q" type="search" placeholder="Search name, email, resort or code" aria-label="Search clients" autocomplete="off"></div>
+    <div class="pills" id="pills" role="group" aria-label="Filter clients by status"></div>
+  </header>
+
+  <div class="kpi" id="kpi">
+    <div class="k"><div class="l">Total clients</div><div class="n" id="kTotal">0</div><div class="s" id="kTotalS"></div></div>
+    <div class="k"><div class="l">Active subscriptions</div><div class="n" id="kActive">0</div><div class="s" id="kActiveS"></div></div>
+    <div class="k am"><div class="l">Expiring in 7 days</div><div class="n" id="kSoon">0</div><div class="s" id="kSoonS"></div></div>
+    <div class="k money"><div class="l">Monthly revenue</div><div class="n" id="mMonth">0</div><div class="s" id="mMonthS"></div></div>
   </div>
 
-  <!-- ============ CLIENTS ============ -->
-  <section id="tab_clients">
-    <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
-      <div class="tile t-warn"><div class="n" id="nPending">0</div><div class="l">Pending payments</div><div class="s">Receipts awaiting review</div></div>
-      <div class="tile t-ok"><div class="n" id="nActive">0</div><div class="l">Active</div></div>
-      <div class="tile t-warn"><div class="n" id="nSoon">0</div><div class="l">Expiring within 7 days</div></div>
-      <div class="tile t-bad"><div class="n" id="nExpired">0</div><div class="l">Expired (access revoked)</div></div>
-      <div class="tile t-off"><div class="n" id="nOff">0</div><div class="l">Switched off by you</div></div>
+  <nav class="gnav" id="gnav" aria-label="Sections">
+    <div class="brand"><span class="lg-ic"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span></span>License Admin</div>
+    <button class="on" data-grp="clients" type="button" aria-current="page"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg></span><span class="short">Clients</span><span class="long">Clients &amp; Plans</span></button>
+    <button data-grp="billing" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></span><span class="short">Billing</span><span class="long">Billing &amp; Promos</span><span class="tb" id="tabPend" style="display:none"></span></button>
+    <button data-grp="system" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><span class="short">System</span><span class="long">System &amp; Holidays</span></button>
+    <button data-grp="tools" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><span class="short">Tools</span><span class="long">Tools &amp; Diagnostics</span></button>
+    <div class="navfoot" id="navFoot"></div>
+  </nav>
+
+  <!-- ============ CLIENTS & PLANS ============ -->
+  <section id="grp_clients">
+    <div class="cbar">
+      <button class="btn sm" id="btnMore" type="button" aria-expanded="false" aria-controls="moreBox"><span class="ic" style="display:inline-block;vertical-align:-4px;margin-right:4px" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></span>More filters <span class="tb" id="moreN" style="display:none"></span></button>
+      <span class="cnt" id="listCount"></span>
+      <span class="sp"></span>
+      <button class="btn pri sm" id="btnAdd" type="button">+ Add client</button>
     </div>
-    <div class="tiles">
-      <div class="tile t-money"><div class="n" id="mMonth">0</div><div class="l">Received this month</div><div class="s" id="mMonthS"></div></div>
-      <div class="tile t-money"><div class="n" id="mYear">0</div><div class="l">Received this year</div><div class="s" id="mYearS"></div></div>
-      <div class="tile t-money"><div class="n" id="mMrr">0</div><div class="l">Monthly value of active plans</div><div class="s" id="mMrrS"></div></div>
-      <div class="tile t-money"><div class="n" id="mDue">0</div><div class="l">Renewals due in 30 days</div><div class="s" id="mDueS"></div></div>
-    </div>
-    <div class="bar">
-      <input class="grow" id="q" type="search" placeholder="Search business, email, phone or key" aria-label="Search clients">
-      <select id="fStatus" aria-label="Filter by status">
-        <option value="">All statuses</option><option value="active">Active</option><option value="soon">Expiring within 7 days</option>
-        <option value="expired">Expired</option><option value="disabled">Switched off</option><option value="self">Self-registered</option><option value="request">Asking for extra resorts</option><option value="cancelled">Cancelled by the client</option>
-      </select>
-      <select id="fTier" aria-label="Filter by tier"><option value="">All tiers</option></select>
-      <select id="fUsage" aria-label="Filter by direct login activity"><option value="">All usage levels</option><option value="active">Actively using</option><option value="less">Less active</option><option value="rare">Rarely using</option><option value="risk">Possible non-renewal</option><option value="never">No direct login recorded</option></select>
-      <button class="btn pri" id="btnAdd" type="button">+ Add client</button>
+    <div class="morebox" id="moreBox" hidden>
+      <div class="grid3">
+        <div><label for="fStatus">Situation</label><select id="fStatus"><option value="">Any</option><option value="disabled">Switched off by you</option><option value="self">Self-registered</option><option value="request">Asking for extra resorts</option><option value="cancelled">Cancelled by the client</option></select></div>
+        <div><label for="fTier">Plan</label><select id="fTier"><option value="">All tiers</option></select></div>
+        <div><label for="fUsage">Usage (direct sign-ins)</label><select id="fUsage"><option value="">All usage levels</option><option value="active">Actively using</option><option value="less">Less active</option><option value="rare">Rarely using</option><option value="risk">Possible non-renewal</option><option value="never">No direct login recorded</option></select></div>
+      </div>
+      <div style="margin-top:10px"><button class="btn sm" id="btnMoreClear" type="button">Clear these filters</button></div>
     </div>
     <div id="list"></div>
   </section>
 
-  <!-- ============ PAYMENTS & FINANCE ============ -->
-  <section id="tab_money" style="display:none">
-    <p class="hint" id="financeNote" role="status"></p>
-    <div class="tiles">
-      <div class="tile t-money"><div class="n" id="fMonth">0</div><div class="l">This month</div></div>
-      <div class="tile t-money"><div class="n" id="fLast">0</div><div class="l">Last month</div></div>
-      <div class="tile t-money"><div class="n" id="fYear">0</div><div class="l">This year</div></div>
-      <div class="tile t-money"><div class="n" id="fAll">0</div><div class="l">All time</div><div class="s" id="fAllS"></div></div>
-    </div>
-    <div class="cols">
-      <div class="card"><h2>Received in the last 6 months</h2><div class="bars" id="chart"></div></div>
-      <div class="card"><h2>This year by tier</h2><div class="kv" id="byTier"></div><h2 style="margin-top:14px">This year by type</h2><div class="kv" id="byType"></div></div>
-    </div>
-    <div class="card" id="rcCard">
-      <h2>Receipts to check <span class="badge b-req" id="rcCount" style="display:none"></span></h2>
-      <p class="sub">Clients upload a picture of their payment receipt from the app (the picture is saved in your Drive, in that client's folder). Open the picture, check the amount, then <b>Log payment</b> to record it and extend the subscription (the client is emailed), or <b>Reject</b> it. You promised a check within <b id="rcHours">48</b> hours.</p>
+  <!-- ============ BILLING & PROMOS ============ -->
+  <section id="grp_billing" style="display:none">
+    <details class="fold" id="f_receipts" data-fold="f_receipts">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg></span></span><span class="ft"><b>Receipts to check <span class="badge b-req" id="rcCount" style="display:none"></span></b><span>Payment screenshots clients sent from the app</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
+          <p class="sub">Clients upload a picture of their payment receipt from the app (the picture is saved in your Drive, in that client's folder). Open the picture, check the amount, then <b>Log payment</b> to record it and extend the subscription (the client is emailed), or <b>Reject</b> it. You promised a check within <b id="rcHours">48</b> hours.</p>
       <div id="rclist"></div>
-    </div>
+      </div>
+    </details>
+    <details class="fold" id="f_payments" data-fold="f_payments">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span></span><span class="ft"><b>Payment log</b><span>Every renewal and payment: search, confirm, void</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
     <div class="bar">
       <input class="grow" id="pq" type="search" placeholder="Search payments: business, email, reference, method" aria-label="Search payments">
       <button class="btn pri" id="btnPayNew" type="button">+ Log a payment</button>
     </div>
     <div id="plist"></div>
-  </section>
-
-  <!-- ============ EXPENSES ============ -->
-  <section id="tab_expenses" style="display:none">
-    <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-      <div class="tile t-money"><div class="n" id="xMonth">0</div><div class="l">Spent this month</div><div class="s" id="xMonthS"></div></div>
-      <div class="tile t-money"><div class="n" id="xYear">0</div><div class="l">Spent this year</div><div class="s" id="xYearS"></div></div>
-      <div class="tile t-money"><div class="n" id="xRun">0</div><div class="l">Subscriptions cost per month</div><div class="s" id="xRunS"></div></div>
-      <div class="tile t-ok" id="xNetTile"><div class="n" id="xNet">0</div><div class="l">Net this month</div><div class="s">Received minus spent</div></div>
-    </div>
-    <div class="cols">
-      <div class="card"><h2>Spent in the last 6 months</h2><div class="bars" id="xChart"></div></div>
-      <div class="card"><h2>This year by category</h2><div class="kv" id="xByCat"></div></div>
-    </div>
-    <div class="bar">
-      <input class="grow" id="xq" type="search" placeholder="Search expenses: label, category, notes" aria-label="Search expenses">
-      <select id="xKind" aria-label="Filter by kind"><option value="">One-time and subscriptions</option><option value="One-time">One-time only</option><option value="Subscription">Subscriptions only</option><option value="active">Running subscriptions</option></select>
-      <button class="btn pri" id="btnExpNew" type="button">+ Add expense</button>
-    </div>
-    <div id="xlist"></div>
-    <p class="hint">A <b>one-time</b> expense is counted once, on its date. A <b>subscription</b> is counted again every month, every year or every N days from its start date until you give it an end date. Everything is kept in the "Expenses" sheet.</p>
-  </section>
-
-  <!-- ============ REFERRALS ============ -->
-  <section id="tab_referrals" style="display:none">
-    <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-      <div class="tile t-warn"><div class="n" id="rOwed">0</div><div class="l">Owed to partners</div><div class="s" id="rOwedS"></div></div>
-      <div class="tile t-money"><div class="n" id="rPaid">0</div><div class="l">Paid out to partners</div><div class="s" id="rPaidS"></div></div>
-      <div class="tile t-money"><div class="n" id="rEarned">0</div><div class="l">Partner earnings in total</div></div>
-      <div class="tile t-money"><div class="n" id="rDisc">0</div><div class="l">Client discounts per month</div><div class="s" id="rDiscS"></div></div>
-    </div>
-    <div class="card">
-      <h2>Referral program settings</h2>
-      <p class="sub"><b>Clients</b> see their own referral code on the main menu of the booking app. For every client they referred that is active on a paid plan they get the discount below on recurring plans, up to the maximum. <b>Partners</b> (people who are not clients) sign up on the partner page and earn a monthly share of confirmed recurring subscription payments for active clients. Quarterly and yearly payments accrue over their service months, within the term counted from the first payment. You pay partners yourself and log each payout here.</p>
-      <label class="chk"><input id="rfOn" type="checkbox"> The referral program is on</label>
-      <div class="grid5">
-        <div><label for="rfPct">Client discount per active referral (%)</label><input id="rfPct" inputmode="decimal"></div>
-        <div><label for="rfMax">Maximum client discount (%)</label><input id="rfMax" inputmode="decimal"></div>
-        <div><label for="rfShare">Partner share of each payment (%)</label><input id="rfShare" inputmode="decimal"></div>
-        <div><label for="rfPeriod">Partner earning period</label><select id="rfPeriod"><option value="months">Fixed number of months</option><option value="lifetime">Lifetime</option></select><label for="rfMonths" id="rfMonthsLabel">Number of months</label><input id="rfMonths" type="number" min="1" max="120" step="1"><div class="hint">Lifetime has no earning cutoff while the referral stays active. One-time Lifetime plan purchases still earn no share.</div></div>
       </div>
-      <label class="chk"><input id="rfSignup" type="checkbox"> Anyone can sign up as a partner on the partner page</label>
-      <label for="rfBanner">Text of the referral banner on the sign-up form of the booking app</label>
-      <input id="rfBanner" maxlength="200">
-      <div class="hint">Client discounts are recalculated from current eligibility; partner rates apply when each monthly credit is recorded. To exclude a specific client, open Clients → Edit → Exclude from referral program.</div>
-      <div class="linkbox"><span><b>Partner page</b></span><code id="rfLink">Paste your License Server URL under Alerts &amp; setup first.</code><button class="btn sm" id="btnCopyRefLink" type="button">Copy link</button><a class="sheet-link" id="rfOpen" target="_blank" rel="noopener noreferrer" style="display:none">Open</a></div>
-      <div class="msg" id="rfMsg"></div>
-      <div style="margin-top:6px"><button class="btn pri" id="btnSaveRef" type="button">Save referral settings</button></div>
-    </div>
-
-    <div class="bar" style="align-items:center">
-      <h2 class="sec" style="flex:1 1 200px;margin:0">Partners (non-clients)</h2>
-      <input id="rq" type="search" placeholder="Search partners" aria-label="Search partners" style="flex:2 1 220px">
-      <button class="btn pri" id="btnRefNew" type="button">+ Add partner</button>
-    </div>
-    <div id="rplist"></div>
-
-    <h2 class="sec">Clients who referred other clients</h2>
-    <div id="rclients"></div>
-
-    <div class="cols" style="grid-template-columns:1fr 1fr;margin-top:6px">
-      <div><h2 class="sec">Partner earnings log</h2><div id="relist"></div></div>
-      <div><h2 class="sec">Payout log</h2><div id="rolist"></div></div>
-    </div>
-  </section>
-
-  <!-- ============ PRICING & RENEWAL INFO ============ -->
-  <section id="tab_pricing" style="display:none">
+    </details>
+    <details class="fold" id="f_prices" data-fold="f_prices">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span></span><span class="ft"><b>Prices and resort limit</b><span>Plan prices, which plans are offered, resorts included and the extra resort fee</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
     <div class="card">
       <h2>Prices</h2>
       <p class="sub">The price of each tier, and whether it is on offer. Clients see the paid plans and prices inside their app (subscription box, expiry reminder, lock screen) and in reminder emails. A tier with price 0, or one that is switched off, is not shown to clients. Prices also fill in the amount when you log a payment.</p>
@@ -348,68 +411,139 @@
         <div><label for="rFee">Fee per extra resort, per month</label><input id="rFee" inputmode="decimal"></div>
       </div>
     </div>
-    <div class="card">
-      <h2>Renewal contact info</h2>
-      <p class="sub">How clients reach you to renew. Shown next to the prices. Leave a field empty to hide it. Changes reach every client within about 10 minutes.</p>
-      <label for="cNote">Message</label>
-      <textarea id="cNote" rows="2" maxlength="300"></textarea>
-      <div class="grid2">
-        <div><label for="cUrl">Renewal link (URL)</label><input id="cUrl" type="url" placeholder="https://..."></div>
-        <div><label for="cPhone">Phone</label><input id="cPhone" type="tel" placeholder="+63 ..."></div>
-        <div><label for="cEmail">Email</label><input id="cEmail" type="email" placeholder="you@example.com"></div>
-        <div><label for="cProduct">Product name (used in emails)</label><input id="cProduct" maxlength="80"></div>
+    <div class="msg" id="priceMsg"></div>
+    <div style="margin-top:6px"><button class="btn pri" id="btnSavePricing" type="button">Save prices and resort limit</button></div>
       </div>
-      <div class="msg" id="priceMsg"></div>
-      <div style="margin-top:6px"><button class="btn pri" id="btnSavePricing" type="button">Save prices and renewal info</button></div>
-    </div>
-  </section>
-
-  <!-- ============ TERMS AND CONDITIONS ============ -->
-  <!-- ============ PROMOTIONS ============ -->
-  <section id="tab_promos" style="display:none">
+    </details>
+    <details class="fold" id="f_promos" data-fold="f_promos">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span></span><span class="ft"><b>Promo codes</b><span>Codes new clients type at sign-up</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
     <div class="card">
-      <h2>Promo codes</h2>
+            <h2>Promo codes</h2>
       <p class="sub">New clients type a promo code on the registration form of the booking app (it stacks with a referral code). The code's discount and duration are linked to their account and taken off their subscription after any referral discount. Switching a code off or letting it expire only stops new sign-ups; clients who already redeemed it keep their discount.</p>
       <div class="bar" style="margin:0 0 10px"><input class="grow" id="prq" type="search" placeholder="Search promo codes" aria-label="Search promo codes"><button class="btn pri" id="btnPromoNew" type="button">+ New promo code</button></div>
       <div id="prlist"></div>
     </div>
-  </section>
-
-  <section id="tab_terms" style="display:none">
-    <div class="card">
-      <h2>Terms and Conditions for new clients</h2>
-      <p class="sub">A new client must tick "I have read and accept the Terms and Conditions" before they can register. The link opens the text below, served by your Booking App at <b>your app link?page=terms</b>. Clients who registered earlier are not asked. The date a client accepted is kept in the Clients sheet (column "Terms Accepted").</p>
-      <label class="chk"><input id="tReq" type="checkbox"> New clients must accept the Terms and Conditions to register</label>
-      <div class="warnbox" id="tWarn"></div>
-      <label for="tText">Terms and Conditions text</label>
-      <textarea id="tText" spellcheck="true"></textarea>
-      <div class="hint">Plain text. A line that starts with ## becomes a heading and **words** become bold. Saving sets "Last updated" to today. <span id="tUpd"></span></div>
-      <label for="tUrl">Use my own link instead (optional)</label>
-      <input id="tUrl" type="url" placeholder="https://... (leave empty to show the text above)">
-      <div class="hint">If you already publish your terms somewhere (website, Google Doc published to the web), paste the link and clients are sent there instead.</div>
-      <div class="msg" id="termsMsg"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-        <button class="btn pri" id="btnSaveTerms" type="button">Save terms</button>
-        <a class="sheet-link" id="tView" target="_blank" rel="noopener noreferrer" style="display:none;padding:9px 14px">View what clients see</a>
       </div>
+    </details>
+    <details class="fold" id="f_referrals" data-fold="f_referrals">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></span></span><span class="ft"><b>Referrals and partners</b><span>Program settings, partners, earnings and payouts</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
+    <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div class="tile t-warn"><div class="n" id="rOwed">0</div><div class="l">Owed to partners</div><div class="s" id="rOwedS"></div></div>
+      <div class="tile t-money"><div class="n" id="rPaid">0</div><div class="l">Paid out to partners</div><div class="s" id="rPaidS"></div></div>
+      <div class="tile t-money"><div class="n" id="rEarned">0</div><div class="l">Partner earnings in total</div></div>
+      <div class="tile t-money"><div class="n" id="rDisc">0</div><div class="l">Client discounts per month</div><div class="s" id="rDiscS"></div></div>
     </div>
+    <div class="card">
+      <h2>Referral program settings</h2>
+      <p class="sub"><b>Clients</b> see their own referral code on the main menu of the booking app. For every client they referred that is active on a paid plan they get the discount below on recurring plans, up to the maximum. <b>Partners</b> (people who are not clients) sign up on the partner page and earn a monthly share of confirmed recurring subscription payments for active clients. Quarterly and yearly payments accrue over their service months, within the term counted from the first payment. You pay partners yourself and log each payout here.</p>
+      <label class="chk"><input id="rfOn" type="checkbox"> The referral program is on</label>
+      <div class="grid5">
+        <div><label for="rfPct">Client discount per active referral (%)</label><input id="rfPct" inputmode="decimal"></div>
+        <div><label for="rfMax">Maximum client discount (%)</label><input id="rfMax" inputmode="decimal"></div>
+        <div><label for="rfShare">Partner share of each payment (%)</label><input id="rfShare" inputmode="decimal"></div>
+        <div><label for="rfPeriod">Partner earning period</label><select id="rfPeriod"><option value="months">Fixed number of months</option><option value="lifetime">Lifetime</option></select><label for="rfMonths" id="rfMonthsLabel">Number of months</label><input id="rfMonths" type="number" min="1" max="120" step="1"><div class="hint">Lifetime has no earning cutoff while the referral stays active. One-time Lifetime plan purchases still earn no share.</div></div>
+      </div>
+      <label class="chk"><input id="rfSignup" type="checkbox"> Anyone can sign up as a partner on the partner page</label>
+      <label for="rfBanner">Text of the referral banner on the sign-up form of the booking app</label>
+      <input id="rfBanner" maxlength="200">
+      <div class="hint">Client discounts are recalculated from current eligibility; partner rates apply when each monthly credit is recorded. To exclude a specific client, open a client card → Edit → Exclude from referral program.</div>
+      <div class="linkbox"><span><b>Partner page</b></span><code id="rfLink">Paste your License Server URL under System &amp; Holidays &gt; Links first.</code><button class="btn sm" id="btnCopyRefLink" type="button">Copy link</button><a class="sheet-link" id="rfOpen" target="_blank" rel="noopener noreferrer" style="display:none">Open</a></div>
+      <div class="msg" id="rfMsg"></div>
+      <div style="margin-top:6px"><button class="btn pri" id="btnSaveRef" type="button">Save referral settings</button></div>
+    </div>
+
+    <div class="bar" style="align-items:center">
+      <h2 class="sec" style="flex:1 1 200px;margin:0">Partners (non-clients)</h2>
+      <input id="rq" type="search" placeholder="Search partners" aria-label="Search partners" style="flex:2 1 220px">
+      <button class="btn pri" id="btnRefNew" type="button">+ Add partner</button>
+    </div>
+    <div id="rplist"></div>
+
+    <h2 class="sec">Clients who referred other clients</h2>
+    <div id="rclients"></div>
+
+    <div class="cols" style="grid-template-columns:1fr 1fr;margin-top:6px">
+      <div><h2 class="sec">Partner earnings log</h2><div id="relist"></div></div>
+      <div><h2 class="sec">Payout log</h2><div id="rolist"></div></div>
+    </div>
+      </div>
+    </details>
+    <details class="fold" id="f_finance" data-fold="f_finance">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></svg></span></span><span class="ft"><b>Finance and expenses</b><span>Money received, 6-month chart, by tier and type, and your expenses</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
+    <p class="hint" id="financeNote" role="status"></p>
+    <div class="tiles">
+      <div class="tile t-money"><div class="n" id="fMonth">0</div><div class="l">This month</div></div>
+      <div class="tile t-money"><div class="n" id="fLast">0</div><div class="l">Last month</div></div>
+      <div class="tile t-money"><div class="n" id="fYear">0</div><div class="l">This year</div></div>
+      <div class="tile t-money"><div class="n" id="fAll">0</div><div class="l">All time</div><div class="s" id="fAllS"></div></div>
+    </div>
+    <div class="tiles">
+      <div class="tile t-money" style="display:none"><div class="n" id="mYear">0</div><div class="l">Received this year</div><div class="s" id="mYearS"></div></div>
+      <div class="tile t-money"><div class="n" id="mMrr">0</div><div class="l">Monthly value of active plans</div><div class="s" id="mMrrS"></div></div>
+      <div class="tile t-money"><div class="n" id="mDue">0</div><div class="l">Renewals due in 30 days</div><div class="s" id="mDueS"></div></div>
+      <div class="tile t-money" style="display:none"><div class="n" id="mLast">0</div><div class="l">Received last month</div><div class="s">For comparison</div></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h2>Received in the last 6 months</h2><div class="bars" id="chart"></div></div>
+      <div class="card"><h2>This year by tier</h2><div class="kv" id="byTier"></div><h2 style="margin-top:14px">This year by type</h2><div class="kv" id="byType"></div></div>
+    </div>
+    <h2 class="sec">Expenses</h2>
+    <div class="tiles" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <div class="tile t-money"><div class="n" id="xMonth">0</div><div class="l">Spent this month</div><div class="s" id="xMonthS"></div></div>
+      <div class="tile t-money"><div class="n" id="xYear">0</div><div class="l">Spent this year</div><div class="s" id="xYearS"></div></div>
+      <div class="tile t-money"><div class="n" id="xRun">0</div><div class="l">Subscriptions cost per month</div><div class="s" id="xRunS"></div></div>
+      <div class="tile t-ok" id="xNetTile"><div class="n" id="xNet">0</div><div class="l">Net this month</div><div class="s">Received minus spent</div></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h2>Spent in the last 6 months</h2><div class="bars" id="xChart"></div></div>
+      <div class="card"><h2>This year by category</h2><div class="kv" id="xByCat"></div></div>
+    </div>
+    <div class="bar">
+      <input class="grow" id="xq" type="search" placeholder="Search expenses: label, category, notes" aria-label="Search expenses">
+      <select id="xKind" aria-label="Filter by kind"><option value="">One-time and subscriptions</option><option value="One-time">One-time only</option><option value="Subscription">Subscriptions only</option><option value="active">Running subscriptions</option></select>
+      <button class="btn pri" id="btnExpNew" type="button">+ Add expense</button>
+    </div>
+    <div id="xlist"></div>
+    <p class="hint">A <b>one-time</b> expense is counted once, on its date. A <b>subscription</b> is counted again every month, every year or every N days from its start date until you give it an end date. Everything is kept in the "Expenses" sheet.</p>
+      </div>
+    </details>
   </section>
 
-  <!-- ============ ALERTS & SETUP ============ -->
-  <section id="tab_alerts" style="display:none">
+  <!-- ============ SYSTEM & HOLIDAYS ============ -->
+  <section id="grp_system" style="display:none">
+    <details class="fold" id="f_holidays" data-fold="f_holidays">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span></span><span class="ft"><b>Philippine holidays <span class="nw">new</span></b><span>The official lists built into the Booking App (read-only here)</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
+    <p class="hint" style="margin-top:0">Each business gets these dates on its calendar the first time it opens the app in a year that is listed, and can rename, switch off or add dates in its own Admin Settings &gt; Holidays. Eid'l Fitr and Eid'l Adha are declared separately each year, so each business adds them.</p>
+    <div id="holList"><div class="hint">Open this section to load the lists from the Booking App.</div></div>
+    <div class="msg" id="holMsg"></div>
+    <button class="btn sm" id="btnHolLoad" type="button">Load again</button>
+      </div>
+    </details>
+    <details class="fold" id="f_defaults" data-fold="f_defaults">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span></span><span class="ft"><b>Defaults for new devices <span class="nw">new</span></b><span>What a device uses the first time it signs in to the Booking App</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
+    <p class="hint" style="margin-top:0">Used once, when a phone or computer signs in to a business for the first time. Devices already in use keep what they have, and every device can still change both in its own Admin Settings &gt; Business.</p>
+    <label>Interface</label>
+    <div class="seg2" role="radiogroup" aria-label="Interface for new devices"><label><input type="radio" name="dUi" value="modern"> Modern</label><label><input type="radio" name="dUi" value="classic"> Classic</label></div>
+    <label>Downloads (pictures and PDFs)</label>
+    <div class="seg2" role="radiogroup" aria-label="Downloads on new devices"><label><input type="radio" name="dDl" value="ask"> Ask for a folder</label><label><input type="radio" name="dDl" value="browser"> Browser's Downloads</label></div>
+    <div class="hint">"Ask for a folder" works in Chrome and Edge on a computer; other browsers always use their normal Downloads folder.</div>
+    <div class="msg" id="defMsg"></div>
+    <button class="btn pri" id="btnSaveDefaults" type="button">Save defaults</button>
+      </div>
+    </details>
+    <details class="fold" id="f_alerts" data-fold="f_alerts">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg></span></span><span class="ft"><b>Alerts, expiry and auto-revoke</b><span>Activity thresholds, the Demo, expiry emails</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
     <div class="card">
       <h2>Client activity thresholds</h2>
       <p class="sub">Based on the last successful direct client PIN login. Provider dashboard links, public calendars and subscription checks do not count. The gap after Actively using and before Rarely using is labeled Less active.</p>
       <div class="grid3"><div><label for="aActiveDays">Actively using: within days</label><input id="aActiveDays" type="number" min="0.01" step="any" value="2"><div class="hint">2 days = 48 hours</div></div><div><label for="aRareDays">Rarely using: after days</label><input id="aRareDays" type="number" min="0.01" step="any" value="7"></div><div><label for="aRiskDays">Possible non-renewal: after days</label><input id="aRiskDays" type="number" min="0.01" step="any" value="14"></div></div>
       <button class="btn pri" id="btnSaveActivity" type="button" style="margin-top:14px">Save activity thresholds</button><div id="activityMsg" class="msg"></div>
-    </div>
-    <div class="card">
-      <h2>System email sender</h2>
-      <p class="sub">Choose the account used for License Admin system and notification emails, including license keys, payment notices, referral messages, partner PIN codes and scheduled alerts.</p>
-      <label for="cSenderEmail">Sender account</label><select id="cSenderEmail"><option value="">Deploying Google account (default)</option></select>
-      <div class="grid2"><div><label for="cSenderName">Sender display name (optional)</label><input id="cSenderName" maxlength="100" placeholder="RDbookingMS"></div><div><label for="cSenderReply">Reply-to email (optional)</label><input id="cSenderReply" type="email" maxlength="120" placeholder="support@example.com"></div></div>
-      <p class="hint">To use another account, add and verify its address in the deploying account's Gmail settings under Accounts → Send mail as, then refresh the list below. Google handles the account connection; no email password is stored here. Updating this sender does not change who receives admin alerts.</p>
-      <div class="msg" id="senderMsg" aria-live="polite"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" id="btnRefreshSenders" type="button">Refresh sender accounts</button><button class="btn pri" id="btnSaveSender" type="button">Save email sender</button></div>
     </div>
     <div class="card">
       <h2>Self-registration and the one-time Demo</h2>
@@ -431,6 +565,81 @@
         <button class="btn" id="btnRunAlerts" type="button">Check expiries and send alerts now</button>
       </div>
     </div>
+      </div>
+    </details>
+    <details class="fold" id="f_contact" data-fold="f_contact">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span></span><span class="ft"><b>Email sender and renewal contact</b><span>System sender, how clients reach you, payment QR code</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
+    <div class="card">
+      <h2>System email sender</h2>
+      <p class="sub">Choose the account used for License Admin system and notification emails, including license keys, payment notices, referral messages, partner PIN codes and scheduled alerts.</p>
+      <label for="cSenderEmail">Sender account</label><select id="cSenderEmail"><option value="">Deploying Google account (default)</option></select>
+      <div class="grid2"><div><label for="cSenderName">Sender display name (optional)</label><input id="cSenderName" maxlength="100" placeholder="RDbookingMS"></div><div><label for="cSenderReply">Reply-to email (optional)</label><input id="cSenderReply" type="email" maxlength="120" placeholder="support@example.com"></div></div>
+      <p class="hint">To use another account, add and verify its address in the deploying account's Gmail settings under Accounts → Send mail as, then refresh the list below. Google handles the account connection; no email password is stored here. Updating this sender does not change who receives admin alerts.</p>
+      <div class="msg" id="senderMsg" aria-live="polite"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" id="btnRefreshSenders" type="button">Refresh sender accounts</button><button class="btn pri" id="btnSaveSender" type="button">Save email sender</button></div>
+    </div>
+    <div class="card">
+      <h2>Renewal contact info</h2>
+      <p class="sub">How clients reach you to renew. Shown next to the prices. Leave a field empty to hide it. Changes reach every client within about 10 minutes.</p>
+      <label for="cNote">Message</label>
+      <textarea id="cNote" rows="2" maxlength="300"></textarea>
+      <div class="grid2">
+        <div><label for="cUrl">Renewal link (URL)</label><input id="cUrl" type="url" placeholder="https://..."></div>
+        <div><label for="cPhone">Phone</label><input id="cPhone" type="tel" placeholder="+63 ..."></div>
+        <div><label for="cEmail">Email</label><input id="cEmail" type="email" placeholder="you@example.com"></div>
+        <div><label for="cProduct">Product name (used in emails)</label><input id="cProduct" maxlength="80"></div>
+      </div>
+      <div class="msg" id="renewMsg"></div>
+      <div style="margin-top:6px"><button class="btn pri" id="btnSaveRenewal" type="button">Save renewal info</button></div>
+    </div>
+    <div class="card">
+      <h2>Payment QR code and instructions</h2>
+      <p class="sub">Shown to clients with every renewal notice ("Pay now"): on the lock screen when a plan has ended, in the reminder banner, and under "Your subscription". Upload the QR code picture from your payment app (GCash, Maya, bank...). Clients scan it, pay the amount the app shows them, and upload a screenshot of the receipt. You then get an email and the receipt appears under Billing &amp; Promos &gt; Receipts to check.</p>
+      <div class="qrbox">
+        <div id="qrPrev"></div>
+        <div style="flex:1;min-width:240px">
+          <label for="qrFile">QR code picture (PNG or JPG)</label>
+          <input id="qrFile" type="file" accept="image/png,image/jpeg">
+          <div class="hint">The picture is resized to 420 pixels and kept in your Drive (folder "License Admin Files").</div>
+          <label for="cPayNote">Instructions shown with the QR code</label>
+          <textarea id="cPayNote" rows="2" maxlength="300"></textarea>
+          <div style="max-width:220px"><label for="cHours">Receipts are checked within (hours)</label><input id="cHours" type="number" min="1" max="240" step="1"></div>
+          <div class="hint">Clients see: "Receipts are checked within 48 hours. Need access right away? Contact us" with your renewal phone and email from the renewal contact above.</div>
+        </div>
+      </div>
+      <div class="msg" id="qrMsg"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn pri" id="btnSavePay" type="button">Save payment settings</button>
+        <button class="btn" id="btnQrRemove" type="button">Remove QR code</button>
+      </div>
+    </div>
+      </div>
+    </details>
+    <details class="fold" id="f_terms" data-fold="f_terms">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span></span><span class="ft"><b>Terms and Conditions</b><span>What new clients accept at sign-up</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
+    <div class="card">
+      <h2>Terms and Conditions for new clients</h2>
+      <p class="sub">A new client must tick "I have read and accept the Terms and Conditions" before they can register. The link opens the text below, served by your Booking App at <b>your app link?page=terms</b>. Clients who registered earlier are not asked. The date a client accepted is kept in the Clients sheet (column "Terms Accepted").</p>
+      <label class="chk"><input id="tReq" type="checkbox"> New clients must accept the Terms and Conditions to register</label>
+      <div class="warnbox" id="tWarn"></div>
+      <label for="tText">Terms and Conditions text</label>
+      <textarea id="tText" spellcheck="true"></textarea>
+      <div class="hint">Plain text. A line that starts with ## becomes a heading and **words** become bold. Saving sets "Last updated" to today. <span id="tUpd"></span></div>
+      <label for="tUrl">Use my own link instead (optional)</label>
+      <input id="tUrl" type="url" placeholder="https://... (leave empty to show the text above)">
+      <div class="hint">If you already publish your terms somewhere (website, Google Doc published to the web), paste the link and clients are sent there instead.</div>
+      <div class="msg" id="termsMsg"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn pri" id="btnSaveTerms" type="button">Save terms</button>
+        <a class="sheet-link" id="tView" target="_blank" rel="noopener noreferrer" style="display:none;padding:9px 14px">View what clients see</a>
+      </div>
+    </div>
+      </div>
+    </details>
+    <details class="fold" id="f_links" data-fold="f_links">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg></span></span><span class="ft"><b>Links</b><span>License Server URL, Booking App URL and Booking App Server URL</span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
     <div class="card">
       <h2>License Server URL</h2>
       <p class="sub">The web app URL of this project (Deploy &gt; Manage deployments). Paste it here once so it is easy to copy. The same URL goes into <b>LICENSE_SERVER_URL</b> near the end of the booking app's Code.gs.</p>
@@ -444,33 +653,48 @@
       <p class="hint" id="tzHint"></p>
     </div>
     <div class="card">
-      <h2>Payment QR code and instructions</h2>
-      <p class="sub">Shown to clients with every renewal notice ("Pay now"): on the lock screen when a plan has ended, in the reminder banner, and under "Your subscription". Upload the QR code picture from your payment app (GCash, Maya, bank...). Clients scan it, pay the amount the app shows them, and upload a screenshot of the receipt. You then get an email and the receipt appears under Payments &amp; finance.</p>
-      <div class="qrbox">
-        <div id="qrPrev"></div>
-        <div style="flex:1;min-width:240px">
-          <label for="qrFile">QR code picture (PNG or JPG)</label>
-          <input id="qrFile" type="file" accept="image/png,image/jpeg">
-          <div class="hint">The picture is resized to 420 pixels and kept in your Drive (folder "License Admin Files").</div>
-          <label for="cPayNote">Instructions shown with the QR code</label>
-          <textarea id="cPayNote" rows="2" maxlength="300"></textarea>
-          <div style="max-width:220px"><label for="cHours">Receipts are checked within (hours)</label><input id="cHours" type="number" min="1" max="240" step="1"></div>
-          <div class="hint">Clients see: "Receipts are checked within 48 hours. Need access right away? Contact us" with your renewal phone and email from the Pricing tab.</div>
-        </div>
-      </div>
-      <div class="msg" id="qrMsg"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-        <button class="btn pri" id="btnSavePay" type="button">Save payment settings</button>
-        <button class="btn" id="btnQrRemove" type="button">Remove QR code</button>
-      </div>
-    </div>
-    <div class="card">
       <h2>Booking App URL</h2>
       <p class="sub">The shared web app URL of the Booking App project. It is filled in by itself the first time a client uses the app - check that it is yours. Each client's "Copy login link" uses this address and still requires their Booking PIN. "Open dashboard" is your separate provider access without their PIN.</p>
       <label for="cApp">Booking App URL (the /exec link, or your banner-free page such as https://yourname.github.io/rdbooking/)</label>
       <input id="cApp" type="url" placeholder="https://yourname.github.io/rdbooking/">
+      <label for="cBookSrv">Booking App Server URL (the Booking App's /exec link) <span class="nw">new</span></label>
+      <input id="cBookSrv" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+      <div class="hint">Tools &amp; Diagnostics use it to reach the Booking App (timings, checks, clearing a client's remembered copies, PIN reset). It is the RD_API_URL of the website's config.js.</div>
       <div class="msg" id="appMsg"></div>
-      <div style="margin-top:6px"><button class="btn pri" id="btnSaveApp" type="button">Save URL</button></div>
+      <div style="margin-top:6px"><button class="btn pri" id="btnSaveApp" type="button">Save links</button></div>
+    </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============ TOOLS & DIAGNOSTICS ============ -->
+  <section id="grp_tools" style="display:none">
+    <div class="card">
+      <h2><span class="ic" style="display:inline-block;vertical-align:-3px;margin-right:6px" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>Performance log <span class="nw">new</span></h2>
+      <p class="sub">The same report as running showPerfLog in the editor: how long each request took over the last 6 hours.</p>
+      <div class="tool"><div class="tl"><b>License Admin</b><span>This project: Admin Panel actions and the Booking App's checks</span></div><button class="btn pri sm" id="btnPerfLa" type="button">Run</button></div>
+      <div class="tool"><div class="tl"><b>Booking App</b><span>Server calls, plus what the app measured on devices</span></div><button class="btn pri sm" id="btnPerfBa" type="button">Run</button></div>
+      <div class="perf" id="perfBox" hidden><div class="ph"><b id="perfWho"></b><button class="btn sm" id="btnPerfCopy" type="button">Copy</button><button class="btn sm" id="btnPerfHide" type="button">Close</button></div><pre id="perfText"></pre></div>
+      <div class="msg" id="perfMsg"></div>
+    </div>
+    <div class="card">
+      <h2><span class="ic" style="display:inline-block;vertical-align:-3px;margin-right:6px" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4-4 11-11 7 7-8 8z"/><path d="M7 21h14"/></svg></span>Remembered copies <span class="nw">new</span></h2>
+      <p class="sub">Both apps remember what they read for up to 6 hours. After typing into a Google Sheet by hand, clear the copies so the change shows at once.</p>
+      <div class="tool"><select id="cacheKey" aria-label="Client whose remembered copies to clear"></select><button class="btn sm" id="btnCacheKey" type="button">Clear for this client</button></div>
+      <div class="tool"><div class="tl"><b>License Admin client list</b><span>The list and answers the Booking App gets from here</span></div><button class="btn sm" id="btnCacheLa" type="button">Clear</button></div>
+      <div class="msg" id="cacheMsg"></div>
+    </div>
+    <div class="card">
+      <h2><span class="ic" style="display:inline-block;vertical-align:-3px;margin-right:6px" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>System checks <span class="nw">new</span></h2>
+      <p class="sub">Google Sheets API, the timers of both projects, emails left today, and whether the Booking App answers.</p>
+      <button class="btn pri sm" id="btnChecks" type="button">Run checks</button> <span class="em" id="chkAt"></span>
+      <div class="chk-list" id="chkList"></div>
+      <div class="msg" id="chkMsg"></div>
+    </div>
+    <div class="card">
+      <h2><span class="ic" style="display:inline-block;vertical-align:-3px;margin-right:6px" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></span>Refresh all</h2>
+      <p class="sub">Runs set up / repair (sheets, settings and timers), takes access from expired clients and reloads everything.</p>
+      <button class="btn pri" id="btnRefreshAll" type="button">Refresh all</button>
     </div>
   </section>
 </div>
@@ -767,6 +991,17 @@
   </div>
 </div>
 
+<!-- emailed temporary Booking PIN (update 6) -->
+<div class="bg" id="pnBg">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pnTitle">
+    <h3 id="pnTitle">Email a temporary Booking PIN</h3>
+    <p class="hint" id="pnWho" style="font-size:13.5px"></p>
+    <div class="keybox">The client's current Booking PIN stops working at once. They sign in with the emailed PIN, then choose a new one with <b>Change PIN</b> on the PIN screen. The Admin PIN does not change, and you never see the PIN.</div>
+    <div class="msg" id="pnMsg"></div>
+    <div class="foot"><button class="btn" data-close type="button">Cancel</button><button class="btn pri" id="btnPnSend" type="button">Email the temporary PIN</button></div>
+  </div>
+</div>
+
 <div id="busy"><div>Working...</div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -897,60 +1132,120 @@
     if (c.daysLeft === 0) return 'Last day today';
     return c.daysLeft + ' day' + (c.daysLeft === 1 ? '' : 's') + ' left';
   }
-  function render() {
-    var a = 0, s = 0, x = 0, o = 0;
-    S.clients.forEach(function (c) {
-      if (c.status === 'disabled') o++; else if (c.status === 'expired') x++; else if (!c.financialExcluded) { a++; if (isSoon(c)) s++; }
+  /* ---------- Clients & Plans (update 6): status pills, KPI strip, expandable client cards ---------- */
+  var PILLS = [['all', 'All'], ['active', 'Active'], ['soon', 'Expiring soon'], ['demo', 'Demo'], ['expired', 'Expired']];
+  var PILL = 'all', OPEN = {};
+  try { var p0 = localStorage.getItem('rdla_pill'); if (PILLS.some(function (p) { return p[0] === p0; })) PILL = p0; } catch (e) {}
+  function inPill(c, p) {
+    if (p === 'active') return c.status === 'active' && c.tier !== 'Demo';
+    if (p === 'soon') return isSoon(c);
+    if (p === 'demo') return c.tier === 'Demo';
+    if (p === 'expired') return c.status === 'expired';
+    return true;
+  }
+  function searchText(c) { return [c.name, c.email, c.extra, c.key, c.phone, c.refCode, (c.resortNames || []).join(' ')].join(' ').toLowerCase(); }
+  function inMore(c) {
+    var fs = $('fStatus').value, ft = $('fTier').value, fu = $('fUsage').value;
+    if (fu && (!c.activity || c.activity.status !== fu)) return false;
+    if (ft && c.tier !== ft) return false;
+    if (fs === 'request') return !!c.resortRequest;
+    if (fs === 'cancelled') return !!c.cancelled;
+    if (fs === 'self') return isSelf(c);
+    if (fs === 'disabled') return c.status === 'disabled';
+    return true;
+  }
+  function resortLimit(c) { return c.freeResorts ? null : (Number(S.config.includedResorts) || 2) + (c.extraResorts || 0); }
+  function chev() { return '<span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>'; }
+  function tierBadge(c) { return '<span class="badge ' + (c.tier === 'Demo' ? 'b-demo' : c.tier === 'Lifetime' ? 'b-life' : 'b-tier') + '">' + esc(c.tier) + '</span>'; }
+  function histHTML(c) {
+    var list = (S.payments || []).filter(function (p) { return p.key === c.key; }).slice(0, 5);
+    if (!list.length) return '<div class="hist"><div><b>Renewal history</b><span class="em">No payments logged yet</span></div></div>';
+    return '<div class="hist"><div><b>Renewal history</b><span></span></div>' + list.map(function (p) {
+      return '<div' + (p.isVoid ? ' class="void"' : '') + '><span>' + esc(nice(p.date)) + ' &middot; ' + esc(p.tier) + (p.periods > 1 ? ' &times; ' + p.periods : '') + (p.pending && !p.isVoid ? ' &middot; pending' : '') + '</span><span>' + esc(money(p.amount)) + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function cardHTML(c) {
+    var k = esc(c.key), open = !!OPEN[c.key], pr = totalOf(c, c.tier), lim = resortLimit(c), names = c.resortNames || [];
+    var ec = c.lifetime ? '' : c.status === 'expired' || c.daysLeft < 0 ? 'ro' : c.daysLeft <= 7 ? 'am' : '';
+    var flags = (c.status === 'disabled' ? '<span class="badge b-off">Switched off</span>' : '') + (c.status === 'expired' ? '<span class="badge b-bad">Expired - revoked</span>' : '') +
+      (c.cancelled ? '<span class="badge b-cancel" title="Cancelled on ' + esc(c.cancelledOn) + ': no renewal notices, access until expiry">Cancelled</span>' : '') +
+      (isSelf(c) ? '<span class="badge b-self">Self-registered</span>' : '') + (c.legacy ? '<span class="badge b-warn" title="Keeps their own rates when the price list changes">Legacy Pricing</span>' : '') +
+      (c.resortRequest ? '<span class="reqbox"><span class="badge b-req">Wants +' + c.resortRequest + ' resort' + (c.resortRequest === 1 ? '' : 's') + '</span><button class="btn sm pri" data-rq="1" data-k="' + k + '" type="button">Approve</button><button class="btn sm" data-rq="0" data-k="' + k + '" type="button">Decline</button></span>' : '');
+    var xr = c.extraResorts || 0, inc = Number(S.config.includedResorts) || 2;
+    var resorts = (lim === null ? names.length + ' (unlimited, no extra charge)' : names.length ? names.length + ' of ' + lim : 'Limit ' + lim) +
+      (xr && lim !== null ? ' <span class="em">(' + inc + ' + ' + xr + ' extra' + (extraOf(c, c.tier) ? ': +' + esc(money(extraOf(c, c.tier))) : (c.tier === 'Lifetime' && extraFee() ? ': +' + esc(money(extraFee() * xr)) + ' per month' : '')) + ')</span>' : '') +
+      (names.length ? '<div class="em">' + names.map(esc).join(', ') + '</div>' : '<div class="em">Names arrive with the next direct sign-in.</div>');
+    var act = c.activity || null, actCls = act && act.status === 'active' ? 'b-ok' : act && act.status === 'risk' ? 'b-bad' : act && act.status === 'rare' ? 'b-warn' : 'b-off';
+    var price = c.tier === 'Demo' && !pr ? 'Free' : pr ? esc(money(pr)) + ' ' + PERIOD[c.tier] : 'No price set';
+    return '<div class="cc' + (open ? ' open' : '') + '" data-card="' + k + '">' +
+      '<button class="ch" data-tog="' + k + '" type="button" aria-expanded="' + open + '"><span class="nm"><b>' + esc(c.name || '(no name)') + '</b><span>' + esc(c.email) + '</span></span>' + tierBadge(c) +
+      '<span class="ex ' + ec + '"><b>' + (c.lifetime ? 'Never expires' : esc(nice(c.expiry))) + '</b>' + (c.lifetime ? '' : esc(leftText(c))) + '</span>' + chev() + '</button>' +
+      '<div class="flags">' + flags + '</div>' +
+      '<div class="cb"><dl class="dl">' +
+        '<dt>Email</dt><dd>' + esc(c.email) + (c.extra ? '<div class="em">Also: ' + esc(c.extra) + '</div>' : '') + (c.phone ? '<div class="em">' + esc(c.phone) + '</div>' : '') + '</dd>' +
+        '<dt>Plan</dt><dd>' + esc(c.tier) + ' &middot; ' + price + (c.discountText ? '<div style="margin-top:3px">' + discLine(c) + '</div>' : '') + '</dd>' +
+        '<dt>Resorts</dt><dd>' + resorts + '</dd>' +
+        '<dt>Referral code</dt><dd>' + (refLine(c) || '<span class="em">None</span>') + '</dd>' +
+        '<dt>Last sign-in</dt><dd>' + (c.directLogin ? esc(c.directLogin) : '<span class="em">Not recorded yet</span>') + (act ? ' <span class="badge ' + actCls + '">' + esc(act.label) + '</span>' : '') + '</dd>' +
+        '<dt>License key</dt><dd><span class="badge b-code" data-copy="' + k + '" title="Click to copy">' + k + '</span></dd>' +
+      '</dl>' + histHTML(c) +
+      '<div class="qa"><button class="btn sm pri" data-pay="' + k + '" type="button">Renew / extend</button>' +
+        '<button class="btn sm" data-edit="' + k + '" type="button">Change plan</button>' +
+        (c.sheetId ? '<button class="btn sm" data-dash="' + k + '" type="button" title="Open this client\'s booking app without their PIN">Open dashboard</button>' : '') +
+        (c.sheetId ? '<button class="btn sm" data-pinreset="' + k + '" type="button" title="Email a temporary Booking PIN to the registered address">Email PIN reset</button>' : '') +
+        '<button class="btn sm" data-key="' + k + '" type="button">Key</button>' +
+        '<button class="btn sm" data-loginlink="' + k + '" type="button" title="Copy this client\'s reusable link; Booking PIN is still required">Copy login link</button>' +
+        (c.cancelled ? '<button class="btn sm" data-uncancel="' + k + '" type="button" title="The client gets renewal notices again">Undo cancel</button>' : '') +
+        (c.sheetId && /^[A-Za-z0-9_-]{20,120}$/.test(c.sheetId) ? '<a class="sheet-link" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/' + esc(c.sheetId) + '/edit">Google Sheet</a>' : '') +
+        '<span class="accsw" title="' + (c.status === 'expired' ? 'Revoked automatically at expiry. Log a renewal to give access back.' : 'Turn this client\'s access on or off') + '"><label class="sw"><input type="checkbox" data-acc="' + k + '"' + (c.access ? ' checked' : '') + ' aria-label="Access for ' + esc(c.name) + '"><span></span></label>Access</span>' +
+        '<button class="btn sm" data-edit="' + k + '" type="button">Edit</button></div>' +
+      '</div></div>';
+  }
+  function renderKpi() {
+    var all = S.clients || [], st = S.stats || {}, off = 0, act = 0, soon = 0, due = 0, tiers = {};
+    all.forEach(function (c) {
+      if (c.status === 'disabled') off++;
+      if (c.status === 'active' && c.tier !== 'Demo') { act++; tiers[c.tier] = (tiers[c.tier] || 0) + 1; }
+      if (isSoon(c)) { soon++; if (c.tier !== 'Demo' && !c.cancelled) due += totalOf(c, c.tier); }
     });
-    $('nActive').textContent = a; $('nSoon').textContent = s; $('nExpired').textContent = x; $('nOff').textContent = o;
-    var st = S.stats || {};
-    $('mMonth').textContent = money(st.month); $('mMonthS').textContent = 'Last month: ' + money(st.lastMonth);
+    $('kTotal').textContent = all.length;
+    $('kTotalS').textContent = off ? off + ' switched off' : all.filter(isSelf).length + ' self-registered';
+    $('kActive').textContent = act;
+    $('kActiveS').textContent = ['Monthly', 'Quarterly', 'Yearly', 'Lifetime'].filter(function (t) { return tiers[t]; }).map(function (t) { return tiers[t] + ' ' + t.toLowerCase(); }).join(' · ') || 'No paid plans yet';
+    $('kSoon').textContent = soon;
+    $('kSoonS').textContent = soon ? (due ? money(due) + ' to renew' : 'Demos ending') : 'Nothing due this week';
+    $('mMonth').textContent = money(st.month);
+    $('mMonthS').textContent = 'Received in ' + (S.today ? MON[+S.today.slice(5, 7) - 1] : 'this month') + ' · last month ' + money(st.lastMonth);
     $('mYear').textContent = money(st.year); $('mYearS').textContent = (st.count || 0) + ' payment' + (st.count === 1 ? '' : 's') + ' logged in total';
     $('mMrr').textContent = money(st.mrr); $('mMrrS').textContent = (st.paying || 0) + ' paying client' + (st.paying === 1 ? '' : 's');
     $('mDue').textContent = money(st.due30); $('mDueS').textContent = (st.due30Count || 0) + ' client' + (st.due30Count === 1 ? '' : 's') + ' to renew';
-
-    var q = $('q').value.trim().toLowerCase(), fs = $('fStatus').value, ft = $('fTier').value;
-    var rows = S.clients.filter(function (c) {
-      if (q && (c.name + ' ' + c.email + ' ' + c.extra + ' ' + c.key + ' ' + c.phone).toLowerCase().indexOf(q) < 0) return false;
-      if ($('fUsage').value && (!c.activity || c.activity.status !== $('fUsage').value)) return false;
-      if (fs === 'request') return !!c.resortRequest;
-      if (fs === 'cancelled') return !!c.cancelled;
-      if (ft && c.tier !== ft) return false;
-      if (fs === 'soon') return isSoon(c);
-      if (fs === 'self') return isSelf(c);
-      if (fs && c.status !== fs) return false;
-      return true;
-    });
+    $('mLast').textContent = money(st.lastMonth);
+  }
+  function render() {
+    renderKpi(); topSize();
+    var q = $('q').value.trim().toLowerCase(), all = S.clients || [];
+    var found = all.filter(function (c) { return (!q || searchText(c).indexOf(q) >= 0) && inMore(c); });
+    $('pills').innerHTML = PILLS.map(function (p) {
+      var n = found.filter(function (c) { return inPill(c, p[0]); }).length;
+      return '<button class="pill' + (PILL === p[0] ? ' on' : '') + '" data-pill="' + p[0] + '" type="button" aria-pressed="' + (PILL === p[0]) + '">' + p[1] + '<i>' + n + '</i></button>';
+    }).join('');
+    var more = ['fStatus', 'fTier', 'fUsage'].filter(function (id) { return $(id).value; }).length;
+    $('moreN').style.display = more ? '' : 'none'; $('moreN').textContent = more;
+    var rows = found.filter(function (c) { return inPill(c, PILL); });
     rows.sort(function (p, r) {          // the ones that need attention first
       function w(c) { return c.resortRequest ? -1 : c.status === 'expired' ? 0 : c.status === 'disabled' ? 3 : c.lifetime ? 2 : 1; }
       var d = w(p) - w(r); if (d) return d;
       if (!p.lifetime && !r.lifetime && p.daysLeft !== r.daysLeft) return p.daysLeft - r.daysLeft;
       return p.name.localeCompare(r.name);
     });
-    if (!S.clients.length) { $('list').innerHTML = '<div class="empty">No clients yet. Choose <b>+ Add client</b>, or wait for the first client to register for a Demo from the app.</div>'; return; }
-    if (!rows.length) { $('list').innerHTML = '<div class="empty">No clients match this search.</div>'; return; }
-    var h = '<table><thead><tr><th>Client</th><th>Tier / price</th><th>Status</th><th>Expires</th><th>Direct login / usage</th><th>Access</th><th></th></tr></thead><tbody>';
-    rows.forEach(function (c) {
-      var k = esc(c.key), pr = totalOf(c, c.tier), xr = c.extraResorts || 0, inc = Number(S.config.includedResorts) || 2;
-      var xrLine = c.freeResorts ? '<div class="em">Unlimited resorts · no extra charge</div>' : '<div class="em">' + (inc + xr) + ' resorts' + (xr ? ' (' + inc + ' + ' + xr + ' extra' + (extraOf(c, c.tier) ? ': +' + esc(money(extraOf(c, c.tier))) : (c.tier === 'Lifetime' && extraFee() ? ': +' + esc(money(extraFee() * xr)) + ' per month' : '')) + ')' : '') + '</div>';
-      var req = c.resortRequest ? '<div class="reqbox"><span class="badge b-req">Wants +' + c.resortRequest + ' resort' + (c.resortRequest === 1 ? '' : 's') + '</span>' +
-        '<button class="btn sm pri" data-rq="1" data-k="' + k + '" type="button">Approve</button><button class="btn sm" data-rq="0" data-k="' + k + '" type="button">Decline</button></div>' : '';
-      h += '<tr><td><div class="nm">' + esc(c.name) + (isSelf(c) ? '<span class="badge b-self">Self-registered</span>' : '') + (c.cancelled ? '<span class="badge b-cancel" title="Cancelled on ' + esc(c.cancelledOn) + ': no renewal notices, access until expiry">Cancelled</span>' : '') + (c.legacy ? '<span class="badge b-warn" style="margin-left:6px;font-size:11px" title="Keeps their own rates when the price list changes">Legacy Pricing</span>' : '') + '</div><div class="em">' + esc(c.email) + (c.phone ? ' &middot; ' + esc(c.phone) : '') + '</div>' + req + '</td>' +
-        '<td data-l="Tier"><span class="badge b-tier">' + esc(c.tier) + '</span><div class="em">' + (c.tier === 'Demo' && !pr ? 'Free' : pr ? esc(money(pr)) + ' ' + PERIOD[c.tier] : 'No price set') + '</div>' + (c.discountText ? '<div style="margin-top:3px">' + discLine(c) + '</div>' : '') + xrLine + refLine(c) + '</td>' +
-        '<td data-l="Status">' + statusBadge(c) + '</td>' +
-        '<td data-l="Expires">' + (c.lifetime ? 'Never' : esc(nice(c.expiry)) + '<div class="em">' + esc(leftText(c)) + '</div>') + '</td>' +
-        '<td data-l="Direct login"><span class="em">' + (c.directLogin ? esc(c.directLogin) : 'Not recorded yet') + '</span><div><span class="badge ' + (c.activity && c.activity.status === 'active' ? 'b-ok' : c.activity && c.activity.status === 'risk' ? 'b-bad' : c.activity && c.activity.status === 'rare' ? 'b-warn' : 'b-off') + '">' + esc(c.activity ? c.activity.label : 'No direct login recorded') + '</span></div></td>' +
-        '<td data-l="Access"><label class="sw" title="' + (c.status === 'expired' ? 'Revoked automatically at expiry. Log a renewal to give access back.' : 'Turn this client\'s access on or off') + '"><input type="checkbox" data-acc="' + k + '"' + (c.access ? ' checked' : '') +
-        ' aria-label="Access for ' + esc(c.name) + '"><span></span></label></td>' +
-        '<td><div class="acts"><button class="btn sm pri" data-pay="' + k + '" type="button">Renew / payment</button>' +
-        '<button class="btn sm" data-key="' + k + '" type="button">Key</button>' +
-        '<button class="btn sm" data-loginlink="' + k + '" type="button" title="Copy this client\'s reusable link; Booking PIN is still required">Copy login link</button>' +
-        (c.cancelled ? '<button class="btn sm" data-uncancel="' + k + '" type="button" title="The client gets renewal notices again">Undo cancel</button>' : '') +
-        (c.sheetId ? '<button class="btn sm" data-dash="' + k + '" type="button" title="Open this client\'s booking app without their PIN">Open dashboard</button>' : '') +
-        (c.sheetId && /^[A-Za-z0-9_-]{20,120}$/.test(c.sheetId) ? '<a class="sheet-link" target="_blank" rel="noopener noreferrer" href="https://docs.google.com/spreadsheets/d/' + esc(c.sheetId) + '/edit">Google Sheet</a>' : '') +
-        '<button class="btn sm" data-edit="' + k + '" type="button">Edit</button></div></td></tr>';
-    });
-    $('list').innerHTML = h + '</tbody></table>';
+    $('listCount').textContent = all.length ? rows.length + ' of ' + plural(all.length, 'client') : '';
+    var ck = $('cacheKey'), cur = ck.value;
+    ck.innerHTML = '<option value="">Choose a client...</option>' + all.filter(function (c) { return c.sheetId; }).slice().sort(function (a, b) { return a.name.localeCompare(b.name); })
+      .map(function (c) { return '<option value="' + esc(c.key) + '">' + esc(c.name) + ' (' + esc(c.key) + ')</option>'; }).join('');
+    ck.value = cur;
+    if (!all.length) { $('list').innerHTML = '<div class="empty">No clients yet. Choose <b>+ Add client</b>, or wait for the first client to register for a Demo from the app.</div>'; return; }
+    if (!rows.length) { $('list').innerHTML = '<div class="empty">No clients match' + (q ? ' "' + esc($('q').value.trim()) + '"' : ' this filter') + '.</div>'; return; }
+    $('list').innerHTML = rows.map(cardHTML).join('');
   }
   function refLine(c) {
     if (!c.refCode) return '';
@@ -962,9 +1257,11 @@
   function byKey(k) { for (var i = 0; i < S.clients.length; i++) if (S.clients[i].key === k) return S.clients[i]; return null; }
 
   /* ---------- payments & finance ---------- */
+  var pendOpenOnce = true;      // update 6: Receipts to check opens by itself when receipts are waiting
   function renderMoney() {
     var st = S.stats || { months: [], byTier: {}, byType: {} };
-    $('fMonth').textContent = money(st.month); $('fLast').textContent = money(st.lastMonth); $('fYear').textContent = money(st.year); $('fAll').textContent = money(st.all);
+    $('fMonth').textContent = money(st.month); $('fLast').textContent = money(st.lastMonth);
+    if (pendOpenOnce && (S.receipts || []).some(function (r) { return r.status === 'Pending'; })) { pendOpenOnce = false; $('f_receipts').open = true; } $('fYear').textContent = money(st.year); $('fAll').textContent = money(st.all);
     $('fAllS').textContent = (st.count || 0) + ' payment' + (st.count === 1 ? '' : 's');
     $('financeNote').textContent = st.excludedClients ? st.excludedClients + ' client' + (st.excludedClients === 1 ? ' is' : 's are') + ' excluded from financial totals. Their payment history is retained below.' : 'Totals include all participating clients. Voided payments are excluded.';
     var max = 0; (st.months || []).forEach(function (m) { if (m.total > max) max = m.total; });
@@ -979,7 +1276,6 @@
     $('byTier').innerHTML = kv(st.byTier || {}, S.tiers || []); $('byType').innerHTML = kv(st.byType || {}, S.paymentTypes || []);
 
     var pend = (S.receipts || []).filter(function (r) { return r.status === 'Pending'; });
-    $('nPending').textContent = pend.length;
     var late = pend.filter(function (r) { return (r.hours || 0) >= (S.config.reviewHours || 48); }).length;
     $('pendChip').style.display = pend.length ? 'inline-flex' : 'none'; $('pendN').textContent = pend.length;
     $('pendTxt').textContent = 'pending payment' + (pend.length === 1 ? '' : 's') + (late ? ' (' + late + ' overdue)' : '');
@@ -1240,7 +1536,10 @@
     $('rfPeriod').value = rf.partnerMonths === 'Lifetime' ? 'lifetime' : 'months'; $('rfMonths').value = rf.partnerMonths === 'Lifetime' ? 12 : (rf.partnerMonths || 12); syncEarningPeriod(); $('rfBanner').value = rf.banner || '';
     ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { $('o' + t).checked = offered(t); });
     $('rInc').value = c.includedResorts || 2; $('rFee').value = String(c.extraFee === undefined ? 50 : c.extraFee);
-    $('cApp').value = c.appUrl || '';
+    $('cApp').value = c.appUrl || ''; $('cBookSrv').value = c.bookingServer || '';
+    var dd = c.deviceDefaults || { ui: 'modern', dl: 'ask' };
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=dUi]'), function (x) { x.checked = x.value === (dd.ui === 'classic' ? 'classic' : 'modern'); });
+    Array.prototype.forEach.call(document.querySelectorAll('input[name=dDl]'), function (x) { x.checked = x.value === (dd.dl === 'browser' ? 'browser' : 'ask'); });
     $('cPayNote').value = c.payNote || ''; $('cHours').value = c.reviewHours || 48; qrPending = null; $('qrFile').value = '';
     $('qrPrev').innerHTML = c.qr ? '<img src="' + c.qr + '" alt="Payment QR code">' : '<div class="none">No QR code yet. Clients see only your renewal contact details.</div>';
     var T = S.terms || { text: '', updated: '' };
@@ -1266,6 +1565,7 @@
       emailClients: $('cClients').checked, serverUrl: $('cServer').value, currency: $('pCur').value, prices: prices, selfRegister: $('cSelf').checked,
       offered: offer, includedResorts: $('rInc').value, extraFee: $('rFee').value, termsRequired: $('tReq').checked, termsUrl: $('tUrl').value, appUrl: $('cApp').value,
       payNote: $('cPayNote').value, reviewHours: $('cHours').value, pendingAlerts: $('cPendAl').checked,
+      bookingServer: $('cBookSrv').value, deviceDefaults: { ui: radio('dUi', 'modern'), dl: radio('dDl', 'ask') },
       activity:{activeDays:$('aActiveDays').value,rareDays:$('aRareDays').value,riskDays:$('aRiskDays').value},
       referral: { on: $('rfOn').checked, clientPct: $('rfPct').value, clientMax: $('rfMax').value, partnerPct: $('rfShare').value, partnerMonths: $('rfPeriod').value === 'lifetime' ? 'Lifetime' : $('rfMonths').value,
                   partnerSignup: $('rfSignup').checked, banner: $('rfBanner').value },
@@ -1283,6 +1583,7 @@
     });
   }
   var pendingScopeSave = null;
+  function radio(name, def) { var r = document.querySelector('input[name=' + name + ']:checked'); return r ? r.value : def; }
   function savePriceScope(scope) {
     var q = pendingScopeSave; pendingScopeSave = null; show('psBg', false);
     if (q) saveConfig(q.msgId, q.okText, q.then, scope);
@@ -1330,10 +1631,21 @@
     });
   }
 
-  var TABS = ['clients', 'money', 'expenses', 'referrals', 'promos', 'pricing', 'terms', 'alerts'];
+  var GROUPS = ['clients', 'billing', 'system', 'tools'];
+  var OLD_TABS = { money: ['billing', 'f_payments'], expenses: ['billing', 'f_finance'], referrals: ['billing', 'f_referrals'], promos: ['billing', 'f_promos'],
+                   pricing: ['billing', 'f_prices'], terms: ['system', 'f_terms'], alerts: ['system', 'f_alerts'] };
   function showTab(name) {
-    Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (x) { x.classList.toggle('on', x.getAttribute('data-tab') === name); });
-    TABS.forEach(function (t) { $('tab_' + t).style.display = (t === name) ? '' : 'none'; });
+    var o = OLD_TABS[name]; if (o) { name = o[0]; try { $(o[1]).open = true; } catch (e) {} }
+    if (GROUPS.indexOf(name) < 0) name = 'clients';
+    Array.prototype.forEach.call(document.querySelectorAll('#gnav button[data-grp]'), function (x) {
+      var on = x.getAttribute('data-grp') === name; x.classList.toggle('on', on);
+      if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+    });
+    GROUPS.forEach(function (t) { $('grp_' + t).style.display = (t === name) ? '' : 'none'; });
+    $('pills').hidden = name !== 'clients';
+    topSize();
+    if (name === 'system' && $('f_holidays').open) loadHolidays(false);
+    try { var y = $('gnav').getBoundingClientRect().top; if (window.innerWidth < 960 && y < 0) window.scrollTo(0, window.scrollY + y - topH()); } catch (e) {}
   }
 
   /* ---------- Admin PIN login ---------- */
@@ -1350,7 +1662,7 @@
     setTimeout(function () { try { $(st === 'pin' ? 'lgPin' : (forced ? 'lgNew1' : 'lgOld')).focus(); } catch (e) {} }, 60);
   }
   function showLogin(msg) {
-    ['rvBg', 'poBg', 'rpBg', 'xpBg', 'rjBg', 'dbBg', 'dlBg', 'kyBg', 'pyBg', 'edBg'].forEach(function (id) { $(id).style.display = 'none'; });
+    ['pnBg', 'rvBg', 'poBg', 'rpBg', 'xpBg', 'rjBg', 'dbBg', 'dlBg', 'kyBg', 'pyBg', 'edBg'].forEach(function (id) { $(id).style.display = 'none'; });
     $('app').style.display = 'none'; $('lgBg').style.display = 'flex';
     lgState('pin'); lgMsg(msg || '');
   }
@@ -1478,7 +1790,7 @@
     var disc = S.clients.filter(function (c) { return c.discountPct > 0; });
     $('rDisc').textContent = money(t.discountMonthly); $('rDiscS').textContent = plural(disc.length, 'client') + ' with a discount';
     var link = R.link || '';
-    $('rfLink').textContent = link || 'Paste your License Server URL under Alerts & setup first.';
+    $('rfLink').textContent = link || 'Paste your License Server URL under System & Holidays > Links first.';
     $('rfOpen').style.display = link ? '' : 'none'; if (link) $('rfOpen').href = link;
 
     var q = $('rq').value.trim().toLowerCase();
@@ -1584,7 +1896,7 @@
       var pct = p.max ? Math.min(100, Math.round(p.redeemed / p.max * 100)) : 0, c = esc(p.code);
       return '<tr><td><span class="badge b-code" data-copy="' + c + '" title="Click to copy">' + c + '</span>' + (p.terms ? '<div class="em" style="margin-top:4px">' + esc(p.terms) + '</div>' : '') + '</td>' +
         '<td data-l="Discount">' + esc(promoText(p)) + '</td>' +
-        '<td data-l="Redeemed"><b>' + p.redeemed + '</b>' + (p.max ? ' / ' + p.max + '<div style="height:5px;background:#eef1f2;border-radius:4px;margin-top:4px;max-width:120px"><div style="height:5px;border-radius:4px;background:var(--teal);width:' + pct + '%"></div></div>' : ' <span class="em">(no limit)</span>') + '</td>' +
+        '<td data-l="Redeemed"><b>' + p.redeemed + '</b>' + (p.max ? ' / ' + p.max + '<div style="height:5px;background:var(--sl);border-radius:4px;margin-top:4px;max-width:120px"><div style="height:5px;border-radius:4px;background:var(--teal);width:' + pct + '%"></div></div>' : ' <span class="em">(no limit)</span>') + '</td>' +
         '<td data-l="Expires">' + (p.expires ? esc(nice(p.expires)) : '<span class="em">Never</span>') + '</td>' +
         '<td data-l="Status"><span class="badge ' + (cls[p.status] || 'b-off') + '">' + esc(p.status) + '</span></td>' +
         '<td><div class="acts"><label class="chk" style="margin:0"><input type="checkbox" data-pron="' + c + '"' + (p.active ? ' checked' : '') + '> ' + (p.active ? 'On' : 'Off') + '</label><button class="btn sm" data-predit="' + c + '" type="button">Edit</button></div></td></tr>';
@@ -1707,19 +2019,24 @@
   }
 
   /* ---------- events ---------- */
-  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
-    b.addEventListener('click', function () {
-      showTab(b.getAttribute('data-tab'));
-    });
+  Array.prototype.forEach.call(document.querySelectorAll('#gnav button[data-grp]'), function (b) {
+    b.addEventListener('click', function () { showTab(b.getAttribute('data-grp')); });
   });
-  $('q').addEventListener('input', render); $('fStatus').addEventListener('change', render); $('fTier').addEventListener('change', render);
-  $('fUsage').addEventListener('change', render);
+  $('q').addEventListener('input', function () { if ($('grp_clients').style.display === 'none') showTab('clients'); render(); });
+  $('fStatus').addEventListener('change', render); $('fTier').addEventListener('change', render); $('fUsage').addEventListener('change', render);
   $('eFreeResorts').addEventListener('change', function(){ $('eXr').disabled=this.checked; $('eXrHint').textContent=this.checked?'Unlimited resorts at no extra charge. Previous approved counts are retained.':'Additional resorts use the approved count above and the configured monthly fee.'; });
   $('pq').addEventListener('input', renderMoney);
   $('btnAdd').addEventListener('click', function () { openEdit(null); });
   $('btnPayNew').addEventListener('click', function () { openPay(null); });
   $('list').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
+    var tg = b.getAttribute('data-tog');
+    if (tg) {                                    // update 6: open / close a client card
+      OPEN[tg] = !OPEN[tg];
+      var card = b.closest('.cc'); if (card) card.classList.toggle('open', !!OPEN[tg]); b.setAttribute('aria-expanded', !!OPEN[tg]);
+      return;
+    }
+    if (b.hasAttribute('data-pinreset')) { var pc = byKey(b.getAttribute('data-pinreset')); if (pc) openPinReset(pc); return; }
     var k = b.getAttribute('data-pay') || b.getAttribute('data-key') || b.getAttribute('data-edit') || b.getAttribute('data-dash') || b.getAttribute('data-loginlink') || b.getAttribute('data-k') || b.getAttribute('data-uncancel'), c = byKey(k);
     if (!c) return;
     if (b.hasAttribute('data-uncancel')) { call('adminSetCancelled', [c.key, false], function () { toast(c.name + ': cancellation undone. They get renewal notices again.'); }); return; }
@@ -1784,12 +2101,13 @@
   $('btnCopyKey').addEventListener('click', function () { if (keyFor) copy(keyFor.key, 'Key'); });
   $('btnCopyLoginLink').addEventListener('click', function () { if (keyFor && $('kyDirectLink').value) copy($('kyDirectLink').value, 'Login link'); });
   $('btnCopyMsg').addEventListener('click', function () { if (keyFor) copy(clientMessage(keyFor), 'Message'); });
-  $('btnSavePricing').addEventListener('click', function () { saveConfig('priceMsg', 'Prices and renewal info saved.'); });
+  $('btnSavePricing').addEventListener('click', function () { saveConfig('priceMsg', 'Prices and resort limit saved.'); });
+  $('btnSaveRenewal').addEventListener('click', function () { saveConfig('renewMsg', 'Renewal info saved.'); });
   $('btnSaveAlerts').addEventListener('click', function () { saveConfig('alertMsg', 'Settings saved.'); });
   $('btnRefreshSenders').addEventListener('click', refreshSenderAccounts);
   $('btnSaveSender').addEventListener('click', function () { saveConfig('senderMsg', 'Email sender saved.'); });
   $('btnSaveServer').addEventListener('click', function () { saveConfig('serverMsg', 'URL saved.'); });
-  $('btnSaveApp').addEventListener('click', function () { saveConfig('appMsg', 'Booking App URL saved.'); });
+  $('btnSaveApp').addEventListener('click', function () { saveConfig('appMsg', 'Links saved.'); });
   $('btnSaveTerms').addEventListener('click', saveTerms);
   $('tText').addEventListener('input', termsWarn); $('tUrl').addEventListener('input', termsWarn);
   $('dbLink').addEventListener('click', function () { setTimeout(function () { show('dbBg', false); }, 300); });
@@ -1800,7 +2118,7 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    ['rvBg', 'poBg', 'rpBg', 'xpBg', 'rjBg', 'dbBg', 'dlBg', 'kyBg', 'pyBg', 'edBg'].some(function (id) { if ($(id).style.display === 'flex') { $(id).style.display = 'none'; return true; } return false; });
+    ['pnBg', 'rvBg', 'poBg', 'rpBg', 'xpBg', 'rjBg', 'dbBg', 'dlBg', 'kyBg', 'pyBg', 'edBg'].some(function (id) { if ($(id).style.display === 'flex') { $(id).style.display = 'none'; return true; } return false; });
   });
 
   /* ---------- PHONE / BROWSER BACK BUTTON ----------
@@ -1827,6 +2145,8 @@
       if (onLogin) return false;
       if (tabStack.length) { showTab(tabStack.pop(), true); return true; }
       if (curTab !== 'clients') { showTab('clients', true); return true; }
+      var openCard = Object.keys(OPEN).filter(function (k) { return OPEN[k]; });
+      if (openCard.length) { OPEN = {}; render(); return true; }               // update 6: back closes open client cards first
       return false;
     }
     window.addEventListener('popstate', function () {
@@ -1855,7 +2175,116 @@
   $('btnChangePin').addEventListener('click', function () { $('app').style.display = 'none'; $('lgBg').style.display = 'flex'; lgState('change', false); lgMsg(''); });
   $('btnLock').addEventListener('click', lockPanel);
   $('btnRefreshAll').addEventListener('click', function () { call('adminRefreshAll', [], function (v) { toast(v.message || 'Refreshed.'); }); });
-  $('pendChip').addEventListener('click', function () { showTab('money'); try { $('rcCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} });
+
+  /* ---------- update 6: header, dark mode, pills, More filters, folding sections ---------- */
+  function topH() { return window.innerWidth < 960 ? $('topBar').offsetHeight : 0; }
+  function topSize() { try { document.documentElement.style.setProperty('--top-h', ($('topBar').offsetHeight || 0) + 'px'); } catch (e) {} }
+  window.addEventListener('resize', topSize);
+  function darkSync() { var on = document.documentElement.classList.contains('dark'); $('btnTheme').setAttribute('aria-pressed', on); $('btnTheme').title = on ? 'Light mode' : 'Dark mode'; $('btnTheme').setAttribute('aria-label', on ? 'Light mode' : 'Dark mode'); }
+  $('btnTheme').addEventListener('click', function () {
+    var on = !document.documentElement.classList.contains('dark');
+    document.documentElement.classList.toggle('dark', on);
+    try { localStorage.setItem('rdla_dark', on ? '1' : '0'); } catch (e) {}
+    darkSync();
+  });
+  darkSync();
+  $('pills').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-pill]') : null; if (!b) return;
+    PILL = b.getAttribute('data-pill'); try { localStorage.setItem('rdla_pill', PILL); } catch (x) {}
+    showTab('clients'); render();
+  });
+  $('btnMore').addEventListener('click', function () { var box = $('moreBox'); box.hidden = !box.hidden; this.setAttribute('aria-expanded', !box.hidden); });
+  $('btnMoreClear').addEventListener('click', function () { $('fStatus').value = ''; $('fTier').value = ''; $('fUsage').value = ''; render(); });
+  // folding sections remember whether they were open (this device)
+  var FOLDS = {}; try { FOLDS = JSON.parse(localStorage.getItem('rdla_folds') || '{}') || {}; } catch (e) { FOLDS = {}; }
+  Array.prototype.forEach.call(document.querySelectorAll('details.fold'), function (d) {
+    if (FOLDS[d.id]) d.open = true;
+    d.addEventListener('toggle', function () {
+      FOLDS[d.id] = d.open ? 1 : 0; try { localStorage.setItem('rdla_folds', JSON.stringify(FOLDS)); } catch (e) {}
+      if (d.id === 'f_holidays' && d.open) loadHolidays(false);
+    });
+  });
+  topSize();
+
+  /* ---------- update 6: a quiet server call (no "Working..." cover), for things that load by themselves ---------- */
+  function quiet(name, args, done, fail) {
+    if (!(window.google && google.script)) { if (fail) fail('Not connected.'); return; }
+    google.script.run
+      .withSuccessHandler(function (v) {
+        if (v && v.expired) { setToken(''); showLogin(v.mustChange ? '' : v.message); return; }
+        if (v && v.ok === false) { if (fail) fail(v.message || 'Something went wrong.'); return; }
+        done(v || {});
+      })
+      .withFailureHandler(function (e) { if (fail) fail((e && e.message) || String(e)); })
+      .adminCall(TOKEN, name, args || []);
+  }
+
+  /* ---------- System & Holidays: the built-in holiday lists (from the Booking App) ---------- */
+  var HOL = null, holBusy = false;
+  var HOL_T = { R: 'Regular holiday', S: 'Special non-working day', O: 'Own date' };
+  function loadHolidays(force) {
+    if (holBusy || (HOL && !force)) return;
+    holBusy = true; $('holMsg').textContent = '';
+    if (!HOL) $('holList').innerHTML = '<div class="hint">Loading the lists from the Booking App...</div>';
+    quiet('adminBookingTool', ['holidays'], function (v) { holBusy = false; HOL = v.years || []; renderHolidays(); },
+      function (m) { holBusy = false; $('holList').innerHTML = ''; $('holMsg').textContent = m; });
+  }
+  function renderHolidays() {
+    var y0 = Number(String(S.today || '').slice(0, 4)) || new Date().getFullYear(), m0 = Number(String(S.today || '').slice(5, 7)) || 1;
+    var years = (HOL || []).slice().sort(function (a, b) { return a.year - b.year; });
+    var h = years.map(function (y) {
+      return '<details class="hy"><summary><span class="yr">' + y.year + '</span><span class="src">' + esc(y.source) + ' &middot; ' + plural(y.list.length, 'date') + '</span>' +
+        (y.year < y0 ? '<span class="badge b-off">Past</span>' : '<span class="badge b-ok">Built in</span>') + '</summary><ul>' +
+        y.list.map(function (d) { return '<li><b>' + esc(nice(d.d)) + '</b> &middot; ' + esc(d.n) + ' <span class="em">(' + esc(HOL_T[d.t] || d.t) + ')</span></li>'; }).join('') + '</ul></details>';
+    }).join('');
+    var tbc = years.length ? years[years.length - 1].tbc || [] : [];
+    if (tbc.length) h += '<div class="hy"><div style="display:flex;gap:10px;align-items:center"><span class="yr" style="font-weight:700;width:48px">Eid</span><span class="src" style="flex:1;color:var(--muted);font-size:12.5px">' + esc(tbc.join(', ')) + '</span><span class="badge b-warn">Date to be confirmed</span></div></div>';
+    if (!years.some(function (y) { return y.year === y0 + 1; })) h += '<div class="hy"><span class="badge ' + (m0 >= 9 ? 'b-bad' : 'b-off') + '">' + (y0 + 1) + ' not built in yet</span> <span class="em">' +
+      (m0 >= 9 ? 'The proclamation for ' + (y0 + 1) + ' is usually out in September: add it to PH_HOLIDAYS_ in the Booking App code.' : 'Add it to PH_HOLIDAYS_ in the Booking App code after the proclamation (usually September).') + '</span></div>';
+    $('holList').innerHTML = h || '<div class="hint">No built-in lists.</div>';
+  }
+  $('btnHolLoad').addEventListener('click', function () { loadHolidays(true); });
+  $('btnSaveDefaults').addEventListener('click', function () { saveConfig('defMsg', 'Defaults for new devices saved. New devices use them from their first sign-in (within about 15 minutes).'); });
+
+  /* ---------- Tools & Diagnostics ---------- */
+  function showPerf(who, text) { $('perfWho').textContent = who; $('perfText').textContent = text || ''; $('perfBox').hidden = false; }
+  $('btnPerfLa').addEventListener('click', function () { $('perfMsg').textContent = ''; call('adminPerfLog', [], function (v) { showPerf('License Admin timings', v.text); }, 'perfMsg'); });
+  $('btnPerfBa').addEventListener('click', function () { $('perfMsg').textContent = ''; call('adminBookingTool', ['perf'], function (v) { showPerf('Booking App timings', v.text); }, 'perfMsg'); });
+  $('btnPerfCopy').addEventListener('click', function () { copy($('perfText').textContent, 'Timings'); });
+  $('btnPerfHide').addEventListener('click', function () { $('perfBox').hidden = true; });
+  $('btnCacheKey').addEventListener('click', function () {
+    var k = $('cacheKey').value; $('cacheMsg').textContent = '';
+    if (!k) { $('cacheMsg').textContent = 'Choose a client first.'; return; }
+    call('adminBookingTool', ['clearKey', k], function (v) { toast(v.message || 'Cleared.'); }, 'cacheMsg');
+  });
+  $('btnCacheLa').addEventListener('click', function () {
+    $('cacheMsg').textContent = '';
+    call('adminClearCache', [], function (v) { toast(v.message || 'Cleared.'); call('adminGetAll', [], null); }, 'cacheMsg');
+  });
+  $('btnChecks').addEventListener('click', function () {
+    $('chkMsg').textContent = ''; $('chkList').innerHTML = '';
+    call('adminSystemChecks', [], function (v) {
+      $('chkAt').textContent = 'Checked ' + (v.at || '');
+      $('chkList').innerHTML = (v.items || []).map(function (x) {
+        return '<div class="chk-row ' + (x.state === 'bad' ? 'bad' : x.state === 'warn' ? 'warn' : '') + '"><span class="dot" aria-hidden="true"></span><div class="tl"><b>' + esc(x.name) + '</b><span>' + esc(x.detail) + '</span></div>' +
+          '<span class="badge ' + (x.state === 'bad' ? 'b-bad' : x.state === 'warn' ? 'b-warn' : 'b-ok') + '">' + (x.state === 'bad' ? 'Problem' : x.state === 'warn' ? 'Check' : 'OK') + '</span></div>';
+      }).join('');
+    }, 'chkMsg');
+  });
+
+  /* ---------- client card: emailed temporary Booking PIN ---------- */
+  var pinFor = null;
+  function openPinReset(c) {
+    pinFor = c; $('pnMsg').textContent = '';
+    $('pnWho').innerHTML = '<b>' + esc(c.name) + '</b>: a temporary 6-digit Booking PIN is emailed to <b>' + esc(c.email) + '</b>.';
+    show('pnBg', true);
+  }
+  $('btnPnSend').addEventListener('click', function () {
+    if (!pinFor) return;
+    call('adminBookingTool', ['pinReset', pinFor.key], function (v) { show('pnBg', false); toast(v.message || 'Temporary PIN emailed.'); pinFor = null; }, 'pnMsg');
+  });
+
+  $('pendChip').addEventListener('click', function () { showTab('billing'); $('f_receipts').open = true; try { $('f_receipts').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} });
   document.addEventListener('click', function (e) {      // any referral code badge: click to copy
     var el = e.target.closest ? e.target.closest('[data-copy]') : null;
     if (el) copy(el.getAttribute('data-copy'), 'Referral code');
@@ -1911,7 +2340,7 @@
   $('rpPeriod').addEventListener('change', syncPartnerPeriod);
   $('btnSaveActivity').addEventListener('click', function(){saveConfig('activityMsg','Activity thresholds saved.');});
   $('pyDiscountType').addEventListener('change', payPreview); $('pyDiscountValue').addEventListener('input', payPreview);
-  $('btnCopyRefLink').addEventListener('click', function () { var l = (S.referral || {}).link; if (l) copy(l, 'Partner page link'); else toast('Paste your License Server URL under Alerts & setup first.', true); });
+  $('btnCopyRefLink').addEventListener('click', function () { var l = (S.referral || {}).link; if (l) copy(l, 'Partner page link'); else toast('Paste your License Server URL under System & Holidays > Links first.', true); });
   $('rplist').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
     var p = partnerById(b.getAttribute('data-rpay') || b.getAttribute('data-radj') || b.getAttribute('data-rsee') || b.getAttribute('data-rqr') || b.getAttribute('data-redit'));
