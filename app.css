@@ -957,6 +957,29 @@
   html.dark .inst-sheet .is-hint, html.dark .inst-panel-link { color:#5EEAD4 !important; }
   html.dark .inst-ok { color:#86efac !important; }
   html.dark #instBg .is-head h3 { color:#F1F5F9 !important; }
+  /* ================= UPDATE 51: HOLIDAYS (both looks) =================
+   * A 2px red frame drawn over the cell, so the AM/PM shading and the "today" outline still show. */
+  .cal-cell.hol::after { content:''; position:absolute; inset:0; border:2px solid #dc2626; border-radius:inherit; pointer-events:none; }
+  html.dark .cal-cell.hol::after { border-color:#f87171 !important; }
+  .key i.k-hol { background:#ffffff; border:2px solid #dc2626; }
+  html.dark .key i.k-hol { background:transparent !important; border-color:#f87171 !important; }
+  .dd-hol { margin:8px 18px 0; padding:8px 12px; border-radius:10px; background:#fef2f2; border-left:4px solid #dc2626; color:#7f1d1d; font-size:13px; line-height:1.4; }
+  .dd-hol div + div { margin-top:4px; }
+  .dd-hol b { font-size:14px; } .dd-hol small { display:block; color:#991b1b; font-weight:600; font-size:12px; }
+  html.dark .dd-hol { background:#3b1219 !important; color:#fecaca !important; border-left-color:#f87171 !important; }
+  html.dark .dd-hol small { color:#fca5a5 !important; }
+  .hol-note { display:none; margin-top:8px; padding:9px 12px; border-radius:10px; background:#fef2f2; border-left:4px solid #dc2626; color:#7f1d1d; font-size:13.5px; line-height:1.45; }
+  .hol-note.on { display:block; }
+  .hol-note ul { margin:4px 0 0; padding-left:18px; } .hol-note small { display:block; margin-top:4px; color:#991b1b; }
+  html.dark .hol-note { background:#3b1219 !important; color:#fecaca !important; border-left-color:#f87171 !important; }
+  html.dark .hol-note small { color:#fca5a5 !important; }
+  .hol-tools { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:6px 0 4px; }
+  .hol-tools label { margin:0; font-weight:700; } .hol-tools select { width:auto; min-width:110px; }
+  .hol-src { font-size:12.5px; color:var(--muted); margin:6px 0 10px; line-height:1.45; }
+  .adm-head.hol, .adm-row.hol { grid-template-columns:150px 2fr 1.2fr auto auto; }
+  .adm-row.hol input[type=date] { min-width:0; }
+  .hol-empty { padding:14px 0; color:var(--muted); font-size:13.5px; }
+  @media (max-width:700px){ .adm-row.hol { grid-template-columns:minmax(0,1fr) auto auto; } .adm-row.hol .hn { grid-column:1 / -1; } .adm-row.hol input[type=date] { grid-column:1 / -1; } }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

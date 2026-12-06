@@ -475,10 +475,36 @@
       .withFailureHandler(function(){})
       .getImages(token, ids);
   }
+  /* Update 51: holidays. HOLS = { 'YYYY-MM-DD': [{n: name, t: 'R' | 'S' | 'O'}] } for the active ones. */
+  var HOLS = {}, HOL_TYPE_TXT = {R:'Regular holiday', S:'Special non-working day', O:'Your own date'};
+  function holMap_(list) {
+    var m = {};
+    (Array.isArray(list) ? list : []).forEach(function(h){ if (h && h.d && h.on !== false) (m[h.d] || (m[h.d] = [])).push({n:String(h.n || ''), t:h.t || 'O'}); });
+    return m;
+  }
+  function holShort_(ds) { var d = pdate(ds + ' 00:00'); return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()] + ', ' + MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate(); }
+  /* Booking form: a note when the check-in, check-out or reservation date, or a night in between, is a holiday (information only). */
+  function holNote_() {
+    var box = $('holNote'); if (!box) return;
+    var cin = ($('checkIn').value || '').slice(0, 10), cout = ($('checkOut').value || '').slice(0, 10), sd = $('stayDate').value || '';
+    var days = [], seen = {};
+    function add(ds, role) { if (/^\d{4}-\d{2}-\d{2}$/.test(ds) && !seen[ds]) { seen[ds] = 1; days.push([ds, role]); } }
+    if (cin) {
+      add(cin, 'check-in');
+      if (cout > cin) { for (var d = addDays(cin, 1), n = 0; d < cout && n < 62; d = addDays(d, 1), n++) add(d, 'during the stay'); add(cout, 'check-out'); }
+    }
+    add(sd, 'reservation date');
+    var hits = [];
+    days.forEach(function(x){ (HOLS[x[0]] || []).forEach(function(h){ hits.push('<li><b>' + esc(holShort_(x[0])) + '</b> · ' + esc(h.n) + ' <span>(' + esc(HOL_TYPE_TXT[h.t] || HOL_TYPE_TXT.O) + ', ' + x[1] + ')</span></li>'); }); });
+    if (!hits.length) { box.className = 'hol-note'; box.innerHTML = ''; return; }
+    box.innerHTML = '<b>' + (hits.length > 1 ? 'This booking includes holidays' : 'This booking includes a holiday') + '</b><ul>' + hits.join('') + '</ul><small>Check your holiday or peak-date rate. You can still save as usual.</small>';
+    box.className = 'hol-note on';
+  }
   function applyConfig(cfg) {
     imgHydrate_(cfg);
     if (cfg.license) renderSub(cfg.license);
     CFG = cfg; CUR = cfg.settings.currency || '₱'; applyBoxFs();
+    HOLS = holMap_(cfg.holidays);      // update 51
     RESORTS = {};
     cfg.resorts.forEach(function(r){ RESORTS[r.name] = r; });
     DEFAULT_RESORT = cfg.defaultResort || (cfg.resorts[0] && cfg.resorts[0].name) || '';
@@ -983,6 +1009,7 @@
     });
   }
   function checkConflict() {
+    holNote_();      // update 51
     var w = $('conflictWarn'), ok = $('conflictOk');
     w.style.display = ok.style.display = 'none';
     hasConflict = false;
@@ -1468,7 +1495,8 @@
   }
   function keyHtml_(resort, times) {
     return TYPE_KEYS.concat(['custom']).map(function(k){ return '<span class="key"><i style="background:' + TYPE_COLORS[k] + '"></i>' + esc(typeName(k, resort, times)) + '</span>'; }).join('') +
-      '<span class="key"><i style="background:repeating-linear-gradient(45deg,' + TYPE_COLORS.day + ' 0 3px,' + TYPE_COLORS.overnight + ' 3px 6px)"></i>Overlap</span>';
+      '<span class="key"><i style="background:repeating-linear-gradient(45deg,' + TYPE_COLORS.day + ' 0 3px,' + TYPE_COLORS.overnight + ' 3px 6px)"></i>Overlap</span>' +
+      '<span class="key"><i class="k-hol"></i>Holiday (red border)</span>';      // update 51
   }
   // Times are loaded from the 'Booking Types' sheet (one set per resort); these are only the starting defaults.
   function defaultTimes() {
@@ -1706,7 +1734,8 @@
     });
     bks.sort(function(a, b){ return (a.s - b.s) || (a.id - b.id); });
     var days = new Date(y, m + 1, 0).getDate(), byDs = {}, cells = [], gn = 0;
-    for (var d = 1; d <= days; d++) { var k = dstr(y, m, d); byDs[k] = {d:d, ds:k, U:[], L:[], lab:{U:[], L:[], C:[]}, list:[]}; }
+    var holM = context.hol || HOLS;      // update 51: holidays of this month
+    for (var d = 1; d <= days; d++) { var k = dstr(y, m, d); byDs[k] = {d:d, ds:k, U:[], L:[], lab:{U:[], L:[], C:[]}, list:[], hol:holM[k] || null}; }
     function put(ds, h, b) { if (byDs[ds]) byDs[ds][h].push(b.type); }
     function lab(ds, h, b, t, nd, t2) { if (byDs[ds]) byDs[ds].lab[h].push({guest:b.guest, type:b.type, t:t, t2:t2 || '', nd:!!nd}); }
     bks.forEach(function(b){              // guest numbers follow check-in order for the bookings shown this month
@@ -1753,6 +1782,8 @@
     model.cells.forEach(function(c){
       var isToday = (now.getFullYear() === model.y && now.getMonth() === model.m && now.getDate() === c.d);
       var label = MONTHS[model.m] + ' ' + c.d + ', ' + model.y + ': ' + (c.list && c.list.length ? c.list.map(function(x){ return 'Guest ' + (x.guest || '?') + ' ' + hrTxt_(x.a) + ' to ' + hrTxt_(x.z); }).join('; ') : 'open all day');
+      var holTxt = c.hol ? c.hol.map(function(h){ return h.n; }).join(', ') : '';
+      if (holTxt) label += '. Holiday: ' + holTxt;
       var svg = '';
       function labs(items, cls, striped) {
         if (!items.length) return '';
@@ -1762,7 +1793,7 @@
         }).join('') + '</span>';
       }
       var fU = fillCss_(c.U), fL = fillCss_(c.L), nh = c.numHalo;
-      html += '<div class="cal-cell' + (isToday ? ' today' : '') + '" role="button" tabindex="0" data-ds="' + c.ds + '" aria-label="' + esc(label + '. Tap for details.') + '">' +
+      html += '<div class="cal-cell' + (isToday ? ' today' : '') + (holTxt ? ' hol' : '') + '" role="button" tabindex="0" data-ds="' + c.ds + '"' + (holTxt ? ' title="' + esc('Holiday: ' + holTxt) + '"' : '') + ' aria-label="' + esc(label + '. Tap for details.') + '">' +
         '<div class="tri tri-day"></div><div class="tri tri-night"></div>' + svg +
         (fU ? '<div class="tri tri-day tri-fill" style="background:' + fU + '"></div>' : '') +
         (fL ? '<div class="tri tri-night tri-fill" style="background:' + fL + '"></div>' : '') +
@@ -1795,6 +1826,16 @@
     var cw = Math.floor((W - pad * 2 - gap * 6) / 7), ch = Math.round(cw * 0.9);
     var rows = Math.ceil((M.firstDow + M.days) / 7);
     var headH = 92, dowH = 28, legendH = 120;
+    // update 51: holidays of the month, listed under the legend (wrapped to the picture width)
+    var holItems = M.cells.filter(function(c){ return c.hol && c.hol.length; }).map(function(c){ return MONTHS[M.m].slice(0, 3) + ' ' + c.d + ' ' + c.hol.map(function(h){ return h.n; }).join(' / '); });
+    var holLines = [];
+    if (holItems.length) {
+      var mg = document.createElement('canvas').getContext('2d'), line = 'Red border = holiday: ';
+      mg.font = '500 12.5px Inter, Arial, sans-serif';
+      holItems.forEach(function(t, i){ var add = t + (i < holItems.length - 1 ? ' · ' : ''); if (mg.measureText(line + add).width > W - pad * 2 - 24 && line) { holLines.push(line); line = ''; } line += add; });
+      if (line) holLines.push(line);
+      legendH += 14 + holLines.length * 20;
+    }
     var H = headH + dowH + rows * (ch + gap) + legendH + pad;
     var cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC;
     var g = cv.getContext('2d'); g.scale(SC, SC);
@@ -1830,6 +1871,7 @@
       if (fills.U) paint(x, y, cw, ch, 'U', fills.U); if (fills.L) paint(x, y, cw, ch, 'L', fills.L);
       g.strokeStyle = '#7d8d92'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y + ch); g.lineTo(x + cw, y); g.stroke();
       g.strokeStyle = '#b9c6c9'; g.strokeRect(x + .5, y + .5, cw - 1, ch - 1);
+      if (c.hol && c.hol.length) { g.strokeStyle = '#dc2626'; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, cw - 3, ch - 3); g.lineWidth = 1; }      // update 51
       function txt(t, tx, ty, align, font, color, halo) {   // text with a thin outline in the colour behind it (no box)
         g.font = font; g.textAlign = align; g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = halo; g.strokeText(t, tx, ty); g.fillStyle = color; g.fillText(t, tx, ty);
       }
@@ -1881,6 +1923,11 @@
     g.fillText('Upper-left = AM, lower-right = PM. Day Tour fills AM; Overnight fills PM; ' + nMo + ' fills the whole date;', pad, ly + 30);
     g.fillText(nEv + ' fills PM on check-in and AM on check-out. Custom fills each Day Tour / Overnight slot it overlaps. Stripes = two bookings share a half.', pad, ly + 50);
     g.fillText('Labels: G# = guest number (check-in order this month) with its times; ' + nEv + ' and Custom show IN on check-in and OUT on check-out.', pad, ly + 70);
+    if (holLines.length) {      // update 51
+      g.fillStyle = '#ffffff'; g.fillRect(pad, ly + 84, 16, 16); g.strokeStyle = '#dc2626'; g.lineWidth = 2.5; g.strokeRect(pad + 1.25, ly + 85.25, 13.5, 13.5); g.lineWidth = 1;
+      g.fillStyle = '#7f1d1d'; g.font = '600 12.5px ' + F;
+      holLines.forEach(function(t, i){ g.fillText(t, pad + 24, ly + 97 + i * 20); });
+    }
     var calFile = 'Calendar_' + M.resort.replace(/[^a-z0-9]+/gi, '-') + '_' + M.y + '-' + pad2(M.m + 1) + '.png';
     canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, calFile); })
       .catch(function(e){ $('calMsg').textContent = 'Could not save the calendar picture: ' + e.message; });
@@ -2293,7 +2340,7 @@
   $('btnClose').addEventListener('click', function(){ $('modalBg').style.display = 'none'; });
   $('modalBg').addEventListener('click', function(e){ if (e.target === this) this.style.display = 'none'; });
   $('mode').addEventListener('change', toggleProof);
-  $('stayDate').addEventListener('change', function(){ applyBookType(false); });
+  $('stayDate').addEventListener('change', function(){ applyBookType(false); holNote_(); });
   $('bookType').addEventListener('change', function(){ applyBookType(false); });
   $('checkIn').addEventListener('change', function(){ if ($('bookType').value === 'custom' && this.value) $('stayDate').value = this.value.slice(0, 10); });
   $('btnCalendar').addEventListener('click', openCalendar);
@@ -2857,7 +2904,7 @@
 
   // ----- load + tabs -----
   function showAdminTab(t) {
-    ['resorts','tf','biz','sec'].forEach(function(k){ $('tab_' + k).style.display = (k === t) ? '' : 'none'; });
+    ['resorts','tf','hol','biz','sec'].forEach(function(k){ $('tab_' + k).style.display = (k === t) ? '' : 'none'; });
     Array.prototype.forEach.call(document.querySelectorAll('#admTabs button'), function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === t); });
   }
   function loadAdmin() {
@@ -2873,7 +2920,72 @@
     });
   }
   function renderAdmin() {
-    renderResortList(); renderTimesAndFees(); renderBiz(); renderSec();
+    renderResortList(); renderTimesAndFees(); renderBiz(); renderSec(); renderHol(true);
+  }
+
+  // ----- holidays (update 51): one list for all resorts, shown one year at a time; Save sends the whole list -----
+  var holEd = [], holDirty = false;
+  function holYears_() {
+    var ys = {}, now = new Date().getFullYear();
+    ys[now] = 1; ys[now + 1] = 1;
+    holEd.forEach(function(h){ var y = Number(String(h.d).slice(0, 4)); if (y > 1999) ys[y] = 1; });
+    ((admData && admData.holidayYears) || []).forEach(function(x){ ys[x.year] = 1; });
+    return Object.keys(ys).map(Number).sort();
+  }
+  function renderHol(fresh) {
+    if (fresh) { holEd = (CFG.holidays || []).map(function(h){ return {d:h.d, n:h.n, t:h.t, on:h.on !== false}; }); holDirty = false; admMsg('admHolMsg', ''); }
+    var sel = $('holYear'), cur = Number(sel.value) || new Date().getFullYear(), ys = holYears_();
+    if (ys.indexOf(cur) < 0) cur = new Date().getFullYear();
+    sel.innerHTML = ys.map(function(y){ return '<option value="' + y + '"' + (y === cur ? ' selected' : '') + '>' + y + '</option>'; }).join('');
+    var info = ((admData && admData.holidayYears) || []).filter(function(x){ return x.year === cur; })[0];
+    $('btnHolLoad').textContent = 'Load PH holidays for ' + cur;
+    $('btnHolLoad').disabled = !info;
+    $('holSrc').innerHTML = info
+      ? 'Official list: ' + esc(info.source) + '.' + (info.tbc && info.tbc.length ? ' <b>' + esc(info.tbc.join(' and ')) + ':</b> date to be confirmed. They are declared separately each year; add them with + Add date once announced.' : '') + ' Load adds any official date missing from your list and keeps your changes.'
+      : 'The official list for ' + cur + ' is not in the app yet (it is usually announced in September of the year before). You can add dates yourself.';
+    var rows = [];
+    holEd.forEach(function(h, i){ if (String(h.d).slice(0, 4) === String(cur) || (!h.d && h.y === cur)) rows.push(i); });
+    rows.sort(function(a, b){ var A = holEd[a].d || '9', B = holEd[b].d || '9'; return A < B ? -1 : A > B ? 1 : a - b; });
+    $('admHol').innerHTML = rows.length ? rows.map(function(i){
+      var h = holEd[i];
+      return '<div class="adm-row hol' + (h.on ? '' : ' off') + '" data-i="' + i + '">' +
+        '<input type="date" data-f="d" value="' + esc(h.d || '') + '" aria-label="Date">' +
+        '<input class="hn" data-f="n" maxlength="80" value="' + esc(h.n || '') + '" placeholder="Holiday name" aria-label="Holiday name">' +
+        '<select data-f="t" aria-label="Type">' + ['R', 'S', 'O'].map(function(k){ return '<option value="' + k + '"' + (h.t === k ? ' selected' : '') + '>' + HOL_TYPE_TXT[k] + '</option>'; }).join('') + '</select>' +
+        '<label class="act"><input type="checkbox" data-f="on"' + (h.on ? ' checked' : '') + '>Active</label>' +
+        '<button type="button" class="rm" data-hrm="' + i + '" aria-label="Delete this date">&times;</button></div>';
+    }).join('') : '<div class="hol-empty">No holidays listed for ' + cur + '.' + (info ? ' Press "Load PH holidays for ' + cur + '" to add the official dates.' : '') + '</div>';
+  }
+  function holEdited_() { holDirty = true; admMsg('admHolMsg', 'Unsaved changes. Press Save holidays to keep them.'); }
+  function saveHol() {
+    var bad = -1;
+    holEd.forEach(function(h, i){ h.n = String(h.n || '').trim(); if (bad < 0 && (!/^\d{4}-\d{2}-\d{2}$/.test(h.d || '') || !h.n)) bad = i; });
+    if (bad >= 0) {
+      var y = String(holEd[bad].d || '').slice(0, 4) || String(holEd[bad].y || ''); if (y) $('holYear').value = y; renderHol(false);
+      admMsg('admHolMsg', holEd[bad].d ? 'Please enter the name of the holiday on ' + holEd[bad].d + '.' : 'Please pick a date for every row (or delete the empty row).', 'err'); return;
+    }
+    setBusy($('btnSaveHol'), true, 'Saving...');
+    RUN.withSuccessHandler(function(r){
+        setBusy($('btnSaveHol'), false);
+        if (!r || !r.ok) { admMsg('admHolMsg', (r && r.message) || 'Could not save.', 'err'); return; }
+        CFG.holidays = r.holidays; HOLS = holMap_(r.holidays); renderHol(true);
+        admMsg('admHolMsg', 'Holidays saved.', 'ok');
+      })
+      .withFailureHandler(function(e){ setBusy($('btnSaveHol'), false); if (admFail(e)) return; admMsg('admHolMsg', 'Could not save: ' + e.message, 'err'); })
+      .saveHolidays(TOKEN, ADMIN_TOKEN, holEd.map(function(h){ return {d:h.d, n:h.n, t:h.t, on:h.on}; }));
+  }
+  function loadHolYear() {
+    var y = Number($('holYear').value);
+    if (holDirty) { admMsg('admHolMsg', 'Please save your changes first, then load the official list.', 'err'); return; }
+    setBusy($('btnHolLoad'), true, 'Loading...');
+    RUN.withSuccessHandler(function(r){
+        setBusy($('btnHolLoad'), false);
+        if (!r || !r.ok) { admMsg('admHolMsg', (r && r.message) || 'Could not load the list.', 'err'); return; }
+        CFG.holidays = r.holidays; HOLS = holMap_(r.holidays); renderHol(true); $('holYear').value = String(y); renderHol(false);
+        admMsg('admHolMsg', r.added ? r.added + ' official date' + (r.added > 1 ? 's' : '') + ' added for ' + y + '.' : 'Every official date for ' + y + ' is already on your list.', 'ok');
+      })
+      .withFailureHandler(function(e){ setBusy($('btnHolLoad'), false); if (admFail(e)) return; admMsg('admHolMsg', 'Could not load the list: ' + e.message, 'err'); })
+      .loadHolidayYear(TOKEN, ADMIN_TOKEN, y);
   }
 
   // ----- resorts list -----
@@ -4141,6 +4253,31 @@
   $('admNew2').addEventListener('keydown', function(e){ if (e.key === 'Enter') doAdminSetup('new'); });
   ['secCode', 'secPin1', 'secPin2', 'fgCode', 'fgPin1', 'fgPin2', 'admNew1', 'admNew2'].forEach(function(id){ $(id).addEventListener('input', function(){ this.value = this.value.replace(/\D/g, '').slice(0, 6); }); });
   $('admTabs').addEventListener('click', function(e){ var t = e.target.getAttribute && e.target.getAttribute('data-tab'); if (t) showAdminTab(t); });
+  $('holYear').addEventListener('change', function(){ renderHol(false); });
+  $('btnHolLoad').addEventListener('click', loadHolYear);
+  $('btnSaveHol').addEventListener('click', saveHol);
+  $('btnAddHol').addEventListener('click', function(){
+    var y = Number($('holYear').value) || new Date().getFullYear();
+    holEd.push({d:'', n:'', t:'O', on:true, y:y}); renderHol(false); holEdited_();
+    var rows = $('admHol').querySelectorAll('.adm-row'), last = rows[rows.length - 1];
+    if (last) { var di = last.querySelector('[data-f="d"]'); di.min = y + '-01-01'; di.max = y + '-12-31'; di.focus(); }
+  });
+  $('admHol').addEventListener('input', function(e){
+    var f = e.target.getAttribute && e.target.getAttribute('data-f'), row = e.target.closest && e.target.closest('.adm-row'); if (!f || !row) return;
+    var h = holEd[Number(row.getAttribute('data-i'))]; if (!h) return;
+    if (f === 'on') { h.on = e.target.checked; row.classList.toggle('off', !h.on); } else h[f] = e.target.value;
+    holEdited_();
+  });
+  $('admHol').addEventListener('change', function(e){
+    var f = e.target.getAttribute && e.target.getAttribute('data-f'), row = e.target.closest && e.target.closest('.adm-row'); if (!f || !row) return;
+    var h = holEd[Number(row.getAttribute('data-i'))]; if (!h) return;
+    if (f === 'on') h.on = e.target.checked; else h[f] = e.target.value;
+    holEdited_();
+  });
+  $('admHol').addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-hrm]'); if (!b) return;
+    holEd.splice(Number(b.getAttribute('data-hrm')), 1); renderHol(false); holEdited_();
+  });
   $('admResort').addEventListener('change', function(){
     if (admDirty.times || admDirty.fees) {
       $('admResort').value = admLastResort;
@@ -5048,7 +5185,7 @@
         $('pcStatus').textContent = ''; $('pcResort').innerHTML = r.resorts.map(function(n){return '<option>' + esc(n) + '</option>';}).join(''); $('pcResort').value = r.resort;
         $('pcHeading').textContent = r.business ? r.business + ' · Booking calendar' : 'Booking calendar';
         var times = (r.types || {})[r.resort] || defaultTimes();
-        pcModel = buildCalModel(r.list || [], {y:year, m:month, resort:r.resort, types:times, shades:r.shades || null}); pcModel.types = times;
+        pcModel = buildCalModel(r.list || [], {y:year, m:month, resort:r.resort, types:times, shades:r.shades || null, hol:holMap_(r.holidays)}); pcModel.types = times;
         $('pcGrid').innerHTML = calendarHtml(pcModel);
         $('pcKey').innerHTML = keyHtml_(r.resort, times);
         $('pcLegend').hidden = false;
@@ -5088,6 +5225,9 @@
     var d = pdate(ds + ' 00:00'), list = cell.list || [];
     $('dayTitle').textContent = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
     $('daySub').textContent = model.resort + ' · ' + (list.length ? list.length + ' booking' + (list.length > 1 ? 's' : '') + ' on this date' : 'No bookings on this date');
+    var dh = $('dayHol');      // update 51: the holiday name above the bookings
+    dh.innerHTML = (cell.hol || []).map(function(h){ return '<div><b>' + esc(h.n) + '</b><small>' + esc(HOL_TYPE_TXT[h.t] || HOL_TYPE_TXT.O) + '</small></div>'; }).join('');
+    dh.hidden = !(cell.hol && cell.hol.length);
     dayBar_(list);
     $('dayBg').style.display = 'flex';
     if (!list.length) { $('dayList').innerHTML = '<div class="dd-empty">This date is open all day.</div>'; return; }

@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=9652a59639">
+<link rel="stylesheet" href="app.css?v=3f6a298324">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -630,6 +630,7 @@
     <div class="adm-tabs" id="admTabs">
       <button type="button" data-tab="resorts" class="on">Resorts</button>
       <button type="button" data-tab="tf">Times and Fees</button>
+      <button type="button" data-tab="hol">Holidays</button>
       <button type="button" data-tab="biz">Business</button>
       <button type="button" data-tab="sec">Security</button>
     </div>
@@ -672,6 +673,19 @@
         <div id="admAmen"></div>
         <div class="adm-actions"><button class="ghost" id="btnAddAmen" type="button">+ Add amenity</button><button class="primary" id="btnSaveAmen" type="button">Save amenities</button></div>
         <div class="adm-msg" id="admAmenMsg"></div>
+      </div>
+    </div>
+
+    <div id="tab_hol" class="adm-tab" style="display:none">
+      <div class="panel adm-sec">
+        <h3>Holidays</h3>
+        <p class="hint">Holidays get a red border on the booking calendar, and the booking form mentions them when a booking's dates include one, so you can apply your holiday rate. One list for all resorts. The Philippine regular holidays and special non-working days are added for you; rename, turn off or delete any of them, or add your own dates, such as a town fiesta.</p>
+        <div class="hol-tools"><label for="holYear">Year</label><select id="holYear"></select><button class="ghost" id="btnHolLoad" type="button">Load PH holidays</button></div>
+        <div class="hol-src" id="holSrc"></div>
+        <div class="adm-head hol"><div>Date</div><div>Name</div><div>Type</div><div>Active</div><div></div></div>
+        <div id="admHol"></div>
+        <div class="adm-actions"><button class="ghost" id="btnAddHol" type="button">+ Add date</button><button class="primary" id="btnSaveHol" type="button">Save holidays</button></div>
+        <div class="adm-msg" id="admHolMsg"></div>
       </div>
     </div>
 
@@ -829,6 +843,7 @@
     </div>
     <div class="warn" id="conflictWarn"></div>
     <div class="okmsg" id="conflictOk">No overlap with existing bookings at this resort.</div>
+    <div class="hol-note" id="holNote" role="status" aria-live="polite"></div>
     <label id="lbl_pax"># of Pax</label><input id="pax" type="number" min="1">
     <div id="customBookingFields">
       <div data-custom-form="roomsIncluded"><label for="roomsIncluded" id="lbl_roomsIncluded">Rooms included</label><input id="roomsIncluded" maxlength="500" placeholder="e.g. Rooms 1 and 2"></div>
@@ -922,6 +937,7 @@
   <div class="modal day" role="dialog" aria-modal="true" aria-labelledby="dayTitle">
     <header><h3 id="dayTitle">Day details</h3><button class="x" id="btnDayClose" type="button" aria-label="Close">&times;</button></header>
     <div class="dd-sub" id="daySub"></div>
+    <div class="dd-hol" id="dayHol" hidden></div>
     <div class="dd-bar" id="dayBar" aria-hidden="true"></div>
     <div class="dd-ticks" aria-hidden="true"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span></div>
     <div class="dd-list" id="dayList"></div>
@@ -1425,7 +1441,7 @@
   </div>
 </div>
 
-<script src="app.js?v=92a85cb393"></script>
+<script src="app.js?v=8b9410d452"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
