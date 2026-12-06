@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="description" content="Online resort bookings, confirmations, availability calendar, expenses and financial reports.">
@@ -9,16 +9,17 @@
 <meta property="og:title" content="RD Booking Management System">
 <meta property="og:description" content="Online resort bookings, confirmations, availability calendar, expenses and financial reports.">
 <meta property="og:url" content="https://rdbookingms.com/">
-<meta property="og:image" content="https://rdbookingms.com/og-image.png">
+<meta property="og:image" content="https://rdbookingms.com/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="RD Booking Management System logo">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="RD Booking Management System">
 <meta name="twitter:description" content="Online resort bookings, confirmations, availability calendar, expenses and financial reports.">
-<meta name="twitter:image" content="https://rdbookingms.com/og-image.png">
+<meta name="twitter:image" content="https://rdbookingms.com/og-image.jpg">
 <script src="config.js"></script>
 <script src="gas-bridge.js?v=fd3a78ecf0"></script>
+<script src="analytics.js" defer></script>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,7 +35,8 @@
 <base target="_top">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RD Booking Management System</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet"></noscript>
 <script>
   // The receipt-image tool (html2canvas) loads after the page is ready instead of delaying it.
   (function () {
@@ -55,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=516c9d8b2e">
+<link rel="stylesheet" href="app.css?v=5de023123f">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -348,6 +350,8 @@
 <body>
 <!-- puzzle loader shapes (update 42), used by #loadBlock and the subscription check screen -->
 <svg class="pz-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs><clipPath id="pzc0"><path d="M0,0 L140,0 L140,47.6 C140,56 131.6,58.8 124.6,53.2 C114.8,46.2 102.2,54.6 102.2,70 C102.2,85.4 114.8,93.8 124.6,86.8 C131.6,81.2 140,84 140,92.4 L140,140 L92.4,140 C84,140 81.2,148.4 86.8,155.4 C93.8,165.2 85.4,177.8 70,177.8 C54.6,177.8 46.2,165.2 53.2,155.4 C58.8,148.4 56,140 47.6,140 L0,140 L0,0Z"/></clipPath><clipPath id="pzc1"><path d="M140,0 L280,0 L280,47.6 C280,56 288.4,58.8 295.4,53.2 C305.2,46.2 317.8,54.6 317.8,70 C317.8,85.4 305.2,93.8 295.4,86.8 C288.4,81.2 280,84 280,92.4 L280,140 L232.4,140 C224,140 221.2,131.6 226.8,124.6 C233.8,114.8 225.4,102.2 210,102.2 C194.6,102.2 186.2,114.8 193.2,124.6 C198.8,131.6 196,140 187.6,140 L140,140 L140,92.4 C140,84 131.6,81.2 124.6,86.8 C114.8,93.8 102.2,85.4 102.2,70 C102.2,54.6 114.8,46.2 124.6,53.2 C131.6,58.8 140,56 140,47.6 L140,0Z"/></clipPath><clipPath id="pzc2"><path d="M280,0 L420,0 L420,140 L372.4,140 C364,140 361.2,148.4 366.8,155.4 C373.8,165.2 365.4,177.8 350,177.8 C334.6,177.8 326.2,165.2 333.2,155.4 C338.8,148.4 336,140 327.6,140 L280,140 L280,92.4 C280,84 288.4,81.2 295.4,86.8 C305.2,93.8 317.8,85.4 317.8,70 C317.8,54.6 305.2,46.2 295.4,53.2 C288.4,58.8 280,56 280,47.6 L280,0Z"/></clipPath><clipPath id="pzc3"><path d="M0,140 L47.6,140 C56,140 58.8,148.4 53.2,155.4 C46.2,165.2 54.6,177.8 70,177.8 C85.4,177.8 93.8,165.2 86.8,155.4 C81.2,148.4 84,140 92.4,140 L140,140 L140,187.6 C140,196 148.4,198.8 155.4,193.2 C165.2,186.2 177.8,194.6 177.8,210 C177.8,225.4 165.2,233.8 155.4,226.8 C148.4,221.2 140,224 140,232.4 L140,280 L0,280 L0,140Z"/></clipPath><clipPath id="pzc4"><path d="M140,140 L187.6,140 C196,140 198.8,131.6 193.2,124.6 C186.2,114.8 194.6,102.2 210,102.2 C225.4,102.2 233.8,114.8 226.8,124.6 C221.2,131.6 224,140 232.4,140 L280,140 L280,187.6 C280,196 271.6,198.8 264.6,193.2 C254.8,186.2 242.2,194.6 242.2,210 C242.2,225.4 254.8,233.8 264.6,226.8 C271.6,221.2 280,224 280,232.4 L280,280 L140,280 L140,232.4 C140,224 148.4,221.2 155.4,226.8 C165.2,233.8 177.8,225.4 177.8,210 C177.8,194.6 165.2,186.2 155.4,193.2 C148.4,198.8 140,196 140,187.6 L140,140Z"/></clipPath><clipPath id="pzc5"><path d="M280,140 L327.6,140 C336,140 338.8,148.4 333.2,155.4 C326.2,165.2 334.6,177.8 350,177.8 C365.4,177.8 373.8,165.2 366.8,155.4 C361.2,148.4 364,140 372.4,140 L420,140 L420,280 L280,280 L280,232.4 C280,224 271.6,221.2 264.6,226.8 C254.8,233.8 242.2,225.4 242.2,210 C242.2,194.6 254.8,186.2 264.6,193.2 C271.6,198.8 280,196 280,187.6 L280,140Z"/></clipPath><path id="pzo0" d="M0,0 L140,0 L140,47.6 C140,56 131.6,58.8 124.6,53.2 C114.8,46.2 102.2,54.6 102.2,70 C102.2,85.4 114.8,93.8 124.6,86.8 C131.6,81.2 140,84 140,92.4 L140,140 L92.4,140 C84,140 81.2,148.4 86.8,155.4 C93.8,165.2 85.4,177.8 70,177.8 C54.6,177.8 46.2,165.2 53.2,155.4 C58.8,148.4 56,140 47.6,140 L0,140 L0,0Z"/><path id="pzo1" d="M140,0 L280,0 L280,47.6 C280,56 288.4,58.8 295.4,53.2 C305.2,46.2 317.8,54.6 317.8,70 C317.8,85.4 305.2,93.8 295.4,86.8 C288.4,81.2 280,84 280,92.4 L280,140 L232.4,140 C224,140 221.2,131.6 226.8,124.6 C233.8,114.8 225.4,102.2 210,102.2 C194.6,102.2 186.2,114.8 193.2,124.6 C198.8,131.6 196,140 187.6,140 L140,140 L140,92.4 C140,84 131.6,81.2 124.6,86.8 C114.8,93.8 102.2,85.4 102.2,70 C102.2,54.6 114.8,46.2 124.6,53.2 C131.6,58.8 140,56 140,47.6 L140,0Z"/><path id="pzo2" d="M280,0 L420,0 L420,140 L372.4,140 C364,140 361.2,148.4 366.8,155.4 C373.8,165.2 365.4,177.8 350,177.8 C334.6,177.8 326.2,165.2 333.2,155.4 C338.8,148.4 336,140 327.6,140 L280,140 L280,92.4 C280,84 288.4,81.2 295.4,86.8 C305.2,93.8 317.8,85.4 317.8,70 C317.8,54.6 305.2,46.2 295.4,53.2 C288.4,58.8 280,56 280,47.6 L280,0Z"/><path id="pzo3" d="M0,140 L47.6,140 C56,140 58.8,148.4 53.2,155.4 C46.2,165.2 54.6,177.8 70,177.8 C85.4,177.8 93.8,165.2 86.8,155.4 C81.2,148.4 84,140 92.4,140 L140,140 L140,187.6 C140,196 148.4,198.8 155.4,193.2 C165.2,186.2 177.8,194.6 177.8,210 C177.8,225.4 165.2,233.8 155.4,226.8 C148.4,221.2 140,224 140,232.4 L140,280 L0,280 L0,140Z"/><path id="pzo4" d="M140,140 L187.6,140 C196,140 198.8,131.6 193.2,124.6 C186.2,114.8 194.6,102.2 210,102.2 C225.4,102.2 233.8,114.8 226.8,124.6 C221.2,131.6 224,140 232.4,140 L280,140 L280,187.6 C280,196 271.6,198.8 264.6,193.2 C254.8,186.2 242.2,194.6 242.2,210 C242.2,225.4 254.8,233.8 264.6,226.8 C271.6,221.2 280,224 280,232.4 L280,280 L140,280 L140,232.4 C140,224 148.4,221.2 155.4,226.8 C165.2,233.8 177.8,225.4 177.8,210 C177.8,194.6 165.2,186.2 155.4,193.2 C148.4,198.8 140,196 140,187.6 L140,140Z"/><path id="pzo5" d="M280,140 L327.6,140 C336,140 338.8,148.4 333.2,155.4 C326.2,165.2 334.6,177.8 350,177.8 C365.4,177.8 373.8,165.2 366.8,155.4 C361.2,148.4 364,140 372.4,140 L420,140 L420,280 L280,280 L280,232.4 C280,224 271.6,221.2 264.6,226.8 C254.8,233.8 242.2,225.4 242.2,210 C242.2,194.6 254.8,186.2 264.6,193.2 C271.6,198.8 280,196 280,187.6 L280,140Z"/><clipPath id="pzcAll"><rect width="420" height="280" rx="6"/></clipPath></defs></svg>
+<!-- one-time note about what this app keeps on the device (update 47) -->
+<div class="store-note" id="storeNote" role="region" aria-label="Storage notice" hidden><p>This app saves your license key, sign-in and display choices on this device so it works. No advertising or tracking cookies. <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p><button type="button" id="btnStoreOk">OK</button></div>
 <!-- ================= SUBSCRIPTION / LICENSE KEY GATE ================= -->
 <div id="licScreen">
   <div class="pin-card">
@@ -358,15 +362,15 @@
     <div id="licRenew"></div>
     <div id="licKeyBox" style="display:none;text-align:left">
       <label for="licKey">License key</label>
-      <input id="licKey" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="BK-XXXX-XXXX-XXXX">
+      <input id="licKey" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="BK-XXXX-XXXX-XXXX" required>
       <button class="primary" id="btnLicAct" type="button">Activate</button>
     </div>
     <a class="pin-back lic-alt" id="lnkLicDemo" style="display:none">No license key yet? Start a free 7-day demo</a>
     <div id="licRegBox" style="display:none;text-align:left">
       <label for="regName">Business name</label>
-      <input id="regName" maxlength="100" autocomplete="organization">
+      <input id="regName" maxlength="100" autocomplete="organization" required>
       <label for="regEmail">Your email address</label>
-      <input id="regEmail" type="email" maxlength="120" autocomplete="email">
+      <input id="regEmail" type="email" inputmode="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" required>
       <label for="regPhone">Phone (optional)</label>
       <input id="regPhone" type="tel" maxlength="40" autocomplete="tel">
       <div class="ref-banner" id="regReferralBanner" hidden><strong>Share the rewards</strong><p id="regReferralText"></p></div>
@@ -375,9 +379,10 @@
         <div class="promo-row"><input id="regPromo" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="Enter a promo code"><button class="ghost-btn" id="btnPromoApply" type="button">Apply</button></div>
         <div class="promo-msg" id="regPromoMsg" role="status" aria-live="polite"></div></div>
       <label for="regPin1">Choose your 6-digit PIN</label>
-      <input class="pin-input" id="regPin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="------">
+      <input class="pin-input" id="regPin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="------" required>
       <label for="regPin2">Type the PIN again</label>
-      <input class="pin-input" id="regPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="------">
+      <input class="pin-input" id="regPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="------" required>
+      <div class="hp-trap" aria-hidden="true"><label for="regWebsite">Leave this empty</label><input id="regWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
       <div class="lic-hint">The PIN must have six digits; avoid simple sequences or repeated digits. Your license key is sent to this email address, so please type it carefully. Your own private booking sheet is created for you automatically.</div>
       <label class="lic-terms" id="regTermsBox" style="display:none"><input type="checkbox" id="regTerms"><span>I have read and accept the <a id="regTermsLink" target="_blank" rel="noopener noreferrer">Terms and Conditions</a></span></label>
       <button class="primary" id="btnLicReg" type="button">Start my free 7-day demo</button>
@@ -396,6 +401,7 @@
     <button class="ghost" id="btnLicRetry" type="button" style="display:none;width:100%;margin-top:12px">Check again</button>
     <a class="pin-back" id="lnkLicKey" style="display:none">Enter a different license key</a>
     <div id="licMsg" aria-live="polite"></div>
+    <nav class="legal-foot" aria-label="Legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span aria-hidden="true">&middot;</span><a href="terms.html" target="_blank" rel="noopener">Terms</a><span aria-hidden="true">&middot;</span><a href="mailto:RDbookingMS@gmail.com">Contact</a></nav>
   </div>
 </div>
 
@@ -470,6 +476,7 @@
     </div>
 
     <div id="pinMsg" role="status" aria-live="polite"></div>
+    <nav class="legal-foot" aria-label="Legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span aria-hidden="true">&middot;</span><a href="terms.html" target="_blank" rel="noopener">Terms</a><span aria-hidden="true">&middot;</span><a href="mailto:RDbookingMS@gmail.com">Contact</a></nav>
     <div class="pin-sub" id="pinSub"></div>
     <a class="pin-back" id="lnkPinKey" style="display:none">Use a different license key</a>
   </div>
@@ -1376,7 +1383,7 @@
   </div>
 </div>
 
-<script src="app.js?v=8241fcd38c"></script>
+<script src="app.js?v=9dd0402538"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

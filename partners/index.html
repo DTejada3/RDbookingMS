@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <script src="../license-config.js"></script>
@@ -9,10 +9,11 @@
 <meta property="og:title" content="RD Booking Management System - Referral partners">
 <meta property="og:description" content="Invite resort owners to RD Booking Management System and earn a monthly share of their subscription.">
 <meta property="og:url" content="https://rdbookingms.com/partners/">
-<meta property="og:image" content="https://rdbookingms.com/og-image.png">
+<meta property="og:image" content="https://rdbookingms.com/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<script src="../analytics.js" defer></script>
 <script src="../gas-bridge.js?v=fd3a78ecf0"></script>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
@@ -109,9 +110,10 @@
       <div style="text-align:center"><a class="alt" id="lnkReset">Set or reset my PIN</a></div>
     </div>
     <div id="a_up" style="display:none">
-      <label for="upName">Your name</label><input id="upName" maxlength="100" autocomplete="name">
-      <label for="upEmail">Email</label><input id="upEmail" type="email" autocomplete="email" maxlength="120">
+      <label for="upName">Your name</label><input id="upName" maxlength="100" autocomplete="name" required>
+      <label for="upEmail">Email</label><input id="upEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="120" required>
       <label for="upPhone">Mobile number (optional)</label><input id="upPhone" type="tel" maxlength="40" autocomplete="tel">
+      <div class="hp-trap" aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden"><label for="upWebsite">Leave this empty</label><input id="upWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
       <div class="grid2">
         <div><label for="upPin1">Choose a 6-digit PIN</label><input class="pin" id="upPin1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="------"></div>
         <div><label for="upPin2">Type it again</label><input class="pin" id="upPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="------"></div>
@@ -190,6 +192,7 @@
   </div>
   <p class="hint" id="dFoot" style="text-align:center"></p>
 </div>
+<p class="hint" style="text-align:center;margin:6px 0 26px"><a href="../privacy.html" target="_blank" rel="noopener" style="color:var(--teal-d);font-weight:600;display:inline-block;padding:12px 6px">Privacy Policy</a> &middot; <a href="../terms.html" target="_blank" rel="noopener" style="color:var(--teal-d);font-weight:600;display:inline-block;padding:12px 6px">Terms</a></p>
 <div id="busy"><div>Working...</div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -237,6 +240,7 @@
 
 
   /* ---------- sign in / sign up / reset ---------- */
+  var upOpenedAt = 0;
   function showAuth(st) {
     $('dash').style.display = 'none'; $('authScreen').style.display = '';
     ['in', 'up', 'rs'].forEach(function (k) { $('a_' + k).style.display = k === st ? '' : 'none'; });
@@ -244,6 +248,7 @@
     $('authSeg').style.display = st === 'rs' ? 'none' : 'flex';
     msg('aMsg', '');
     if (st === 'up' && INFO && !INFO.signup) msg('aMsg', 'Partner sign-up is not open right now. Please contact us.');
+    if (st === 'up' && !upOpenedAt) upOpenedAt = Date.now();      // update 2: robots send the form at once
   }
   function applyInfo(i) {
     INFO = i || {};
@@ -275,11 +280,12 @@
     var n = $('upName').value.trim(), em = $('upEmail').value.trim(), p1 = $('upPin1').value, p2 = $('upPin2').value;
     if (!n) { msg('aMsg', 'Please enter your name.'); return; }
     if (!em) { msg('aMsg', 'Please enter your email address.'); return; }
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(em)) { msg('aMsg', 'Please enter a valid email address, like name@example.com.'); return; }
     if (!/^\d{6}$/.test(p1)) { msg('aMsg', 'Choose a PIN of exactly 6 digits.'); return; }
     if (p1 !== p2) { msg('aMsg', 'The two PINs do not match.'); return; }
     if (!$('upOk').checked) { msg('aMsg', 'Please accept the referral program terms to sign up.'); return; }
     msg('aMsg', '');
-    run('refSignup', [{ name: n, email: em, phone: $('upPhone').value.trim(), pin: p1, accepted: true }], function (v) {
+    run('refSignup', [{ name: n, email: em, phone: $('upPhone').value.trim(), pin: p1, accepted: true, hp: $('upWebsite').value, ms: Date.now() - (upOpenedAt || 0) }], function (v) {
       ['upName', 'upEmail', 'upPhone', 'upPin1', 'upPin2'].forEach(function (id) { $(id).value = ''; }); $('upOk').checked = false;
       setToken(v.token); load(v); toast('Welcome! Your referral code is ' + v.me.code + '. It was emailed to you too.');
     }, 'aMsg');

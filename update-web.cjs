@@ -29,7 +29,7 @@ const SITE = {
   url: 'https://rdbookingms.com/',
   title: 'RD Booking Management System',
   description: 'Online resort bookings, confirmations, availability calendar, expenses and financial reports.',
-  image: 'og-image.png',                     // 1200 x 630 picture in the web folder
+  image: 'og-image.jpg',                     // 1200 x 630 picture in the web folder (JPEG: 54 KB instead of 209 KB)
   imageAlt: 'RD Booking Management System logo'
 };
 
@@ -54,8 +54,20 @@ if (bodyEnd < 0) fail('Index.html has no </body>.');
 const lastOpen = html.lastIndexOf('<script>', bodyEnd);
 const lastClose = html.indexOf('</script>', lastOpen);
 if (lastOpen < 0 || lastClose < 0 || lastClose > bodyEnd) fail('The main <script> block was not found.');
-const js = html.slice(lastOpen + '<script>'.length, lastClose).replace(/^\n/, '');
+let js = html.slice(lastOpen + '<script>'.length, lastClose).replace(/^\n/, '');
 if (js.length < 50000) fail('The main <script> block looks too small - is this the right Index.html?');
+
+// ---- 2b. big built-in pictures (the sample resorts' logos and backgrounds, ~160 KB of text) become image files
+//      in img/, so every visitor no longer downloads them inside app.js; they load only when the demo shows them.
+const imgDir = path.join(webDir, 'img');
+const moved = [];
+js = js.replace(/data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]{20000,})/g, (m, type, b64) => {
+  const ext = type === 'jpeg' ? 'jpg' : type, name = 'sample-' + hash(b64) + '.' + ext;
+  fs.mkdirSync(imgDir, { recursive: true });
+  fs.writeFileSync(path.join(imgDir, name), Buffer.from(b64, 'base64'));
+  moved.push('img/' + name);
+  return 'img/' + name;
+});
 
 const cssV = hash(css), jsV = hash(js);
 const bridgeV = hash(fs.readFileSync(path.join(webDir, 'gas-bridge.js'), 'utf8'));
@@ -125,6 +137,7 @@ const previewTags = [
 const headTop = [
   '<script src="config.js"></script>',
   '<script src="gas-bridge.js?v=' + bridgeV + '"></script>',
+  '<script src="analytics.js" defer></script>',                 // visit counts: off until a token is pasted in analytics.js
   '<link rel="preconnect" href="https://script.google.com" crossorigin>',
   '<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>',
   '<link rel="preconnect" href="https://fonts.googleapis.com">',
@@ -140,7 +153,7 @@ const headTop = [
   ''
 ].join('\n');
 if (html.includes('gas-bridge.js')) fail('Index.html already contains gas-bridge.js - use the original Booking App/Index.html.');
-html = html.replace(/<meta charset="utf-8">\n?/i, '');                 // re-added first: it must be near the top of the page
+html = html.replace(/<meta charset="utf-8">\n?/i, '').replace(/<html>/i, '<html lang="en">');   // re-added first: it must be near the top of the page
 html = html.replace(/<head>\s*/i, m => m + '<meta charset="utf-8">\n' + previewTags + headTop);
 
 // ---- 4. write the files and stamp the service worker
@@ -167,7 +180,7 @@ else {
   const page = (file, dir, extraHead, ownIcon) => {
     let h = fs.readFileSync(path.join(laDir, file), 'utf8').replace(/\r\n/g, '\n');
     if (h.includes('gas-bridge.js')) fail(file + ' already contains gas-bridge.js - use the original Apps Script file.');
-    h = h.replace(/<meta charset="utf-8">\n?/i, '');
+    h = h.replace(/<meta charset="utf-8">\n?/i, '').replace(/<html>/i, '<html lang="en">');
     h = h.replace(/<head>\s*/i, m => m + '<meta charset="utf-8">\n' +
       '<script src="../license-config.js"></script>\n' + extraHead.join('\n') + '\n' +
       '<script src="../gas-bridge.js?v=' + bridgeV + '"></script>\n' +
@@ -192,7 +205,8 @@ else {
     '<meta property="og:image" content="' + attr(imageUrl) + '">',
     '<meta property="og:image:width" content="1200">',
     '<meta property="og:image:height" content="630">',
-    '<meta name="twitter:card" content="summary_large_image">'
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<script src="../analytics.js" defer></script>'
   ]);
   // The Admin panel can be installed as its own app (admin/manifest.webmanifest, admin/sw.js, admin/install.js, admin/icon-*.png)
   const instV = hash(fs.readFileSync(path.join(webDir, 'admin', 'install.js'), 'utf8'));
@@ -211,5 +225,6 @@ else {
 const kb = n => (Buffer.byteLength(n) / 1024).toFixed(0) + ' KB';
 console.log('Built from ' + source);
 console.log('  index.html ' + kb(html) + '   app.css ' + kb(css) + '   app.js ' + kb(js) + '   (build ' + build + ')');
+if (moved.length) console.log('  ' + moved.length + ' built-in pictures saved as ' + moved.join(', '));
 if (laDir) console.log('Built ' + built.join(' and ') + ' from ' + laDir);
-console.log('Upload to GitHub: index.html, app.css, app.js, sw.js' + (built.length ? ', partners/index.html, admin/index.html (and the admin/ app files: manifest.webmanifest, sw.js, install.js, icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png)' : ''));
+console.log('Upload to GitHub: index.html, app.css, app.js, sw.js, img/ (when pictures were saved)' + (built.length ? ', partners/index.html, admin/index.html (and the admin/ app files: manifest.webmanifest, sw.js, install.js, icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png)' : ''));
