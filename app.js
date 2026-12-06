@@ -2348,6 +2348,7 @@
     if (n === 'form') fitPreview();
     if (n === 'menu') refreshDash();
     window.scrollTo(0, 0);
+    if (Install) Install.later();                                   // update 48: the install card only on the Dashboard
   }
   /* ---------- navigation (update 39): bottom bar on phones, sidebar on computers ----------
    * Each item does what its Dashboard card does; leaving a form with unsaved details still asks first. */
@@ -3867,6 +3868,7 @@
     document.documentElement.classList.remove('has-nav'); curScreen_ = '';
     pinState('enter'); if (msg) pinMsg(msg, 'err');
     loadPinCalendar();
+    if (Install) Install.later();                                   // update 48
   }
   function lockApp(msg, deferPin) {
     if (editing && editing.closed && !editing.done && TOKEN) { editing.done = true; releaseReopen_(editing.invoiceNo); }
@@ -4593,6 +4595,7 @@
     var f = $('menuFoot'), c = (l && l.renewal) || {}, parts = [];
     if (l && l.termsUrl) parts.push('<a href="' + esc(l.termsUrl) + '" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>');
     parts.push('<a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>');     // update 47
+    if (Install && Install.footLink()) parts.push('<a href="#" data-inst="1">Install app</a>');    // update 48
     if (c.email) parts.push('<a href="mailto:' + esc(c.email) + '">Contact admin: ' + esc(c.email) + '</a>');
     if (c.phone) parts.push('<a href="tel:' + esc(String(c.phone).replace(/[^\d+]/g, '')) + '">' + esc(c.phone) + '</a>');
     if (c.url && /^https?:\/\//i.test(c.url)) parts.push('<a href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">Provider page</a>');
@@ -4756,7 +4759,169 @@
     var n = $('storeNote'); if (!n) return;
     var seen = false; try { seen = localStorage.getItem('rd_store_ok') === '1'; } catch (e) { seen = true; }
     if (!seen) n.hidden = false;
-    $('btnStoreOk').addEventListener('click', function () { try { localStorage.setItem('rd_store_ok', '1'); } catch (e) {} n.hidden = true; });
+    $('btnStoreOk').addEventListener('click', function () { try { localStorage.setItem('rd_store_ok', '1'); } catch (e) {} n.hidden = true; Install.later(); });
+  })();
+
+  /* ---------- install as an app (update 48) ----------
+   * Android and computers (Chrome, Edge): a card with "Install app" once the browser offers it (window.__bip, kept by
+   * the small script in <head>); the button opens the browser's own install dialog.
+   * iPhone and iPad: a sheet with the Share > Add to Home Screen steps (Safari; Chrome and Edge use their Share button).
+   * Messenger, Facebook, Instagram and other in-app browsers cannot install: a card says to open the page in Safari
+   * (or Chrome on Android), with Copy link. Mac Safari: File > Add to Dock. Firefox on computers cannot install.
+   * Shown by itself only on the PIN screen and the Dashboard, after the storage note was closed, never while a pop-up
+   * is open, never when the app is already open as the installed app. Not now = 14 days; Don't show again = for good
+   * (localStorage rd_inst_snooze / rd_inst_never). Admin Settings > Business > Install the app opens it any time. */
+  var Install = (function () {
+    var ua = navigator.userAgent || '';
+    var iPad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var iOS = iPad || /iPhone|iPod/.test(ua);
+    var android = /Android/i.test(ua);
+    var inApp = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|MessengerLite|Line\/|MicroMessenger|TikTok|musical_ly|Snapchat|; wv\)/.test(ua);
+    var appName = /Instagram/.test(ua) ? 'Instagram' : /Messenger|MessengerLite|FB_IAB\/MESSENGER/i.test(ua) ? 'Messenger' : /FBAN|FBAV|FB_IAB|FBIOS/.test(ua) ? 'Facebook' : 'this app';
+    var iosChrome = iOS && /CriOS/.test(ua), iosOther = iOS && /FxiOS|EdgiOS|OPiOS/.test(ua);
+    var macSafari = !iOS && /Macintosh/.test(ua) && /Safari\//.test(ua) && !/Chrome|Chromium|CriOS|Edg\/|Firefox|OPR\//.test(ua);
+    var firefoxPc = !android && !iOS && /Firefox\//.test(ua);
+    var SNOOZE_DAYS = 14, timer = null, autoOpen = false;
+    var ICON_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+    var ICON_ADD = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
+    var ICON_COMPASS = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>';
+    function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+    function installed() {
+      try {
+        if (navigator.standalone === true) return true;
+        return ['standalone', 'window-controls-overlay', 'minimal-ui', 'fullscreen'].some(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; });
+      } catch (e) { return false; }
+    }
+    function installedHere() { return installed() || ls('rd_inst_done') === '1'; }      // or installed from this browser
+    function quiet() { return ls('rd_inst_never') === '1' || Number(ls('rd_inst_snooze') || 0) > Date.now(); }
+    // what this device can do: 'native' (the browser's install dialog), 'ios', 'inapp', 'mac', or '' (nothing to offer)
+    function kind() {
+      if (inApp) return 'inapp';
+      if (iOS) return 'ios';                                     // iPhone and iPad never offer the install dialog
+      if (window.__bip) return 'native';
+      if (macSafari) return 'mac';
+      return '';
+    }
+    function k(icon, text) { return '<span class="is-k">' + icon + esc(text) + '</span>'; }
+    // the steps for each browser (the sheet)
+    function steps(which) {
+      if (which === 'ios') {
+        var where = iosChrome ? 'at the right of the address bar' : iosOther ? 'in the browser&rsquo;s menu' : iPad ? 'at the top of Safari' : 'at the bottom of Safari (on newer iPhones, tap &middot;&middot;&middot; first)';
+        return { title: 'Add RD Booking to your Home Screen', sub: 'It opens full screen, like an app.',
+          steps: ['Tap ' + k(ICON_SHARE, 'Share') + ' ' + where, 'Scroll and tap ' + k(ICON_ADD, 'Add to Home Screen'), 'Tap <b>Add</b> at the top right'],
+          hint: iosOther ? '' : (iPad || iosChrome) ? 'up' : 'down' };
+      }
+      if (which === 'inapp') return { title: iOS ? 'Open in Safari to install' : 'Open in Chrome to install', sub: 'This page opened inside ' + esc(appName) + ', which cannot install apps.',
+        steps: ['Tap the <b>&middot;&middot;&middot;</b> or <b>&#8942;</b> menu of ' + esc(appName), 'Choose <b>' + (iOS ? 'Open in Safari' : 'Open in Chrome') + '</b> (or <b>Open in browser</b>)', iOS ? 'Then add it to your Home Screen from Safari' : 'Then tap <b>Install app</b> there'],
+        copy: true };
+      if (which === 'mac') return { title: 'Add RD Booking to your Dock', sub: 'It opens in its own window, like an app (macOS Sonoma or later).',
+        steps: ['In the menu bar, choose <b>File</b> &rsaquo; <b>Add to Dock</b>', 'Click <b>Add</b>'] };
+      if (android) return { title: 'Install RD Booking', sub: 'Put it on your home screen. It opens full screen, like an app.',
+        steps: ['Open the browser menu: <b>&#8942;</b> at the top right (Samsung Internet: <b>&#8801;</b> at the bottom)', 'Tap <b>Install app</b> or <b>Add to Home screen</b>', 'Tap <b>Install</b> (or <b>Add</b>)'] };
+      if (firefoxPc) return { title: 'Install RD Booking', sub: 'Firefox on computers cannot install web apps.',
+        steps: ['Open <b>rdbookingms.com</b> in <b>Chrome</b> or <b>Edge</b>', 'Click the install icon at the right of the address bar', 'Click <b>Install</b>'] };
+      return { title: 'Install RD Booking', sub: 'It opens in its own window, with a desktop icon.',
+        steps: ['Click the install icon at the right of the address bar, or open the browser menu (<b>&#8942;</b> or <b>&middot;&middot;&middot;</b>)', 'Chrome: <b>Cast, save and share</b> &rsaquo; <b>Install page</b>. Edge: <b>Apps</b> &rsaquo; <b>Install this site as an app</b>', 'Click <b>Install</b>'] };
+    }
+    function openSheet(which, auto) {
+      var s = steps(which); autoOpen = !!auto;
+      $('instShTitle').textContent = s.title; $('instShSub').innerHTML = s.sub;
+      $('instSteps').innerHTML = s.steps.map(function (t, i) { return '<li><span class="is-n">' + (i + 1) + '</span><span>' + t + '</span></li>'; }).join('');
+      $('instShNote').hidden = true;
+      var hint = iOS ? s.hint : '';                              // the arrow only on the iPhone or iPad itself
+      $('instHintUp').hidden = hint !== 'up'; $('instHintDown').hidden = hint !== 'down';
+      $('instHintUp').innerHTML = '<span>&#8593;</span> ' + (iosChrome ? 'Share is up here' : 'Share is up at the top');
+      $('instHintDown').innerHTML = '<span>&#8595;</span> Share is down here';
+      $('btnInstShNever').style.display = auto ? '' : 'none';
+      $('btnInstShOk').textContent = s.copy ? 'Copy link' : 'Got it';
+      $('btnInstShOk').setAttribute('data-copy', s.copy ? '1' : '');
+      try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}   // no keyboard over the steps
+      $('instBg').style.display = 'flex';
+    }
+    function closeSheet(snooze) { $('instBg').style.display = 'none'; if (snooze && autoOpen) ls('rd_inst_snooze', String(Date.now() + SNOOZE_DAYS * 864e5)); autoOpen = false; }
+    function hideCard() { $('instCard').hidden = true; }
+    function showCard(which) {
+      var phone = android || iOS || matchMedia('(max-width:959px)').matches;
+      var t = which === 'native' ? ['Install RD Booking', phone ? 'Opens full screen from your home screen, faster.' : 'Its own window and a desktop icon.', 'Install app']
+        : which === 'inapp' ? [iOS ? 'Open in Safari to install' : 'Open in Chrome to install', 'This page opened inside ' + appName + '. Tap ··· or ⋮ and choose ' + (iOS ? 'Open in Safari' : 'Open in Chrome') + ', then install it there.', 'Copy link']
+        : ['Add RD Booking to your Dock', 'In Safari, choose File › Add to Dock.', 'Got it'];
+      $('instIco').innerHTML = which === 'inapp' ? ICON_COMPASS : '<img src="icon-192.png" alt="" width="44" height="44">';
+      $('instTitle').textContent = t[0]; $('instSub').textContent = t[1]; $('btnInstGo').textContent = t[2];
+      $('instCard').setAttribute('data-kind', which); $('instCard').hidden = false;
+    }
+    // the browser's own install dialog (Chrome, Edge); without it, the steps for this browser
+    function install(fromSettings) {
+      var e = window.__bip;
+      if (!e) { openSheet(inApp ? 'inapp' : iOS ? 'ios' : macSafari ? 'mac' : '', false); return; }
+      hideCard();
+      try {
+        e.prompt();
+        (e.userChoice || Promise.resolve({})).then(function (c) {
+          window.__bip = null;                                   // it can be used only once; Chrome offers a new one later
+          if (c && c.outcome === 'accepted') { ls('rd_inst_done', '1'); notify('Installing RD Booking. Open it from your home screen or app list.', 'ok'); }
+          else if (!fromSettings) ls('rd_inst_snooze', String(Date.now() + SNOOZE_DAYS * 864e5));
+          panel();
+        });
+      } catch (err) { openSheet('', false); }
+    }
+    function copyLink(btn) {
+      var url = location.origin + location.pathname, done = function () { var o = btn.textContent; btn.textContent = 'Link copied'; setTimeout(function () { btn.textContent = o; }, 2200); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
+      else window.prompt('Copy this link:', url);
+    }
+    // where the prompt may show by itself: the PIN screen or the Dashboard, nothing on top
+    function goodMoment() {
+      if (typeof PROVIDER !== 'undefined' && PROVIDER) return false;
+      if (!$('storeNote').hidden) return false;
+      if (isShown_($('loadBlock')) || isShown_($('licScreen'))) return false;
+      if (!(isShown_($('pinScreen')) || isShown_($('menuScreen')))) return false;
+      return !topPopup_() && !isShown_($('instBg'));
+    }
+    function check() {
+      timer = null;
+      if (installedHere() || quiet()) return;
+      if (isShown_($('loadBlock'))) { timer = setTimeout(check, 1500); return; }   // still loading: look again shortly
+      if (!goodMoment()) return;
+      var w = kind(); if (!w) return;
+      if (w === 'ios') openSheet('ios', true); else showCard(w);
+    }
+    // called when the screen changes: hide the card away from the PIN screen and Dashboard, look again a little later
+    function later() {
+      if (!$('instCard').hidden && !goodMoment()) hideCard();
+      clearTimeout(timer); timer = setTimeout(check, 1500);
+    }
+    // Admin Settings > Business > Install the app
+    function panel() {
+      var inst = installed(), here = !inst && ls('rd_inst_done') === '1';
+      $('instPanelOk').hidden = !(inst || here);
+      $('instPanelOkTxt').textContent = inst ? 'Installed on this device. You are using the installed app.' : 'Installed from this browser. Open it from your home screen or app list.';
+      $('instPanelBtns').style.display = inst || (here && !window.__bip) ? 'none' : '';
+      $('btnInstPanel').textContent = window.__bip ? 'Install app' : inApp ? 'How to install' : 'Show install steps';
+      $('lnkInstIos').style.display = inst || iOS ? 'none' : '';
+    }
+    $('btnInstGo').addEventListener('click', function () {
+      var w = $('instCard').getAttribute('data-kind');
+      if (w === 'native') install(false);
+      else if (w === 'inapp') copyLink(this);
+      else { hideCard(); ls('rd_inst_snooze', String(Date.now() + SNOOZE_DAYS * 864e5)); }
+    });
+    function notNow() { hideCard(); ls('rd_inst_snooze', String(Date.now() + SNOOZE_DAYS * 864e5)); }
+    $('btnInstNo').addEventListener('click', notNow);
+    $('btnInstX').addEventListener('click', notNow);
+    $('btnInstShX').addEventListener('click', function () { closeSheet(true); });
+    $('btnInstShOk').addEventListener('click', function () { if (this.getAttribute('data-copy')) { copyLink(this); return; } closeSheet(true); });
+    $('btnInstShNever').addEventListener('click', function () { ls('rd_inst_never', '1'); closeSheet(false); });
+    $('btnInstPanel').addEventListener('click', function () { install(true); });
+    $('lnkInstIos').addEventListener('click', function () { openSheet('ios', false); });
+    $('menuFoot').addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('[data-inst]') : null; if (!a) return;
+      e.preventDefault(); install(true);
+    });
+    document.addEventListener('rd-bip', function () { panel(); later(); });
+    document.addEventListener('rd-installed', function () { hideCard(); closeSheet(false); panel(); });
+    try { matchMedia('(display-mode: standalone)').addEventListener('change', function () { hideCard(); panel(); }); } catch (e) {}
+    panel();
+    return { later: later, panel: panel, installed: installed, footLink: function () { return !installed() && !firefoxPc; } };
   })();
   $('lnkLicDemo').addEventListener('click', function(){ regOpenedAt = Date.now(); licMode = 'reg'; licMsg(''); $('licRenew').innerHTML = ''; licGate(activateState_()); loadSignupInfo(); $('regName').focus(); });
   $('lnkLicHaveKey').addEventListener('click', function(){ licMode = ''; licMsg(''); $('licRenew').innerHTML = ''; licGate(activateState_()); $('licKey').focus(); });
@@ -5026,7 +5191,7 @@
   var BACK_CLOSERS = { modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
     prevBg: 'btnPrevClose', cancelBg: 'btnCancelNo', payBg: 'btnPayX', resLimBg: 'btnResLimNo', delResBg: 'btnDelResNo', exBg: 'btnExCancel',
     exPhBg: 'btnExPhClose', exDelBg: 'btnExDelNo', delBkBg: 'btnDelBkNo', alBg: 'btnAlClose', stlBg: 'btnStlNo', subBg: 'btnSubX',
-    leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX' };
+    leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX', instBg: 'btnInstShX' };
   function isShown_(el) { return !!el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'; }
 
   /* ---------- swipe down to close (update 45; Modern interface, phones) ----------

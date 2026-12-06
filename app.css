@@ -896,6 +896,66 @@
   html.dark .legal-foot { border-top-color:#334155 !important; }
   /* anti-spam field: people never see it, form-filling robots do */
   .hp-trap { position:absolute !important; left:-10000px !important; top:auto; width:1px; height:1px; overflow:hidden; }
+
+  /* ---------- UPDATE 48: install as an app (both interfaces) ---------- */
+  /* the install card: Android and computers (Chrome, Edge), in-app browsers (open in Safari/Chrome), Mac Safari (Add to Dock) */
+  .inst-card { position:fixed; z-index:45; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); max-width:440px; margin:0 auto;
+    padding:12px 12px 10px 14px; background:#ffffff; color:#17333a; border:1px solid #cbd9dc; border-radius:16px; box-shadow:0 12px 32px rgba(15,23,42,.2);
+    font-size:13px; line-height:1.45; animation:instUp .28s cubic-bezier(.2,.8,.2,1) both; }
+  .inst-card[hidden] { display:none; }
+  @keyframes instUp { from { transform:translateY(16px); opacity:0; } to { transform:none; opacity:1; } }
+  .inst-card .ic-top { display:flex; gap:12px; align-items:flex-start; }
+  .inst-card .ic-ico { width:44px; height:44px; flex:0 0 auto; border-radius:11px; display:flex; align-items:center; justify-content:center; background:#e6f4f2; color:#0F766E; overflow:hidden; }
+  .inst-card .ic-ico img { width:44px; height:44px; display:block; }
+  .inst-card .ic-ico svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .inst-card .ic-txt { flex:1; min-width:0; padding-top:2px; }
+  .inst-card .ic-txt b { display:block; font-size:14.5px; }
+  .inst-card .ic-txt span { color:#5b6f75; font-size:12.5px; }
+  .inst-card .ic-x { flex:0 0 auto; width:44px; height:44px; margin:-8px -8px 0 0; border:0; background:none; color:#64748b; font-size:22px; line-height:1; cursor:pointer; border-radius:10px; }
+  .inst-card .ic-btns { display:flex; gap:8px; justify-content:flex-end; margin-top:8px; }
+  .inst-card .ic-btns button, .inst-sheet .is-btns button { min-height:44px; padding:0 16px; border-radius:10px; font-weight:700; font-size:14px; cursor:pointer; }
+  .inst-card .ic-no, .inst-sheet .is-no { border:0; background:none; color:#475569; }
+  .inst-card .ic-go, .inst-sheet .is-go { border:1px solid #0F766E; background:#0F766E; color:#ffffff; }
+  html.has-nav .inst-card { bottom:calc(var(--nav-h, 0px) + env(safe-area-inset-bottom) + 10px); }
+  @media (min-width:960px) {
+    .inst-card { left:auto; right:16px; bottom:16px; width:340px; max-width:340px; margin:0; }
+    html.has-nav .inst-card { bottom:16px; }
+  }
+  /* the install steps (iPhone and iPad, and the manual steps from Settings) */
+  .inst-sheet { max-width:430px; }
+  .inst-sheet .is-head { display:flex; gap:10px; align-items:flex-start; }
+  #instBg .is-head h3 { flex:1; margin:0; font-size:17px; color:#0F172A; }
+  .inst-sheet .is-x { width:44px; height:44px; margin:-10px -10px 0 0; border:0; background:none; color:#64748b; font-size:22px; line-height:1; cursor:pointer; border-radius:10px; }
+  .inst-sheet .is-sub { margin:2px 0 4px; color:#5b6f75; font-size:13px; }
+  .inst-sheet ol { list-style:none; margin:8px 0 0; padding:0; }
+  .inst-sheet li { display:flex; gap:10px; align-items:center; padding:8px 0; font-size:14px; line-height:1.45; }
+  .inst-sheet li + li { border-top:1px solid #eef2f4; }
+  .inst-sheet .is-n { width:26px; height:26px; flex:0 0 auto; border-radius:50%; background:#e6f4f2; color:#0F766E; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center; }
+  .inst-sheet .is-k { display:inline-flex; align-items:center; gap:4px; padding:1px 7px; border:1px solid #cbd5e1; border-radius:7px; background:#f8fafc; font-weight:700; white-space:nowrap; }
+  .inst-sheet .is-k svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .inst-sheet .is-note { margin:8px 0 0; color:#5b6f75; font-size:12.5px; }
+  .inst-sheet .is-btns { display:flex; gap:8px; margin-top:14px; }
+  .inst-sheet .is-btns button { flex:1; }
+  .inst-sheet .is-hint { text-align:center; color:#0F766E; font-weight:700; font-size:13px; margin-top:10px; }
+  .inst-sheet .is-hint.up { margin:0 0 8px; }
+  .inst-sheet .is-hint span { display:inline-block; animation:instNudge 1.2s ease-in-out infinite alternate; }
+  .inst-sheet .is-hint.up span { animation-name:instNudgeUp; }
+  @keyframes instNudge { from { transform:translateY(0); } to { transform:translateY(4px); } }
+  @keyframes instNudgeUp { from { transform:translateY(0); } to { transform:translateY(-4px); } }
+  @media (prefers-reduced-motion:reduce) { .inst-card, .inst-sheet .is-hint span { animation:none; } }
+  /* Admin Settings > Business > Install the app */
+  .inst-ok { display:flex; gap:8px; align-items:center; color:#166534; font-weight:700; font-size:14px; margin-top:4px; }
+  .inst-panel-link { background:none; border:0; padding:10px 0; min-height:44px; color:#0b6d79; font-weight:700; font-size:13.5px; cursor:pointer; text-decoration:underline; }
+  html.dark .inst-card { background:#1E293B !important; color:#F1F5F9 !important; border-color:#334155 !important; box-shadow:0 12px 32px rgba(0,0,0,.5) !important; }
+  html.dark .inst-card .ic-txt span, html.dark .inst-sheet .is-sub, html.dark .inst-sheet .is-note { color:#a3b3c2 !important; }
+  html.dark .inst-card .ic-ico, html.dark .inst-sheet .is-n { background:#134e4a !important; color:#5EEAD4 !important; }
+  html.dark .inst-card .ic-no, html.dark .inst-sheet .is-no, html.dark .inst-card .ic-x, html.dark .inst-sheet .is-x { color:#cbd5e1 !important; background:none !important; }
+  html.dark .inst-card .ic-go, html.dark .inst-sheet .is-go { background:#0F766E !important; border-color:#0F766E !important; color:#ffffff !important; }
+  html.dark .inst-sheet li + li { border-top-color:#334155 !important; }
+  html.dark .inst-sheet .is-k { background:#0f172a !important; border-color:#475569 !important; color:#F1F5F9 !important; }
+  html.dark .inst-sheet .is-hint, html.dark .inst-panel-link { color:#5EEAD4 !important; }
+  html.dark .inst-ok { color:#86efac !important; }
+  html.dark #instBg .is-head h3 { color:#F1F5F9 !important; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================
