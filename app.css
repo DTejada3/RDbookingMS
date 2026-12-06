@@ -327,6 +327,7 @@
   .bar { height:9px; background:#e6eef0; border-radius:5px; min-width:60px; }
   .bar i { display:block; height:100%; border-radius:5px; background:#2e9e4f; }
   .bar i.pay { background:#d9534f; }
+  .bar i.occ { background:#0f9aa8; }      /* update 40: occupancy */
   .medal { display:inline-block; min-width:26px; text-align:center; font-weight:800; border-radius:12px; padding:1px 7px; background:#e6eef0; }
   .medal.m1 { background:#ffd84d; } .medal.m2 { background:#d7dde0; } .medal.m3 { background:#e8b48a; }
   .rnote { margin-top:16px; font-size:11.5px; color:#5b6f75; line-height:1.5; border-top:1px solid #d5e3e6; padding-top:8px; }

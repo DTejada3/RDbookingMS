@@ -3415,6 +3415,28 @@
     return h + '</div>';
   }
 
+  /* ---------- update 40: occupancy (days booked out of the days in the period, per resort and per day of the week) ---------- */
+  var DOW_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function occupancyHTML(o, kpi) {
+    function bar(p) { return '<div class="bar"><i class="occ" style="width:' + Math.max(0, Math.min(100, p)) + '%"></i></div>'; }
+    var unitWord = o.units === 1 ? 'days' : 'resort-days';
+    var h = '<div class="rsec"><h4>Occupancy</h4><div class="kpis">' +
+      kpi('', 'Occupancy', o.pct + '%', o.booked + ' of ' + o.avail + ' ' + unitWord + ' booked') +
+      kpi('', 'Busiest day', o.busiest < 0 ? '-' : DOW_NAMES[o.busiest], o.busiest < 0 ? 'No stays in this period' : o.dow[o.busiest].pct + '% booked') +
+      kpi('', 'Quietest day', o.quietest < 0 ? '-' : DOW_NAMES[o.quietest], o.quietest < 0 ? 'Not enough stays to compare' : o.dow[o.quietest].pct + '% booked: a good day for promos') +
+      '</div></div>';
+    var bDow = '<h4>Occupancy by day of the week</h4><table class="rt"><tr><th>Day</th><th class="r">Booked</th><th class="r">Occupancy</th><th style="width:34%"></th></tr>';
+    [1, 2, 3, 4, 5, 6, 0].forEach(function(i){ var x = o.dow[i]; bDow += '<tr><td>' + DOW_NAMES[i] + '</td><td class="r">' + x.booked + ' of ' + x.avail + '</td><td class="r">' + x.pct + '%</td><td>' + bar(x.pct) + '</td></tr>'; });
+    bDow += '</table>';
+    var bRes = '';
+    if (o.resorts.length > 1) {
+      bRes = '<h4>Occupancy by resort</h4><table class="rt"><tr><th>Resort</th><th class="r">Booked days</th><th class="r">Occupancy</th><th style="width:34%"></th></tr>';
+      o.resorts.forEach(function(r){ bRes += '<tr><td>' + esc(r.resort) + '</td><td class="r">' + r.booked + ' of ' + r.days + '</td><td class="r">' + r.pct + '%</td><td>' + bar(r.pct) + '</td></tr>'; });
+      bRes += '<tr class="tot"><td>All resorts</td><td class="r">' + o.booked + ' of ' + o.avail + '</td><td class="r">' + o.pct + '%</td><td></td></tr></table>';
+    }
+    return h + (bRes ? '<div class="rsec cols2"><div>' + bRes + '</div><div>' + bDow + '</div></div>' : '<div class="rsec">' + bDow + '</div>');
+  }
+
   function renderReport(d, f) {
     var T = d.totals, pesoN = pesoE;
     var V = f.view || 'all';
@@ -3536,6 +3558,7 @@
       incBlocks = [bType, bPay, bFees, bCancel];
     }
     h += pair(incBlocks);
+    if (showInc && d.occupancy) h += occupancyHTML(d.occupancy, kpi);      // update 40
 
     // ---- expense blocks ----
     if (showExp) {
@@ -3564,6 +3587,7 @@
     if (showRoi) h += roiHTML(d, f);
 
     var notes = [];
+    if (showInc && d.occupancy) notes.push('Occupancy counts a day as booked when a stay uses it: from the check-in date up to the day before the check-out date, and at least the check-in date. Each resort counts as one unit, stay dates are used whatever the report basis, canceled bookings are left out, and days still ahead in the period count as open until they are booked.');
     if (showInc) notes.push('Income is the booking fee plus additional fees plus any extra charges logged after the stay, for active bookings (canceled bookings are excluded). The refundable security deposit is not counted.');
     if (showExp) notes.push('Expenses are the agent pay on referred bookings plus the expenses recorded under Resort Expenses, which are counted by the date they were paid.');
     if (showNet) notes.push('Net income is income minus all expenses.');
