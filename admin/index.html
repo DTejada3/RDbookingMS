@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script src="google-gate.js?v=9df5b2ca12"></script>
 <script src="install.js?v=6e2881fd88" defer></script>
-<script src="../gas-bridge.js?v=fd3a78ecf0"></script>
+<script src="../gas-bridge.js?v=0571e91bfe"></script>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
@@ -865,9 +865,17 @@
         if (done) done(v);
       })
       .withFailureHandler(function (e) { busy(false); var m = (e && e.message) || String(e); if (msgId) $(msgId).textContent = m; else toast(m, true); });
+    if (name === 'adminGetAll' && !(args && args.length)) args = [qrMem().id];      // update 5: the server skips a QR picture this page already has
     r.adminCall(TOKEN, name, args || []);
   }
+  // update 5: the payment QR picture is kept on this device (it is not secret: clients see it when they renew)
+  function qrMem() { try { return JSON.parse(localStorage.getItem('rdla_qr') || 'null') || {}; } catch (e) { return {}; } }
   function load(v) {
+    var cq = v && v.config;
+    if (cq) {
+      if (cq.qrKept) { var m = qrMem(); cq.qr = m.id === cq.qrFileId ? m.d : ''; }
+      else { try { if (cq.qr && cq.qrFileId) localStorage.setItem('rdla_qr', JSON.stringify({ id: cq.qrFileId, d: cq.qr })); else localStorage.removeItem('rdla_qr'); } catch (e) {} }
+    }
     S = v;
     $('me').textContent = (v.me ? 'Signed in as ' + v.me + '  |  ' : '') + 'Today: ' + nice(v.today);
     $('lgBg').style.display = 'none'; $('app').style.display = '';

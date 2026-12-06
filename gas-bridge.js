@@ -35,6 +35,31 @@
     return err;
   }
 
+  // Update 49: round-trip timings, only on pages that set window.RD_TIMING (the Booking App). Each call's time on this
+  // device and the server's own time (o.ms) are queued; once 5 are waiting they ride along with the next call as "ct",
+  // and the rest are sent when the page is hidden. showPerfLog prints them as "SEEN BY THE APP".
+  var CT = [];
+  var EXEC_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
+  function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function ctPush(row) { if (!window.RD_TIMING) return; CT.push(row); if (CT.length > 60) CT.splice(0, CT.length - 60); }
+  function ctTake(all) {
+    if (!window.RD_TIMING || !CT.length || (!all && CT.length < 5)) return null;
+    return CT.splice(0, 30);
+  }
+  function ctFlush() {
+    var ct = ctTake(true);
+    if (!ct || !EXEC_RE.test(API)) return;
+    try {
+      fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true, credentials: 'omit', cache: 'no-store',
+        body: JSON.stringify({ fn: 'noteTimings', args: [], undef: [], ct: ct }) }).catch(function () {});
+    } catch (e) {}
+  }
+  /** A moment in the app (e.g. '@open:dashboard'), measured by the page itself, in milliseconds. */
+  window.RD_TIMING_MARK = function (label, ms) {
+    if (typeof ms === 'number' && isFinite(ms) && ms >= 0) ctPush([String(label), Math.round(ms), -1]);
+  };
+  try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') ctFlush(); }); } catch (e) {}
+
   function call(name, args, h, retried) {
     var gate = window.RD_AUTH_GATE;
     if (gate && !gate.ready()) { gate.wait(function () { call(name, args, h, retried); }); return; }
@@ -48,9 +73,10 @@
     }
     var undef = [];
     for (var i = 0; i < args.length; i++) if (args[i] === undefined) undef.push(i);
-    var body;
-    try { body = JSON.stringify({ fn: name, args: args, undef: undef, idToken: gate ? gate.token() : undefined }); }
-    catch (e) { fail(makeError('Could not send this request: ' + e.message)); return; }
+    var body, ct = ctTake(false);
+    try { body = JSON.stringify({ fn: name, args: args, undef: undef, idToken: gate ? gate.token() : undefined, ct: ct || undefined }); }
+    catch (e) { if (ct) CT = ct.concat(CT); fail(makeError('Could not send this request: ' + e.message)); return; }
+    var t0 = nowMs();
 
     fetch(API, {
       method: 'POST',
@@ -71,6 +97,7 @@
         }
         throw makeError('Unexpected answer from the booking server (HTTP ' + r.status + '). Please try again.', 'ServerError');
       }
+      if (/^[A-Za-z]\w*$/.test(name)) ctPush([name, Math.round(nowMs() - t0), typeof o.ms === 'number' ? o.ms : -1]);
       if (o.ok) { if (h.ok) later(function (v) { h.ok(v, h.user); }, o.result); }
       else if (gate && !retried && (o.name === 'GoogleSignInRequired' || o.name === 'NotOwner')) {
         gate.needed(o.error, o.name);                              // show the sign-in again, then repeat this call once

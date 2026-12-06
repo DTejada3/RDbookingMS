@@ -18,7 +18,7 @@
 <meta name="twitter:description" content="Online resort bookings, confirmations, availability calendar, expenses and financial reports.">
 <meta name="twitter:image" content="https://rdbookingms.com/og-image.jpg">
 <script src="config.js"></script>
-<script src="gas-bridge.js?v=fd3a78ecf0"></script>
+<script src="gas-bridge.js?v=0571e91bfe"></script>
 <script src="analytics.js" defer></script>
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
@@ -351,6 +351,7 @@
    * Chrome and Edge offer to install the app with a "beforeinstallprompt" event, which can come before the main
    * program has started, so it is kept here for the Install app button (the Install part of the main script). */
   window.__bip = null;
+  window.RD_TIMING = true;      // update 49: the website's server bridge measures each server call; showPerfLog shows it as "SEEN BY THE APP"
   addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault(); window.__bip = e;
     try { localStorage.removeItem('rd_inst_done'); } catch (x) {}          // offered again: it is not installed (any more)
@@ -1424,7 +1425,7 @@
   </div>
 </div>
 
-<script src="app.js?v=806a5ff030"></script>
+<script src="app.js?v=1674aaf0da"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

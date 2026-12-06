@@ -1968,6 +1968,21 @@
     return data;
   }
 
+  /* ---------- update 49: timings and the refresh after a save ----------
+   * tnow_/tmark_ record app moments (time to the PIN screen, to the Dashboard, Unlock to Dashboard, Save press to Saved).
+   * The website's server bridge sends them to the server with the call timings (window.RD_TIMING_MARK). */
+  var TM_ = { pin: false, dash: false, unlockAt: 0 };
+  function tnow_() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function tmark_(label, ms) { try { if (window.RD_TIMING_MARK) window.RD_TIMING_MARK(label, ms); } catch (e) {} }
+  // "Saved" no longer waits for the lists (about 1 s): the Dashboard, Upcoming list and agents refresh in one background call.
+  function refreshAfterSave_() {
+    if (!(window.google && google.script) || !TOKEN) return;
+    var token = TOKEN, fallback = function(){ if (token !== TOKEN) return; dashLoadedAt = 0; loadUpcoming(); loadMarketers(); };
+    google.script.run.withSuccessHandler(function(r){ if (token !== TOKEN) return; if (r) applyBookingRefresh(r); else fallback(); })
+      .withFailureHandler(function(e){ if (token !== TOKEN || authFail(e)) return; fallback(); })
+      .getBookingRefresh(token);
+  }
+
   function saveFlow(withReceipt) {
     if (saving) return;
     var missing = validate();
@@ -1976,7 +1991,7 @@
     if (conflictBlocks_()) { markMissing(['checkIn', 'checkOut']); setStatus(CONFLICT_MSG, 'err'); return; }
 
     saving = true; $('btnDownload').disabled = true; $('btnSaveRecord').disabled = true; setStatus('Saving to sheet...');
-    var session = TOKEN, data = collectData($('invoiceNo').value.trim() === savedInvoice && savedInvoice !== '');
+    var tSave = tnow_(), session = TOKEN, data = collectData($('invoiceNo').value.trim() === savedInvoice && savedInvoice !== '');
     var done = function(msg, cls){ if (TOKEN !== session) return; saving = false; $('btnDownload').disabled = false; $('btnSaveRecord').disabled = false; syncSaveLock_(); setStatus(msg, cls); };
 
     proofThen_(function(){ if (TOKEN !== session) return; applyProof_(data); setStatus('Saving to sheet...');
@@ -1991,8 +2006,7 @@
           $('invoiceNo').value = res.invoiceNo; update();
           showInvNotice('Invoice No. ' + old + ' already exists. A new random invoice number (' + res.invoiceNo + ') was generated and used.');
         }
-        if (res.refresh) applyBookingRefresh(res.refresh);
-        else { dashLoadedAt = 0; loadUpcoming(); loadMarketers(); }
+        tmark_('@save', tnow_() - tSave); refreshAfterSave_();
         var inv = res.invoiceNo, extra = res.renamed ? ' (the invoice number you entered already existed, so ' + inv + ' was used)' : '';
         // after a successful save the form goes back to a fresh booking
         var finish = function(msg){ if (TOKEN !== session) return; saving = false; $('btnDownload').disabled = false; $('btnSaveRecord').disabled = false; newBooking(); setStatus(msg, 'ok'); };
@@ -2007,7 +2021,7 @@
         if (/overlap/i.test(e.message)) { markMissing(['checkIn', 'checkOut']); loadUpcoming(); }     // someone else booked these dates first
         done('Could not save: ' + e.message, 'err');
       })
-      .saveBooking(TOKEN, data, true);
+      .saveBooking(TOKEN, data, false);
     });
   }
 
@@ -2167,7 +2181,7 @@
     if (conflictBlocks_()) { $('editBg').style.display = 'none'; markMissing(['checkIn', 'checkOut']); setStatus(CONFLICT_MSG, 'err'); return; }
     if (editing.closed && !editing.code) { $('editBg').style.display = 'none'; editing.generate = !!generate; sendClosedCode(false); return; }
     saving = true; setEditBusy(true); setStatus('Saving changes...'); setBusy($('btnClOtpGo'), true, 'Saving...');
-    var session = TOKEN, inv = editing.invoiceNo, closed = !!editing.closed, data = collectData(true);
+    var tSave = tnow_(), session = TOKEN, inv = editing.invoiceNo, closed = !!editing.closed, data = collectData(true);
     if (closed) { data.closedEdit = true; data.closedCode = editing.code; }
     var finish = function(msg, cls, reset) {
       if (TOKEN !== session) return;
@@ -2188,8 +2202,7 @@
           $('clOtpBg').style.display = 'flex'; $('clOtpCode').focus(); return;
         }
         if (closed) inv += ' (closed again, settled)';
-        if (res.refresh) applyBookingRefresh(res.refresh);
-        else { dashLoadedAt = 0; loadUpcoming(); loadMarketers(); }
+        tmark_(closed ? '@save:closed' : '@save:edit', tnow_() - tSave); refreshAfterSave_();
         if (!generate) { finish('Changes to ' + inv + ' were saved.', 'ok', true); return; }
         setStatus('Saved. Creating new confirmation image...');
         downloadImage()
@@ -2197,7 +2210,7 @@
           .catch(function(e){ finish('Saved, but image failed: ' + e.message, 'err', false); });
       })
       .withFailureHandler(function(e){ if (TOKEN !== session || authFail(e)) return; if (/overlap/i.test(e.message)) { markMissing(['checkIn', 'checkOut']); loadUpcoming(); } finish('Could not save: ' + e.message, 'err', false); })
-      .saveBooking(TOKEN, data, true);
+      .saveBooking(TOKEN, data, false);
     });
   }
 
@@ -2652,6 +2665,8 @@
     applyConfig(bundle.config);
     fees = bundle.fees || []; renderFeeList(currentFees(),detailOf(domRows())); update(); fitPreview();
     applyBookingRefresh(bundle); sessionLoading = false; renderBanner(); menuNote('');
+    if (TM_.unlockAt) { tmark_('@unlock:dashboard', tnow_() - TM_.unlockAt); TM_.unlockAt = 0; TM_.dash = true; }      // update 49
+    else if (!TM_.dash) { TM_.dash = true; tmark_('@open:dashboard', tnow_()); }
     if (CFG && CFG.setupWizard === true && !PROVIDER) openWizard();      // first sign-in of a new business
   }
   function refreshDash() {
@@ -3869,6 +3884,7 @@
     pinState('enter'); if (msg) pinMsg(msg, 'err');
     loadPinCalendar();
     if (Install) Install.later();                                   // update 48
+    if (!TM_.pin) { TM_.pin = true; TM_.dash = true; tmark_('@open:pin', tnow_()); }     // update 49 (a later Dashboard is an unlock)
   }
   function lockApp(msg, deferPin) {
     if (editing && editing.closed && !editing.done && TOKEN) { editing.done = true; releaseReopen_(editing.invoiceNo); }
@@ -3946,7 +3962,7 @@
     if (TOKEN || pcLoading || pinChecking || $('btnUnlock').disabled || $('pinScreen').style.display === 'none' || $('pin_enter').style.display === 'none') return;
     var pin = $('pinEnter').value;
     if (!/^\d{6}$/.test(pin)) { pinMsg('Enter your 6-digit PIN.', 'err'); return; }
-    pinChecking = true; syncPinEntry();
+    pinChecking = true; syncPinEntry(); TM_.unlockAt = tnow_();
     var attempt = ++pinAttemptSeq, key = LKEY;
     setBusy($('btnUnlock'), true, 'Checking...');
     RUN
