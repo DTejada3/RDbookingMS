@@ -110,36 +110,42 @@
            '<text x="60" y="73" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="40" fill="#fff">' + esc(ini) + '</text></svg>';
   }
 
-  // ----- Modern layout (photo background, big colored header) -----
+  // ----- Modern layout (update 54): glossy 3:4 voucher over the resort's background photo (faded), main-color banner,
+  // frosted cards with accent top borders, main-color label cells in the details table. Uses the Modern 1 palette
+  // (m1Theme_), lettering (m1Gloss_), logo (m1Logo_) and 3:4 fit (m1Fit_). -----
+  function isMx_(cfg) { return !!cfg && cfg.style !== 'Classic' && cfg.style !== 'Modern 1'; }
   function modernHTML(cfg) {
-    var L = cfg.labels, c1 = cfg.c1, c2 = cfg.c2, bg = bgSrcOf(cfg);
-    var tint = mixHex(c1, .86), accent = c1;
-    var contactL = (cfg.contactPerson ? '<b>' + esc(cfg.contactPerson) + '</b><br>' : '') + esc(cfg.phone);
-    var contactR = (cfg.address ? esc(cfg.address) + '<br>' : '') + (cfg.web ? '<span style="color:' + accent + ';font-weight:600">' + esc(cfg.web) + '</span>' : '');
-    var terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
+    var T = m1Theme_(cfg), L = cfg.labels || {}, bg = bgSrcOf(cfg), terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
+    var top = ';border-top-color:' + T.S;
+    var kv = function(label, key){ return '<div class="kv"><span class="k">' + esc(label) + ':</span><span class="v" id="p_' + key + '"></span></div>'; };
+    var contactL = (cfg.contactPerson ? '<b>' + esc(cfg.contactPerson) + '</b><br>' : '') + esc(cfg.phone || '');
+    var contactR = [cfg.address, cfg.web].filter(Boolean).map(esc).join('<br>');
+    var thanks = String(cfg.thanks || '').trim().toUpperCase();
+    var side = (cfg.deposit ? '<div class="x-card x-dep" style="border-top-color:#c62828"><div class="x-lbl">Security Deposit</div><div>' + esc(cfg.deposit) + '</div></div>' : '') +
+      '<div class="x-card x-box add" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Stxt + '">' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</div><ul class="fee-list" id="p_feeList"></ul></div>' +
+      '<div class="x-card x-box amen" id="p_amenBox" style="display:none;border-top-color:' + T.P + '"><div class="x-lbl" style="color:' + T.P + '">' + esc(cfg.amenTitle || 'INCLUDED AMENITIES') + '</div><ul class="fee-list" id="p_amenList"></ul></div>';
     return '' +
-    (bg ? '<div class="r-bg" style="background-image:url(' + bg + ')"></div>' : '') +
-    '<div class="r-head" style="background:linear-gradient(100deg,' + c1 + ' 0%,' + midHex(c1, c2) + ' 55%,' + c2 + ' 100%)"><div class="r-logo">' + logoHTML(cfg) + '</div><div class="r-title">' + esc(cfg.title || 'RESERVATION CONFIRMATION') + '</div></div>' +
-    '<div class="r-body">' +
-      '<div class="r-contact"><div><div class="lbl" style="color:' + accent + '">Contact &amp; Address</div>' + contactL + '</div>' +
-      '<div style="text-align:right;padding-top:18px">' + contactR + '</div></div>' +
-      '<hr class="thick">' +
-      '<div class="r-two"><div><div class="r-sec" style="color:' + accent + '">Billed To</div>' +
-        '<div class="kv"><span class="k">Name</span><span class="v" id="p_name"></span></div>' +
-        '<div class="kv"><span class="k">Contact #</span><span class="v" id="p_contact"></span></div>' +
-        '<div class="kv"><span class="k">Address</span><span class="v" id="p_address"></span></div></div>' +
-      '<div><div class="r-sec" style="color:' + accent + '">Invoice</div>' +
-        '<div class="kv"><span class="k">' + esc(L.invoiceNo) + '</span><span class="v" id="p_invoiceNo"></span></div>' +
-        '<div class="kv"><span class="k">Down Payment Date</span><span class="v" id="p_dpDate"></span></div></div></div>' +
-      '<hr class="thick"><div class="r-h2">BOOKING DETAILS</div>' +
-      '<table class="bd booking-details"></table>' +
+    '<div class="x-bg" style="' + (bg ? 'background-image:url(' + bg + ')' : 'opacity:1;background:radial-gradient(120% 70% at 0% 0%,' + rgba(T.S, .22) + ' 0%,' + rgba(T.S, 0) + ' 60%),radial-gradient(120% 70% at 100% 100%,' + rgba(T.P, .14) + ' 0%,' + rgba(T.P, 0) + ' 60%),#f7f6f2') + '"></div>' +
+    '<div class="x-veil"></div>' +
+    '<div class="x-head" style="background:linear-gradient(180deg,' + T.Pl + ' 0%,' + T.P + ' 55%,' + T.Pd + ' 100%);border-bottom:3px solid ' + T.S + '">' + m1Logo_(cfg, T) +
+      '<div class="x-tt">' + m1Gloss_('xtitle', String(cfg.title || 'RESERVATION CONFIRMATION'), T) + '</div></div>' +
+    '<div class="x-body">' +
+      (contactL || contactR ? '<div class="x-card x-contact" style="' + top.slice(1) + '"><div><div class="x-lbl" style="color:' + T.Stxt + '">Contact &amp; Address</div>' + contactL + '</div>' +
+        '<div class="x-r" style="color:' + T.P + '">' + contactR + '</div></div>' : '') +
+      '<div class="x-two">' +
+        '<div class="x-card" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Stxt + '">Billed To</div>' + kv('Name', 'name') + kv('Contact #', 'contact') + kv('Address', 'address') + '</div>' +
+        '<div class="x-card" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Stxt + '">Invoice</div>' + kv(L.invoiceNo || 'Invoice No.', 'invoiceNo') + kv('Down Payment Date', 'dpDate') + '</div>' +
       '</div>' +
-    '<div class="r-foot" style="background:linear-gradient(110deg,' + tintA(c1, .8, .86) + ' 0%,' + tintA(midHex(c1, c2), .8, .86) + ' 50%,' + tintA(c2, .8, .86) + ' 100%)"><div class="r-foot-grid">' +
-      '<div class="r-foot-side">' + (cfg.deposit ? '<div class="deposit"><div class="t">SECURITY DEPOSIT</div><div class="a">' + esc(cfg.deposit) + '</div></div>' : '') +
-      '<div class="yb excl-box"><h4>' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</h4><ul class="fee-list" id="p_feeList"></ul></div>' + amenBox(cfg) + '</div>' +
-      '<div class="r-foot-terms">' + (terms.length ? '<h4>' + esc(cfg.termsHeading || 'Terms and Conditions') + '</h4><ul' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ul>' : '') + '</div></div>' +
-      (cfg.thanks ? '<div class="thanks">' + esc(cfg.thanks) + '</div>' : '') +
-      (notes.length ? '<div class="notes yb"><b>Note:</b><ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
+      '<div class="x-h2" style="color:' + T.P + '">Booking Details</div>' +
+      '<div class="x-tbl" style="border-color:' + T.S + ';--xb:' + rgba(T.S, .5) + '"><table class="bd booking-details"></table></div>' +
+      '<div class="x-grid' + (terms.length ? '' : ' one') + '">' +
+        (terms.length ? '<div class="x-card x-terms" style="' + top.slice(1) + '"><div class="x-th"><div class="x-ic" style="background:linear-gradient(180deg,' + T.Pl + ',' + T.Pd + ');border-color:' + T.S + '">' + m1Icon('clock', T.Son, 17) + '</div>' +
+          '<h4 style="color:' + T.P + '">' + esc(cfg.termsHeading || 'Terms and Conditions') + '</h4></div><ul' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ul></div>' : '') +
+        '<div class="x-side">' + side + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="x-end">' + (thanks ? m1Gloss_('xthanks', thanks, T) : '') +
+      (notes.length ? '<div class="x-notes" style="background:' + T.gloss + ';color:' + T.ink + ';border-color:' + T.Sd + '"><b>Note:</b><ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
     '</div>';
   }
 
@@ -190,7 +196,7 @@
    * so this way the download looks exactly like the screen. Shrinks to fit, then uses two lines. */
   var M1_FONT = '"Playfair Display", Georgia, serif';
   function m1GlossSrc_(text, o) {
-    var size = o.size, min = Math.round(o.size * .62), scale = 3, maxW = o.maxW, lines = [text];
+    var size = o.size, min = o.min || Math.round(o.size * .62), scale = 3, maxW = o.maxW, lines = [text];
     var c = document.createElement('canvas'), g = c.getContext('2d');
     var font = function(s){ g.font = '800 ' + s + 'px ' + M1_FONT; if ('letterSpacing' in g) g.letterSpacing = (o.ls || 0) + 'px'; };
     var wid = function(l){ return g.measureText(l).width; };
@@ -213,17 +219,19 @@
     return {src: c.toDataURL('image/png'), w: w, h: h};
   }
   function m1GlossOpts_(kind, T) {
+    if (kind === 'xtitle') return {maxW: 560, size: 44, min: 36, ls: 1, stops: [[0, m1Mix_(T.S, .55)], [.45, T.S], [.6, darkHex(T.S, .12)], [1, m1Mix_(T.S, .3)]], shadow: 'rgba(0,0,0,.35)'};   // update 54
+    if (kind === 'xthanks') return {maxW: 700, size: 30, ls: 1, stops: [[0, T.Pl], [.5, T.P], [1, T.Pd]], shadow: 'rgba(255,255,255,.85)'};
     return kind === 'title'
       ? {maxW: 720, size: 44, ls: 1, stops: [[0, darkHex(T.S, .05)], [.42, m1Mix_(T.S, .3)], [.55, darkHex(T.S, .22)], [1, darkHex(T.S, .48)]], shadow: rgba(darkHex(T.S, .7), .28)}
       : {maxW: 720, size: 32, ls: 1, stops: [[0, m1Mix_(T.S, .6)], [.45, T.S], [.6, darkHex(T.S, .12)], [1, m1Mix_(T.S, .25)]], shadow: 'rgba(0,0,0,.35)'};
   }
   function m1Gloss_(kind, text, T) {
     var r = m1GlossSrc_(text, m1GlossOpts_(kind, T));
-    return '<img class="' + (kind === 'title' ? 'v-title' : 'v-ty') + '" data-m1g="' + kind + '" src="' + r.src + '" width="' + r.w + '" height="' + r.h + '" alt="' + esc(text) + '">';
+    return '<img class="' + ({title: 'v-title', thanks: 'v-ty', xtitle: 'x-title', xthanks: 'x-ty'})[kind] + '" data-m1g="' + kind + '" src="' + r.src + '" width="' + r.w + '" height="' + r.h + '" alt="' + esc(text) + '">';
   }
   /* Redraws the lettering once the Playfair Display font has loaded (the first drawing may have used Georgia). */
   function m1Ready_(root) {
-    if (!root || !root.classList.contains('m1') || !root.__cfg) return Promise.resolve();
+    if (!root || !(root.classList.contains('m1') || root.classList.contains('mx')) || !root.__cfg) return Promise.resolve();
     var redraw = function(){
       var T = m1Theme_(root.__cfg);
       Array.prototype.forEach.call(root.querySelectorAll('img[data-m1g]'), function(img){
@@ -238,7 +246,7 @@
   }
   /* 3:4 = 800 x 1067. Longer content first loses spacing, then a little text size; past that the voucher grows taller. */
   function m1Fit_(root) {
-    if (!root || !root.classList.contains('m1') || !root.isConnected || !root.offsetHeight) return;
+    if (!root || !(root.classList.contains('m1') || root.classList.contains('mx')) || !root.isConnected || !root.offsetHeight) return;
     var f = 1; root.style.removeProperty('--f'); root.style.removeProperty('--ff');
     while (root.offsetHeight > 1067 && f > .55) { f = Math.round((f - .05) * 100) / 100; root.style.setProperty('--f', f); root.style.setProperty('--ff', Math.max(.86, .6 + .4 * f)); }
   }
@@ -337,14 +345,15 @@
     root.setAttribute('data-resort', cfg.name);
     root.classList.toggle('pansol', cfg.style === 'Classic');
     root.classList.toggle('m1', cfg.style === 'Modern 1');
+    root.classList.toggle('mx', isMx_(cfg));        // update 54: Modern voucher
     root.style.background = cfg.style === 'Classic' ? 'linear-gradient(180deg,' + mixHex(cfg.c1, .92) + ' 0%,#ffffff 45%)' :
-      cfg.style === 'Modern 1' ? 'linear-gradient(180deg,#fdfcf9 0%,#f7f4ee 100%)' : '#fff';
+      cfg.style === 'Modern 1' ? 'linear-gradient(180deg,#fdfcf9 0%,#f7f4ee 100%)' : '#f7f6f2';
     root.innerHTML = cfg.style === 'Classic' ? classicHTML(cfg) : cfg.style === 'Modern 1' ? modern1HTML(cfg) : modernHTML(cfg);
     root.__cfg = cfg;                                  // add-on display mode, used by renderReceiptFees
     renderBookingDetails(root, cfg);
     applyReceiptVisibility(root, cfg);
     root.style.removeProperty('--f'); root.style.removeProperty('--ff');
-    if (cfg.style === 'Modern 1') { root.style.setProperty('--m1-acc', m1Theme_(cfg).Stxt); m1LogoShape_(root); m1Ready_(root); m1FitSoon_(root); }   // update 53
+    if (cfg.style === 'Modern 1' || isMx_(cfg)) { root.style.setProperty('--m1-acc', m1Theme_(cfg).Stxt); m1LogoShape_(root); m1Ready_(root); m1FitSoon_(root); }   // update 53
   }
   /* ---------- booking-details table: fields in the saved order, two per row (see layoutBookingDetails) ---------- */
   var TABLE_LAYOUTS = ['col1','col2','full'];
@@ -401,13 +410,15 @@
     root._customFieldConfig = options;
     if (!table) return;
     var m1 = cfg.style === 'Modern 1', ink = m1 ? table.getAttribute('data-m1-ink') : '';
-    var style = tableStyleKey(cfg.style), defs = detailFieldDefs(cfg), tint = style === 'classic' || m1 ? '' : mixHex(cfg.c1, .86), cells = {}, order = [];
+    var mxT = isMx_(cfg) ? m1Theme_(cfg) : null;      // update 54
+    var style = tableStyleKey(cfg.style), defs = detailFieldDefs(cfg), tint = style === 'classic' || m1 || mxT ? '' : mixHex(cfg.c1, .86), cells = {}, order = [];
     options.tableLayout[style].forEach(function(item){
       var key = item.key, custom = CUSTOM_FIELD_KEYS.indexOf(key) >= 0, def = custom ? [options[key].label, 'v'] : defs[key];
       if (!def) return;
       if (m1 && M1_CARD_KEYS.indexOf(key) >= 0) return;         // Modern 1 shows these in its cards
       var k = document.createElement('td'), v = document.createElement('td');
       k.className = 'k' + (custom ? ' custom-cell' : ''); k.textContent = def[0]; if (tint) k.style.background = tint; if (ink) k.style.color = ink;
+      if (mxT) { k.style.background = 'linear-gradient(180deg,' + mxT.Pl + ',' + mxT.P + ')'; k.style.color = '#ffffff'; }
       v.className = def[1] + (custom ? ' custom-cell' : '');
       if (def[2]) v.innerHTML = def[2]; else v.id = 'p_' + key;
       k.setAttribute('data-detail-key', key); v.setAttribute('data-detail-key', key);
@@ -891,7 +902,7 @@
   function renderReceiptFees(root, rows) {
     var ul = root.querySelector('#p_feeList'); if (!ul) return;
     var cfg = root.__cfg || {}, availedOnly = cfg.addonMode === 'Availed';
-    var T1 = cfg.style === 'Modern 1' ? m1Theme_(cfg) : null, CK = T1 ? m1Check_(T1.Stxt) : CHECK_SVG, CX = T1 ? M1_CROSS : CROSS_SVG, CA = T1 ? m1Check_(T1.P) : CHECK_SVG;   // update 53
+    var T1 = cfg.style === 'Modern 1' || root.classList.contains('mx') ? m1Theme_(cfg) : null, CK = T1 ? m1Check_(T1.Stxt) : CHECK_SVG, CX = T1 ? M1_CROSS : CROSS_SVG, CA = T1 ? m1Check_(T1.P) : CHECK_SVG;   // update 53
     var paid = rows.filter(function(r){ return !isFreeFee(r) && (!availedOnly || r.on); }), free = rows.filter(isFreeFee);
     ul.innerHTML = paid.length ? paid.map(function(r){
       return '<li>' + (r.on ? CK : CX) + '<span>' + esc(feeLabel(r)) + (r.on && r.q > 1 ? ' &times; ' + r.q : '') + '</span></li>';
@@ -1453,7 +1464,7 @@
     return receiptPng_(root, invoiceNo, guestName).then(function(r){ return DL.save(r.blob, r.file); });
   }
   function receiptPng_(root, invoiceNo, guestName) {           // the receipt as a PNG: {blob, file}
-    var session = TOKEN, src = root || $('receipt'), m1 = src.classList.contains('m1');
+    var session = TOKEN, src = root || $('receipt'), m1 = src.classList.contains('m1') || src.classList.contains('mx');
     return m1Ready_(src).then(function(){ return receiptPng2_(src, m1, session, invoiceNo, guestName); });
   }
   function receiptPng2_(root, m1, session, invoiceNo, guestName) {   // update 53: Modern 1 is drawn at 3x (2400 x 3200)
