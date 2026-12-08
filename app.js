@@ -222,8 +222,8 @@
     if (kind === 'xtitle') return {maxW: 560, size: 44, min: 36, ls: 1, stops: [[0, m1Mix_(T.S, .55)], [.45, T.S], [.6, darkHex(T.S, .12)], [1, m1Mix_(T.S, .3)]], shadow: 'rgba(0,0,0,.35)'};   // update 54
     if (kind === 'xthanks') return {maxW: 700, size: 30, ls: 1, stops: [[0, T.Pl], [.5, T.P], [1, T.Pd]], shadow: 'rgba(255,255,255,.85)'};
     return kind === 'title'
-      ? {maxW: 720, size: 44, ls: 1, stops: [[0, darkHex(T.S, .05)], [.42, m1Mix_(T.S, .3)], [.55, darkHex(T.S, .22)], [1, darkHex(T.S, .48)]], shadow: rgba(darkHex(T.S, .7), .28)}
-      : {maxW: 720, size: 32, ls: 1, stops: [[0, m1Mix_(T.S, .6)], [.45, T.S], [.6, darkHex(T.S, .12)], [1, m1Mix_(T.S, .25)]], shadow: 'rgba(0,0,0,.35)'};
+      ? {maxW: 720, size: 44, ls: 1, stops: [[0, T.Pl], [.45, T.P], [1, T.Pd]], shadow: 'rgba(255,255,255,.95)'}            // update 55: deep main color
+      : {maxW: 720, size: 32, ls: 1, stops: [[0, '#FEF3C7'], [.5, '#FDE68A'], [1, '#FCD34D']], shadow: 'rgba(0,0,0,.35)'};      // ivory-gold on the main color
   }
   function m1Gloss_(kind, text, T) {
     var r = m1GlossSrc_(text, m1GlossOpts_(kind, T));
@@ -251,10 +251,10 @@
     while (root.offsetHeight > 1067 && f > .55) { f = Math.round((f - .05) * 100) / 100; root.style.setProperty('--f', f); root.style.setProperty('--ff', Math.max(.86, .6 + .4 * f)); }
   }
   function m1FitSoon_(root) { m1Fit_(root); if (root && !root.isConnected) setTimeout(function(){ m1Fit_(root); }, 0); }
-  function m1Logo_(cfg, T) {
-    var src = logoSrcOf(cfg);
-    if (!src) return '<div class="v-logo">' + m1Emblem_(cfg.headerName || cfg.name, T) + '</div>';
-    return '<div class="v-logo ring" style="background:' + T.gloss + '"><div><img src="' + src + '" alt="' + esc((cfg.name || 'Resort') + ' logo') + '"></div></div>';
+  function m1Logo_(cfg, T, opt) {      // opt (update 55): {center: name-in-the-middle emblem, ring: ring background, inner: inner border color}
+    var src = logoSrcOf(cfg); opt = opt || {};
+    if (!src) return '<div class="v-logo">' + (opt.center ? m1EmblemCenter_ : m1Emblem_)(cfg.headerName || cfg.name, T) + '</div>';
+    return '<div class="v-logo ring" style="background:' + (opt.ring || T.gloss) + '"><div' + (opt.inner ? ' style="border-color:' + opt.inner + '"' : '') + '><img src="' + src + '" alt="' + esc((cfg.name || 'Resort') + ' logo') + '"></div></div>';
   }
   /* A wide logo (for example several logos side by side) is shown whole, not squeezed into the circle. */
   function m1LogoShape_(root) {      // resolves once the logo has loaded and its shape is set (the picture waits for it)
@@ -268,46 +268,72 @@
     });
     root.__m1Logo = {img: img, p: p}; return p;
   }
+  /* Update 55: emblem with the business name in the middle (Modern 1). Main-color disc, accent wreath, ivory name. */
+  function m1EmblemCenter_(name, T) {
+    var words = String(name || '?').trim().toUpperCase().split(/\s+/).filter(Boolean), lines = [], i, best = null;
+    if (words.length <= 1) lines = [words[0] || '?'];
+    else if (words.length === 2) lines = words;
+    else for (i = 1; i < words.length; i++) for (var j = i + 1; j <= words.length; j++) {         // up to three balanced lines
+      var parts = j < words.length ? [words.slice(0, i), words.slice(i, j), words.slice(j)] : [words.slice(0, i), words.slice(i)];
+      parts = parts.map(function(p){ return p.join(' '); });
+      var m = Math.max.apply(null, parts.map(function(p){ return p.length; })) + (parts.length === 3 ? 1.5 : 0);
+      if (!best || m < best.m) best = {m: m, p: parts};
+    }
+    if (best) lines = best.p;
+    var longest = Math.max.apply(null, lines.map(function(l){ return l.length; })), fs = Math.max(7, Math.min(20, Math.floor(74 / (longest * .72))));
+    var lh = fs * 1.15, y0 = 60 - (lines.length - 1) * lh / 2 + fs * .35, leaves = '';
+    for (i = 0; i < 7; i++) [[104 + i * 14, -1], [76 - i * 14, 1]].forEach(function(p){
+      var a = p[0] * Math.PI / 180, x = (60 + 47 * Math.cos(a)).toFixed(1), y = (60 + 47 * Math.sin(a)).toFixed(1);
+      leaves += '<ellipse cx="' + x + '" cy="' + y + '" rx="2.4" ry="5.6" transform="rotate(' + (p[0] + 90 + p[1] * 35) + ' ' + x + ' ' + y + ')" fill="' + T.S + '"/>';
+    });
+    return '<svg width="104" height="104" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="m1ec" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + T.Pl + '"/><stop offset="1" stop-color="' + T.Pd + '"/></linearGradient></defs>' +
+      '<circle cx="60" cy="60" r="58" fill="' + T.P + '"/><circle cx="60" cy="60" r="55" fill="url(#m1ec)" stroke="' + T.S + '" stroke-width="2"/>' + leaves +
+      '<circle cx="60" cy="60" r="40" fill="none" stroke="' + T.S + '" stroke-width="1" opacity=".8"/>' +
+      lines.map(function(l, k){ return '<text x="60" y="' + (y0 + k * lh).toFixed(1) + '" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="' + fs + '" letter-spacing=".4" fill="#FEF3C7">' + esc(l) + '</text>'; }).join('') + '</svg>';
+  }
   function modern1HTML(cfg) {
-    var T = m1Theme_(cfg), L = cfg.labels || {}, terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
-    var chip = function(name, size){ return '<div class="v-ic" style="background:linear-gradient(180deg,' + T.Pl + ',' + T.Pd + ');border-color:' + T.S + (size ? ';width:' + size + 'px;height:' + size + 'px' : '') + '">' + m1Icon(name, T.Son, size ? 18 : 20) + '</div>'; };
-    var item = function(key, icon, label, cls){ return '<div class="v-it" data-hrow="' + key + '">' + chip(icon) + '<div><div class="v-k" style="color:' + T.Stxt + '">' + esc(label) + ':</div><div class="v-v' + (cls || '') + '" style="color:' + T.P + '" id="p_' + key + '"></div></div></div>'; };
-    var sep = '<div class="v-sep" style="background:linear-gradient(180deg,' + rgba(T.S, 0) + ',' + T.S + ',' + rgba(T.S, 0) + ')"></div>';
-    var pill = function(label, key){ return '<div class="v-pill" data-hrow="' + key + '" style="background:' + T.gloss + ';color:' + T.ink + ';border-color:' + T.Sd + '"><span>' + esc(label) + ':</span><b id="p_' + key + '"></b></div>'; };
+    // Update 55, high contrast: white cards with main-color borders, charcoal (#1E293B) text on light, white or
+    // ivory-gold (#FDE68A) text on the main color. The accent color frames the logo, the wreath and the footer line.
+    var T = m1Theme_(cfg), L = cfg.labels || {}, terms = linesOf(cfg.terms), notes = linesOf(cfg.notes), INK = '#1E293B', GOLD = '#FDE68A';
+    var ring = function(name, size){ return '<div class="v-ic" style="border-color:' + T.P + (size ? ';width:' + size + 'px;height:' + size + 'px' : '') + '">' + m1Icon(name, INK, size ? 18 : 20) + '</div>'; };
+    var item = function(key, icon, label, cls){ return '<div class="v-it" data-hrow="' + key + '">' + ring(icon) + '<div><div class="v-k">' + esc(label) + ':</div><div class="v-v' + (cls || '') + '" style="color:' + INK + '" id="p_' + key + '"></div></div></div>'; };
+    var sep = '<div class="v-sep" style="background:' + rgba(T.P, .25) + '"></div>';
+    var pill = function(label, key){ return '<div class="v-pill" data-hrow="' + key + '"><span>' + esc(label) + ':</span><b id="p_' + key + '"></b></div>'; };
     var biz = cfg.headerName || cfg.name, thanks = String(cfg.thanks || '').trim().toUpperCase();
     var contact = [cfg.contactPerson, cfg.phone, cfg.web].filter(Boolean).map(esc).join(' &nbsp;&bull;&nbsp; ');
+    var rowStyle = 'border-color:' + T.P;
     return '' +
-    '<div class="v-frame" style="border-color:' + T.Sl + ' ' + T.Sd + ' ' + T.Sd + ' ' + T.Sl + '"></div><div class="v-frame in" style="border-color:' + rgba(T.S, .35) + '"></div>' +
-    '<div class="v-sheen" style="background:radial-gradient(120% 60% at 15% -10%,rgba(255,255,255,.95) 0%,rgba(255,255,255,0) 55%),radial-gradient(70% 40% at 100% 0%,' + rgba(T.S, .13) + ' 0%,' + rgba(T.S, 0) + ' 70%),linear-gradient(115deg,rgba(255,255,255,0) 58%,rgba(255,255,255,.55) 64%,rgba(255,255,255,0) 70%)"></div>' +
-    '<div class="v-top">' + m1Logo_(cfg, T) +
-      (biz ? '<div class="v-biz" style="color:' + T.P + '">' + esc(biz) + '</div>' : '') +
+    '<div class="v-frame" style="border-color:' + rgba(T.P, .22) + '"></div><div class="v-frame in" style="border-color:#E2E8F0"></div>' +
+    '<div class="v-sheen" style="background:radial-gradient(120% 55% at 15% -10%,rgba(255,255,255,1) 0%,rgba(255,255,255,0) 55%),linear-gradient(115deg,rgba(255,255,255,0) 58%,rgba(255,255,255,.7) 64%,rgba(255,255,255,0) 70%)"></div>' +
+    '<div class="v-top">' + m1Logo_(cfg, T, {center: true, ring: 'linear-gradient(180deg,' + T.Pl + ',' + T.Pd + ')', inner: T.S}) +
+      (biz ? '<div class="v-biz" style="color:' + INK + '">' + esc(biz) + '</div>' : '') +
       m1Gloss_('title', String(cfg.title || 'RESERVATION CONFIRMATION'), T) +
-      '<div><span class="v-inv" id="p_invoiceNo" style="background:' + T.gloss + ';color:' + T.ink + ';border-color:' + T.Sd + '"></span></div></div>' +
+      '<div><span class="v-inv" id="p_invoiceNo" style="background:' + T.P + ';color:#ffffff;border-color:' + T.Pd + '"></span></div></div>' +
     '<div class="v-body">' +
-      '<div class="v-row r1" style="border-color:' + T.P + ';background:radial-gradient(130% 190% at 50% 50%,#ffffff 52%,' + m1Mix_(T.S, .8) + ' 100%)">' + item('name', 'user', 'Guest', ' guest') + sep + item('dpDate', 'cal', 'Booking Date') + '</div>' +
-      '<div class="v-grad" style="background:' + T.glossH + '"><div class="v-row">' + item('checkIn', 'cin', L.checkIn || 'Check-In') + sep + item('checkOut', 'cout', L.checkOut || 'Check-Out') + '</div></div>' +
+      '<div class="v-row r1" style="' + rowStyle + '">' + item('name', 'user', 'Guest', ' guest') + sep + item('dpDate', 'cal', 'Booking Date') + '</div>' +
+      '<div class="v-row r1" style="' + rowStyle + '">' + item('checkIn', 'cin', L.checkIn || 'Check-In') + sep + item('checkOut', 'cout', L.checkOut || 'Check-Out') + '</div>' +
       '<div class="v-two">' +
-        '<div class="v-pkg" style="background:linear-gradient(155deg,' + T.Pl + ' 0%,' + T.P + ' 45%,' + T.Pd + ' 100%);border-color:' + T.Pd + '">' +
-          '<div data-hrow="bookType"><div class="v-lab" style="color:' + T.Son + '">Package:</div><div class="v-pname" id="p_bookType"></div></div>' +
-          '<hr class="v-rule" style="background:linear-gradient(90deg,' + T.S + ',' + rgba(T.S, 0) + ')">' +
-          '<div><div class="v-lab" style="color:' + T.Son + '">' + esc(L.bookingFee || 'Booking Fee') + ':</div><div class="v-fee" id="p_bookingFee"></div>' +
+        '<div class="v-pkg" style="background:linear-gradient(180deg,' + T.Pl + ' 0%,' + T.P + ' 40%,' + darkHex(T.P, .2) + ' 100%);border-color:' + T.Pd + '">' +
+          '<div data-hrow="bookType"><div class="v-lab">Package</div><div class="v-pname" id="p_bookType"></div></div>' +
+          '<hr class="v-rule" style="background:linear-gradient(90deg,' + GOLD + ',rgba(253,230,138,0))">' +
+          '<div><div class="v-lab">' + esc(L.bookingFee || 'Booking Fee') + '</div><div class="v-fee" id="p_bookingFee"></div>' +
             pill(L.downPayment || 'Down Payment', 'downPayment') + pill('Balance', 'balance') + '</div>' +
-          '<div class="v-pay" data-hrow="mode" style="border-color:' + T.S + '">' + m1Icon('phone', T.Son, 18) + '<span>Payment via <b id="p_mode"></b></span></div>' +
+          '<div class="v-pay" data-hrow="mode">' + m1Icon('phone', '#ffffff', 18) + '<span>Payment via <b id="p_mode"></b></span></div>' +
         '</div>' +
         '<div class="v-right">' +
-          '<div class="v-card det" style="border-color:' + rgba(T.P, .35) + '"><h4 style="background:linear-gradient(180deg,' + T.Pl + ',' + T.Pd + ');color:' + T.Son + ';border-color:' + T.S + '">Booking Details</h4>' +
-            '<table class="bd booking-details m1-details" data-m1-ink="' + T.P + '"></table></div>' +
-          '<div class="v-card v-box amen" id="p_amenBox" style="display:none;border-color:' + T.P + '"><h5 style="color:' + T.P + '">' + esc(cfg.amenTitle || 'INCLUDED AMENITIES') + '</h5><ul class="fee-list" id="p_amenList"></ul></div>' +
-          '<div class="v-card v-box add"><h5 style="color:' + T.Stxt + '">' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</h5><ul class="fee-list" id="p_feeList"></ul></div>' +
+          '<div class="v-card det" style="border-color:' + T.P + '"><h4 style="background:linear-gradient(180deg,' + T.Pl + ',' + T.P + ')">Booking Details</h4>' +
+            '<table class="bd booking-details m1-details" data-m1-ink="' + INK + '"></table></div>' +
+          '<div class="v-card v-box amen" id="p_amenBox" style="display:none;border-color:' + T.P + '"><h5>' + esc(cfg.amenTitle || 'INCLUDED AMENITIES') + '</h5><ul class="fee-list" id="p_amenList"></ul></div>' +
+          '<div class="v-card v-box add"><h5>' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</h5><ul class="fee-list" id="p_feeList"></ul></div>' +
         '</div>' +
       '</div>' +
-      (notes.length ? '<div class="v-notice" style="background:linear-gradient(90deg,' + m1Mix_(T.S, .86) + ',' + m1Mix_(T.S, .94) + ');border-color:' + rgba(T.S, .45) + ';color:' + darkHex(T.P, .1) + '">' + chip('info', 34) + '<ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
-      (cfg.deposit || terms.length ? '<div class="v-terms">' + chip('clock') + '<div>' +
-        '<h5 style="color:' + T.P + '">' + esc(cfg.termsHeading || 'Terms and Conditions') + '</h5>' +
+      (notes.length ? '<div class="v-notice">' + ring('info', 34) + '<ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
+      (cfg.deposit || terms.length ? '<div class="v-terms">' + ring('clock') + '<div>' +
+        '<h5>' + esc(cfg.termsHeading || 'Terms and Conditions') + '</h5>' +
         (cfg.deposit ? '<div class="dep"><b>Security Deposit:</b> ' + esc(cfg.deposit) + '</div>' : '') +
         (terms.length ? '<ul' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ul>' : '') + '</div></div>' : '') +
     '</div>' +
-    '<div class="v-foot" style="background:linear-gradient(180deg,' + T.P + ' 0%,' + T.Pd + ' 100%);border-top:3px solid ' + T.S + '">' +
+    '<div class="v-foot" style="background:linear-gradient(180deg,' + T.P + ' 0%,' + darkHex(T.P, .2) + ' 100%);border-top:3px solid ' + T.S + '">' +
       (thanks ? m1Gloss_('thanks', thanks, T) : '') +
       (contact || cfg.address ? '<div class="v-con">' + contact + (contact && cfg.address ? '<br>' : '') + esc(cfg.address || '') + '</div>' : '') +
     '</div>';
@@ -347,13 +373,13 @@
     root.classList.toggle('m1', cfg.style === 'Modern 1');
     root.classList.toggle('mx', isMx_(cfg));        // update 54: Modern voucher
     root.style.background = cfg.style === 'Classic' ? 'linear-gradient(180deg,' + mixHex(cfg.c1, .92) + ' 0%,#ffffff 45%)' :
-      cfg.style === 'Modern 1' ? 'linear-gradient(180deg,#fdfcf9 0%,#f7f4ee 100%)' : '#f7f6f2';
+      cfg.style === 'Modern 1' ? '#F8FAFC' : '#f7f6f2';
     root.innerHTML = cfg.style === 'Classic' ? classicHTML(cfg) : cfg.style === 'Modern 1' ? modern1HTML(cfg) : modernHTML(cfg);
     root.__cfg = cfg;                                  // add-on display mode, used by renderReceiptFees
     renderBookingDetails(root, cfg);
     applyReceiptVisibility(root, cfg);
     root.style.removeProperty('--f'); root.style.removeProperty('--ff');
-    if (cfg.style === 'Modern 1' || isMx_(cfg)) { root.style.setProperty('--m1-acc', m1Theme_(cfg).Stxt); m1LogoShape_(root); m1Ready_(root); m1FitSoon_(root); }   // update 53
+    if (cfg.style === 'Modern 1' || isMx_(cfg)) { root.style.setProperty('--m1-acc', cfg.style === 'Modern 1' ? m1Theme_(cfg).P : m1Theme_(cfg).Stxt); m1LogoShape_(root); m1Ready_(root); m1FitSoon_(root); }   // update 53
   }
   /* ---------- booking-details table: fields in the saved order, two per row (see layoutBookingDetails) ---------- */
   var TABLE_LAYOUTS = ['col1','col2','full'];
@@ -902,7 +928,7 @@
   function renderReceiptFees(root, rows) {
     var ul = root.querySelector('#p_feeList'); if (!ul) return;
     var cfg = root.__cfg || {}, availedOnly = cfg.addonMode === 'Availed';
-    var T1 = cfg.style === 'Modern 1' || root.classList.contains('mx') ? m1Theme_(cfg) : null, CK = T1 ? m1Check_(T1.Stxt) : CHECK_SVG, CX = T1 ? M1_CROSS : CROSS_SVG, CA = T1 ? m1Check_(T1.P) : CHECK_SVG;   // update 53
+    var T1 = cfg.style === 'Modern 1' || root.classList.contains('mx') ? m1Theme_(cfg) : null, CK = T1 ? m1Check_(cfg.style === 'Modern 1' ? T1.P : T1.Stxt) : CHECK_SVG, CX = T1 ? M1_CROSS : CROSS_SVG, CA = T1 ? m1Check_(T1.P) : CHECK_SVG;   // update 53
     var paid = rows.filter(function(r){ return !isFreeFee(r) && (!availedOnly || r.on); }), free = rows.filter(isFreeFee);
     ul.innerHTML = paid.length ? paid.map(function(r){
       return '<li>' + (r.on ? CK : CX) + '<span>' + esc(feeLabel(r)) + (r.on && r.q > 1 ? ' &times; ' + r.q : '') + '</span></li>';
