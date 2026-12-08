@@ -235,7 +235,7 @@
   }
   /* Redraws the lettering once the Playfair Display font has loaded (the first drawing may have used Georgia). */
   function m1Ready_(root) {
-    if (!root || !(root.classList.contains('m1') || root.classList.contains('mx')) || !root.__cfg) return Promise.resolve();
+    if (!root || !(root.classList.contains('m1') || root.classList.contains('mx') || root.classList.contains('cv')) || !root.__cfg) return Promise.resolve();
     var redraw = function(){
       var T = m1Theme_(root.__cfg);
       Array.prototype.forEach.call(root.querySelectorAll('img[data-m1g]'), function(img){
@@ -250,7 +250,7 @@
   }
   /* 3:4 = 800 x 1067. Longer content first loses spacing, then a little text size; past that the voucher grows taller. */
   function m1Fit_(root) {
-    if (!root || !(root.classList.contains('m1') || root.classList.contains('mx')) || !root.isConnected || !root.offsetHeight) return;
+    if (!root || !(root.classList.contains('m1') || root.classList.contains('mx') || root.classList.contains('cv')) || !root.isConnected || !root.offsetHeight) return;
     var f = 1; root.style.removeProperty('--f'); root.style.removeProperty('--ff');
     while (root.offsetHeight > 1067 && f > .55) { f = Math.round((f - .05) * 100) / 100; root.style.setProperty('--f', f); root.style.setProperty('--ff', Math.max(.86, .6 + .4 * f)); }
   }
@@ -346,27 +346,42 @@
   function amenBox(cfg) {
     return '<div class="amen-box" id="p_amenBox" style="display:none"><h4>' + esc(cfg.amenTitle || 'INCLUDED AMENITIES') + '</h4><ul class="fee-list" id="p_amenList"></ul></div>';
   }
-  // ----- Classic layout (plain "reservation receipt" look) -----
+  // ----- Classic layout (update 58): glossy 3:4 voucher. Main-color banner (logo, business name, address) with an
+  // accent trim, a darker sub-bar (website / contact), white cards with #1E293B text, signature lines, rules card,
+  // Note + add-ons/amenities, main-color footer with the thank-you line and an accent invoice badge. -----
   function classicHTML(cfg) {
-    var L = cfg.labels, c1 = cfg.c1, c2 = cfg.c2;
-    var terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
-    var contactR = [cfg.contactPerson, cfg.phone].filter(Boolean).join(' / ');
+    var T = m1Theme_(cfg), terms = linesOf(cfg.terms), notes = linesOf(cfg.notes), bg = bgSrcOf(cfg), INK = '#1E293B', i;
+    var contactR = [cfg.contactPerson, cfg.phone].filter(Boolean).map(esc).join(' / ');
+    var sigL = cfg.sigLeft || '', sigR = cfg.sigRight || '';
+    if (!sigL && !sigR) { sigL = "Client's Signature"; sigR = "Caretaker's Signature"; }
+    var sig = function(t){ return t ? '<div class="c-sig"><i></i>' + esc(t) + '</div>' : '<div></div>'; };
+    var cr = function(a, b){ var x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    var Sp = T.S; for (i = 0; i < 20 && cr(darkHex(Sp, .08), INK) < 4.5; i++) Sp = m1Mix_(Sp, .15);    // badge: dark text >= 4.5:1
+    var Sb = T.Sb, TH = Object.assign({}, T, {S: Sb, gloss: 'linear-gradient(180deg,' + m1Mix_(Sb, .55) + ' 0%,' + Sb + ' 48%,' + darkHex(Sb, .32) + ' 100%)'});   // accents on the banner stay visible
+    var biz = String(cfg.headerName || cfg.name || ''), nfs = biz.length > 34 ? 26 : biz.length > 24 ? 31 : 38;
     return '' +
-    '<div class="rp-head" style="background:linear-gradient(100deg,' + c1 + ' 0%,' + c2 + ' 100%)"><div class="rp-logo">' + logoHTML(cfg) + '</div>' +
-      '<div class="rp-headtext"><div class="rp-name">' + esc(cfg.headerName || cfg.name) + '</div>' +
-      (cfg.address ? '<div class="rp-addr">' + esc(cfg.address) + '</div>' : '') + '</div></div>' +
-    '<div class="rp-contact" style="background:' + mixHex(c1, .86) + ';color:' + c1 + '"><span>' + esc(cfg.web) + '</span><span>' + esc(contactR) + '</span></div>' +
-    '<div class="rp-title"><span class="rp-t">' + esc(cfg.title || 'RESERVATION CONFIRMATION') + '</span><span class="rp-date">Date: <b id="p_bookingDate"></b></span></div>' +
-    '<div class="rp-body"><table class="bd booking-details rp-details"></table>' +
-      (cfg.sigLeft || cfg.sigRight ? '<div class="rp-cols"><div>' + (cfg.sigLeft ? '<div class="sig"><span class="line"></span>' + esc(cfg.sigLeft) + '</div>' : '') + '</div><div>' + (cfg.sigRight ? '<div class="sig"><span class="line"></span>' + esc(cfg.sigRight) + '</div>' : '') + '</div></div>' : '') +
+    (bg ? '<div class="c-bg" style="background-image:url(' + bg + ')"></div>' : '') +
+    '<div class="c-head" style="background:linear-gradient(180deg,' + T.Pl + ' 0%,' + T.P + ' 55%,' + T.Pd + ' 100%);border-bottom:3px solid ' + Sb + '">' + m1Logo_(cfg, TH) +
+      '<div class="c-ht"><div class="c-name" style="font-size:' + nfs + 'px">' + esc(biz) + '</div>' + (cfg.address ? '<div class="c-addr">' + esc(cfg.address) + '</div>' : '') + '</div></div>' +
+    (cfg.web || contactR ? '<div class="c-sub" style="background:' + darkHex(T.P, .3) + '"><span>' + esc(cfg.web || '') + '</span><span>' + contactR + '</span></div>' : '') +
+    '<div class="c-body">' +
+      '<div class="c-title"><span class="c-t" style="color:' + T.P + '">' + esc(cfg.title || 'Reservation Receipt') + '</span><span class="c-date">Date: <b id="p_bookingDate"></b></span></div>' +
+      '<div class="c-card c-det"><table class="bd booking-details rp-details"></table></div>' +
+      '<div class="c-sigs">' + sig(sigL) + sig(sigR) + '</div>' +
+      (terms.length || cfg.deposit ? '<div class="c-card c-rules" style="border-top-color:' + T.P + '"><h4>' + esc(cfg.termsHeading || 'Terms and Conditions') + '</h4>' +
+        (cfg.deposit ? '<div class="c-dep"><b>Security Deposit:</b> ' + esc(cfg.deposit) + '</div>' : '') +
+        (terms.length ? '<ul' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ul>' : '') + '</div>' : '') +
+      '<div class="c-grid' + (notes.length ? '' : ' one') + '">' +
+        (notes.length ? '<div class="c-card c-note" style="background:' + m1Mix_(T.S, .93) + ';border-color:' + T.S + '"><b style="color:' + T.P + '">Note:</b><ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
+        '<div class="c-side">' +
+          '<div class="c-card c-box add" style="border-top:3px solid ' + T.S + '"><div class="c-lbl" style="color:' + T.Sk + '">' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</div><ul class="fee-list" id="p_feeList"></ul></div>' +
+          '<div class="c-card c-box amen" id="p_amenBox" style="display:none;border-top:3px solid ' + T.P + '"><div class="c-lbl" style="color:' + T.P + '">' + esc(cfg.amenTitle || 'INCLUDED AMENITIES') + '</div><ul class="fee-list" id="p_amenList"></ul></div>' +
+        '</div>' +
+      '</div>' +
     '</div>' +
-    (terms.length ? '<div class="rp-rules" style="background:' + mixHex(c1, .93) + '"><div class="rp-sub">' + esc(cfg.termsHeading || 'Terms and Conditions') + '</div><ol' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ol></div>' : '') +
-    '<div class="rp-bottom">' +
-      '<div>' + (notes.length ? '<div class="rp-note yb"><b>Note:</b><ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
-        (cfg.deposit ? '<div class="rp-note" style="margin-top:10px;background:#fdecea"><b>Security deposit:</b> ' + esc(cfg.deposit) + '</div>' : '') + '</div>' +
-      '<div class="rp-side"><div class="rp-excl yb"><h4>' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</h4><ul class="fee-list" id="p_feeList"></ul></div>' + amenBox(cfg) + '</div>' +
-    '</div>' +
-    '<div class="rp-thanks" style="background:' + mixHex(c1, .86) + '"><span>' + esc(cfg.thanks || '') + '</span><span class="rp-serial" id="p_invoiceNo"></span></div>';
+    '<div class="c-foot" style="background:linear-gradient(180deg,' + T.P + ' 0%,' + T.Pd + ' 100%);border-top:3px solid ' + Sb + '">' +
+      '<span class="c-ty">' + esc(cfg.thanks || '') + '</span>' +
+      '<span class="c-inv" id="p_invoiceNo" style="background:linear-gradient(180deg,' + m1Mix_(Sp, .5) + ' 0%,' + Sp + ' 55%,' + darkHex(Sp, .08) + ' 100%);border-color:' + darkHex(Sp, .25) + '"></span></div>';
   }
 
   function resortCfg(key) { return RESORTS[key] || RESORTS[DEFAULT_RESORT] || null; }
@@ -376,14 +391,15 @@
     root.classList.toggle('pansol', cfg.style === 'Classic');
     root.classList.toggle('m1', cfg.style === 'Modern 1');
     root.classList.toggle('mx', isMx_(cfg));        // update 54: Modern voucher
-    root.style.background = cfg.style === 'Classic' ? 'linear-gradient(180deg,' + mixHex(cfg.c1, .92) + ' 0%,#ffffff 45%)' :
+    root.classList.toggle('cv', cfg.style === 'Classic');   // update 58: Classic voucher
+    root.style.background = cfg.style === 'Classic' ? '#F8FAFC' :
       cfg.style === 'Modern 1' ? '#F8FAFC' : '#f7f6f2';
     root.innerHTML = cfg.style === 'Classic' ? classicHTML(cfg) : cfg.style === 'Modern 1' ? modern1HTML(cfg) : modernHTML(cfg);
     root.__cfg = cfg;                                  // add-on display mode, used by renderReceiptFees
     renderBookingDetails(root, cfg);
     applyReceiptVisibility(root, cfg);
     root.style.removeProperty('--f'); root.style.removeProperty('--ff');
-    if (cfg.style === 'Modern 1' || isMx_(cfg)) { root.style.setProperty('--m1-acc', cfg.style === 'Modern 1' ? m1Theme_(cfg).P : m1Theme_(cfg).Stxt); m1LogoShape_(root); m1Ready_(root); m1FitSoon_(root); }   // update 53
+    if (cfg.style === 'Modern 1' || isMx_(cfg) || cfg.style === 'Classic') { root.style.setProperty('--m1-acc', cfg.style === 'Modern 1' || cfg.style === 'Classic' ? m1Theme_(cfg).P : m1Theme_(cfg).Stxt); m1LogoShape_(root); m1Ready_(root); m1FitSoon_(root); }   // update 53
   }
   /* ---------- booking-details table: fields in the saved order, two per row (see layoutBookingDetails) ---------- */
   var TABLE_LAYOUTS = ['col1','col2','full'];
@@ -1494,7 +1510,7 @@
     return receiptPng_(root, invoiceNo, guestName).then(function(r){ return DL.save(r.blob, r.file); });
   }
   function receiptPng_(root, invoiceNo, guestName) {           // the receipt as a PNG: {blob, file}
-    var session = TOKEN, src = root || $('receipt'), m1 = src.classList.contains('m1') || src.classList.contains('mx');
+    var session = TOKEN, src = root || $('receipt'), m1 = src.classList.contains('m1') || src.classList.contains('mx') || src.classList.contains('cv');
     return m1Ready_(src).then(function(){ return receiptPng2_(src, m1, session, invoiceNo, guestName); });
   }
   function receiptPng2_(root, m1, session, invoiceNo, guestName) {   // update 53: Modern 1 is drawn at 3x (2400 x 3200)
