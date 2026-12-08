@@ -118,8 +118,8 @@
     var T = m1Theme_(cfg), L = cfg.labels || {}, bg = bgSrcOf(cfg), terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
     var top = ';border-top-color:' + T.S;
     var kv = function(label, key){ return '<div class="kv"><span class="k">' + esc(label) + ':</span><span class="v" id="p_' + key + '"></span></div>'; };
-    var contactL = (cfg.contactPerson ? '<b>' + esc(cfg.contactPerson) + '</b><br>' : '') + esc(cfg.phone || '');
-    var contactR = [cfg.address, cfg.web].filter(Boolean).map(esc).join('<br>');
+    var ci = function(cls, icon, text){ return text ? '<span class="' + cls + '"><span class="x-ico" style="background:linear-gradient(180deg,' + T.Pl + ',' + T.Pd + ');border-color:' + T.S + '">' + m1Icon(icon, T.Son, 14) + '</span>' + esc(text) + '</span>' : ''; };
+    var contact = ci('who', 'user', cfg.contactPerson) + ci('', 'phone', cfg.phone) + ci('', 'pin', cfg.address) + ci('', 'web', cfg.web);
     var thanks = String(cfg.thanks || '').trim().toUpperCase();
     var side = (cfg.deposit ? '<div class="x-card x-dep" style="border-top-color:#c62828"><div class="x-lbl">Security Deposit</div><div>' + esc(cfg.deposit) + '</div></div>' : '') +
       '<div class="x-card x-box add" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Stxt + '">' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</div><ul class="fee-list" id="p_feeList"></ul></div>' +
@@ -130,8 +130,6 @@
     '<div class="x-head" style="background:linear-gradient(180deg,' + T.Pl + ' 0%,' + T.P + ' 55%,' + T.Pd + ' 100%);border-bottom:3px solid ' + T.S + '">' + m1Logo_(cfg, T) +
       '<div class="x-tt">' + m1Gloss_('xtitle', String(cfg.title || 'RESERVATION CONFIRMATION'), T) + '</div></div>' +
     '<div class="x-body">' +
-      (contactL || contactR ? '<div class="x-card x-contact" style="' + top.slice(1) + '"><div><div class="x-lbl" style="color:' + T.Stxt + '">Contact &amp; Address</div>' + contactL + '</div>' +
-        '<div class="x-r" style="color:' + T.P + '">' + contactR + '</div></div>' : '') +
       '<div class="x-two">' +
         '<div class="x-card" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Stxt + '">Billed To</div>' + kv('Name', 'name') + kv('Contact #', 'contact') + kv('Address', 'address') + '</div>' +
         '<div class="x-card" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Stxt + '">Invoice</div>' + kv(L.invoiceNo || 'Invoice No.', 'invoiceNo') + kv('Down Payment Date', 'dpDate') + '</div>' +
@@ -146,6 +144,8 @@
     '</div>' +
     '<div class="x-end">' + (thanks ? m1Gloss_('xthanks', thanks, T) : '') +
       (notes.length ? '<div class="x-notes" style="background:' + T.gloss + ';color:' + T.ink + ';border-color:' + T.Sd + '"><b>Note:</b><ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
+      (contact ? '<div class="x-card x-contact" style="border-color:' + rgba(T.P, .28) + ';border-top-color:' + T.S + '"><div class="x-lbl" style="color:' + T.Stxt + '">Contact &amp; Address</div>' +
+        '<div class="x-ci" style="color:' + T.P + '">' + contact + '</div></div>' : '') +   // update 56: at the bottom, below the Note bar
     '</div>';
   }
 
@@ -158,7 +158,8 @@
     cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/>',
     cin:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M3 12h11M10 8l4 4-4 4"/>', cout:'<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M10 12h11M17 8l4 4-4 4"/>',
     clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    info:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', phone:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>'};
+    info:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', phone:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+    pin:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', web:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'};
   function m1Icon(name, color, size) { size = size || 20; return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + M1_ICONS[name] + '</svg>'; }
   function m1Check_(fill) { return '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="' + fill + '"/><path d="M4.2 8.3l2.6 2.6 5-5.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
   var M1_CROSS = '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#c9c2b8"/><path d="M5 5l6 6M11 5l-6 6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
