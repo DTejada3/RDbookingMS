@@ -144,52 +144,164 @@
   }
 
 
-  // ----- Modern 1 layout (centered logo, cards, wave footer). Main color: title, package card, headers, badges and
-  // footer. Secondary color: icons, borders, dividers, the payment badge and the cream background tints. -----
+  // ----- Modern 1 layout (update 53): glossy voucher, 3:4 portrait (800 x 1067).
+  // Main color (c1) = rich dark tone: emblem, cards' borders, price card, header bars, footer. Secondary color (c2) =
+  // bright/metallic accent: title lettering, pills, labels on dark, wreath, icons. A light main color is darkened so
+  // white text stays readable; a pale accent is darkened where it is used as text on the off-white page. -----
   var M1_ICONS = {user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
     cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h2M11 14h2M15 14h2M7 17h2M11 17h2"/>',
     cin:'<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M3 12h11M10 8l4 4-4 4"/>', cout:'<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M10 12h11M17 8l4 4-4 4"/>',
-    shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     info:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>', phone:'<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>'};
-  function m1Icon(name, color, size) { size = size || 38; return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + M1_ICONS[name] + '</svg>'; }
-  function m1Ink(hex) { return lumOf(hex) > 0.4 ? toHex(rgbOf(hex).map(function(v){ return Math.round(v * .25); })) : '#ffffff'; }
+  function m1Icon(name, color, size) { size = size || 20; return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + M1_ICONS[name] + '</svg>'; }
+  function m1Check_(fill) { return '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="' + fill + '"/><path d="M4.2 8.3l2.6 2.6 5-5.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; }
+  var M1_CROSS = '<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="8" fill="#c9c2b8"/><path d="M5 5l6 6M11 5l-6 6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>';
   var M1_CARD_KEYS = ['bookingFee','downPayment','balance','checkIn','checkOut','mode','bookType','name','stayDate','checkInOut','contact','address'];
+  function m1Hex_(h, def) { return /^#[0-9a-f]{6}$/i.test(String(h || '')) ? String(h) : def; }
+  function m1Mix_(h, t) { return toHex(rgbOf(h).map(function(v){ return Math.round(v + (255 - v) * t); })); }   // hex version of mixHex
+  function m1Theme_(cfg) {
+    var P = m1Hex_(cfg.c1, '#0b93a6'), S = m1Hex_(cfg.c2, '#7ad45c'), i;
+    for (i = 0; i < 30 && lumOf(P) > .09; i++) P = darkHex(P, .12);
+    var St = S; for (i = 0; i < 30 && lumOf(St) > .28; i++) St = darkHex(St, .1);
+    var Sl = m1Mix_(S, .55), Sd = darkHex(S, .32);
+    return {P: P, Pd: darkHex(P, .35), Pl: m1Mix_(P, .2), S: S, Sl: Sl, Sd: Sd, Stxt: St, Son: lumOf(S) < .25 ? m1Mix_(S, .45) : S,
+      ink: lumOf(S) > .35 ? darkHex(P, .2) : '#ffffff',
+      gloss: 'linear-gradient(180deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,0) 46%),linear-gradient(180deg,' + Sl + ' 0%,' + S + ' 48%,' + Sd + ' 100%)',
+      glossH: 'linear-gradient(90deg,' + Sd + ' 0%,' + Sl + ' 35%,' + S + ' 60%,' + Sd + ' 100%)'};
+  }
+  /* No logo uploaded: a main-color disc with an accent laurel wreath, the initials, and the name along the top. */
+  function m1Emblem_(name, T) {
+    var w = String(name || '?').trim().split(/\s+/), ini = ((w[0] || '?').charAt(0) + (w.length > 1 ? w[1].charAt(0) : '')).toUpperCase(), leaves = '', i;
+    for (i = 0; i < 7; i++) [[104 + i * 14, -1], [76 - i * 14, 1]].forEach(function(p){
+      var a = p[0] * Math.PI / 180, x = (60 + 44 * Math.cos(a)).toFixed(1), y = (60 + 44 * Math.sin(a)).toFixed(1), x2 = (60 + 38 * Math.cos(a)).toFixed(1), y2 = (60 + 38 * Math.sin(a)).toFixed(1);
+      leaves += '<ellipse cx="' + x + '" cy="' + y + '" rx="2.6" ry="6.2" transform="rotate(' + (p[0] + 90 + p[1] * 35) + ' ' + x + ' ' + y + ')" fill="' + T.S + '"/>' +
+                '<ellipse cx="' + x2 + '" cy="' + y2 + '" rx="2.2" ry="5" transform="rotate(' + (p[0] + 90 - p[1] * 35) + ' ' + x2 + ' ' + y2 + ')" fill="' + T.Sd + '"/>';
+    });
+    var nm = String(name || '').toUpperCase().slice(0, 30), fs = nm.length > 24 ? 6.2 : 7.4;
+    return '<svg width="102" height="102" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="m1eg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + T.Pl + '"/><stop offset="1" stop-color="' + T.Pd + '"/></linearGradient>' +
+      '<path id="m1arc" d="M14 60a46 46 0 0 1 92 0"/></defs>' +
+      '<circle cx="60" cy="60" r="57" fill="url(#m1eg)"/><circle cx="60" cy="60" r="55" fill="none" stroke="' + T.S + '" stroke-width="1.5"/>' + leaves +
+      '<path d="M30.6 99.3A50 50 0 0 1 19 41M89.4 99.3A50 50 0 0 0 101 41" fill="none" stroke="' + T.Sd + '" stroke-width="1"/>' +
+      '<circle cx="60" cy="60" r="31" fill="none" stroke="' + T.S + '" stroke-width="1" opacity=".7"/>' +
+      '<text x="60" y="73" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="34" fill="#fff">' + esc(ini) + '</text>' +
+      (nm ? '<text font-family="Arial,sans-serif" font-weight="700" font-size="' + fs + '" letter-spacing="1.1" fill="' + T.Son + '"><textPath href="#m1arc" startOffset="50%" text-anchor="middle">' + esc(nm) + '</textPath></text>' : '') + '</svg>';
+  }
+  /* Gradient ("glossy") lettering, drawn on a canvas and placed as a picture: html2canvas cannot draw gradient text,
+   * so this way the download looks exactly like the screen. Shrinks to fit, then uses two lines. */
+  var M1_FONT = '"Playfair Display", Georgia, serif';
+  function m1GlossSrc_(text, o) {
+    var size = o.size, min = Math.round(o.size * .62), scale = 3, maxW = o.maxW, lines = [text];
+    var c = document.createElement('canvas'), g = c.getContext('2d');
+    var font = function(s){ g.font = '800 ' + s + 'px ' + M1_FONT; if ('letterSpacing' in g) g.letterSpacing = (o.ls || 0) + 'px'; };
+    var wid = function(l){ return g.measureText(l).width; };
+    font(size);
+    while (size > min && wid(text) > maxW) font(--size);
+    if (wid(text) > maxW) {
+      var words = text.split(' '), best = null;
+      for (var i = 1; i < words.length; i++) { var a = words.slice(0, i).join(' '), b = words.slice(i).join(' '), m = Math.max(wid(a), wid(b)); if (!best || m < best.m) best = {a: a, b: b, m: m}; }
+      if (best) { lines = [best.a, best.b]; while (size > 16 && Math.max(wid(best.a), wid(best.b)) > maxW) font(--size); }
+    }
+    var lh = Math.round(size * 1.12), w = Math.ceil(Math.min(maxW, Math.max.apply(null, lines.map(wid))) + 8), h = lh * lines.length + Math.round(size * .18);
+    c.width = w * scale; c.height = h * scale; g = c.getContext('2d'); g.scale(scale, scale); font(size);
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    lines.forEach(function(l, i){
+      var top = i * lh, base = top + size * .9, gr = g.createLinearGradient(0, top + size * .05, 0, base + size * .08);
+      o.stops.forEach(function(s){ gr.addColorStop(s[0], s[1]); });
+      if (o.shadow) { g.fillStyle = o.shadow; g.fillText(l, w / 2, base + 1.4, maxW); }
+      g.fillStyle = gr; g.fillText(l, w / 2, base, maxW);
+    });
+    return {src: c.toDataURL('image/png'), w: w, h: h};
+  }
+  function m1GlossOpts_(kind, T) {
+    return kind === 'title'
+      ? {maxW: 720, size: 44, ls: 1, stops: [[0, darkHex(T.S, .05)], [.42, m1Mix_(T.S, .3)], [.55, darkHex(T.S, .22)], [1, darkHex(T.S, .48)]], shadow: rgba(darkHex(T.S, .7), .28)}
+      : {maxW: 720, size: 32, ls: 1, stops: [[0, m1Mix_(T.S, .6)], [.45, T.S], [.6, darkHex(T.S, .12)], [1, m1Mix_(T.S, .25)]], shadow: 'rgba(0,0,0,.35)'};
+  }
+  function m1Gloss_(kind, text, T) {
+    var r = m1GlossSrc_(text, m1GlossOpts_(kind, T));
+    return '<img class="' + (kind === 'title' ? 'v-title' : 'v-ty') + '" data-m1g="' + kind + '" src="' + r.src + '" width="' + r.w + '" height="' + r.h + '" alt="' + esc(text) + '">';
+  }
+  /* Redraws the lettering once the Playfair Display font has loaded (the first drawing may have used Georgia). */
+  function m1Ready_(root) {
+    if (!root || !root.classList.contains('m1') || !root.__cfg) return Promise.resolve();
+    var redraw = function(){
+      var T = m1Theme_(root.__cfg);
+      Array.prototype.forEach.call(root.querySelectorAll('img[data-m1g]'), function(img){
+        var r = m1GlossSrc_(img.alt, m1GlossOpts_(img.getAttribute('data-m1g'), T));
+        img.src = r.src; img.width = r.w; img.height = r.h;
+      });
+      m1Fit_(root);
+    };
+    var logo = m1LogoShape_(root);
+    if (!document.fonts || !document.fonts.load || (document.fonts.check('800 44px ' + M1_FONT) && root.__m1Font)) return logo;
+    return Promise.all([logo, document.fonts.load('800 44px ' + M1_FONT).then(function(){ root.__m1Font = true; redraw(); }, function(){})]);
+  }
+  /* 3:4 = 800 x 1067. Longer content first loses spacing, then a little text size; past that the voucher grows taller. */
+  function m1Fit_(root) {
+    if (!root || !root.classList.contains('m1') || !root.isConnected || !root.offsetHeight) return;
+    var f = 1; root.style.removeProperty('--f'); root.style.removeProperty('--ff');
+    while (root.offsetHeight > 1067 && f > .55) { f = Math.round((f - .05) * 100) / 100; root.style.setProperty('--f', f); root.style.setProperty('--ff', Math.max(.86, .6 + .4 * f)); }
+  }
+  function m1FitSoon_(root) { m1Fit_(root); if (root && !root.isConnected) setTimeout(function(){ m1Fit_(root); }, 0); }
+  function m1Logo_(cfg, T) {
+    var src = logoSrcOf(cfg);
+    if (!src) return '<div class="v-logo">' + m1Emblem_(cfg.headerName || cfg.name, T) + '</div>';
+    return '<div class="v-logo ring" style="background:' + T.gloss + '"><div><img src="' + src + '" alt="' + esc((cfg.name || 'Resort') + ' logo') + '"></div></div>';
+  }
+  /* A wide logo (for example several logos side by side) is shown whole, not squeezed into the circle. */
+  function m1LogoShape_(root) {      // resolves once the logo has loaded and its shape is set (the picture waits for it)
+    var img = root.querySelector('.v-logo.ring img'); if (!img) return Promise.resolve();
+    if (root.__m1Logo && root.__m1Logo.img === img) return root.__m1Logo.p;
+    var set = function(){ if (img.naturalWidth && img.naturalWidth > img.naturalHeight * 1.35) { img.closest('.v-logo').classList.add('wide'); m1Fit_(root); } };
+    var p = new Promise(function(res){
+      if (img.complete && img.naturalWidth) { set(); res(); return; }
+      var done = function(){ set(); res(); };
+      img.addEventListener('load', done); img.addEventListener('error', function(){ res(); }); setTimeout(res, 4000);
+    });
+    root.__m1Logo = {img: img, p: p}; return p;
+  }
   function modern1HTML(cfg) {
-    var c1 = cfg.c1 || '#0b93a6', c2 = cfg.c2 || '#7ad45c', txt = darkHex(c1, .15), pale = mixHex(c2, .82), terms = linesOf(cfg.terms), notes = linesOf(cfg.notes), L = cfg.labels || {};
-    var item = function(key, icon, label, valueCls){ return '<div class="m1-it" data-hrow="' + key + '">' + m1Icon(icon, c2) + '<div><div class="m1-k" style="color:' + txt + '">' + esc(label) + ':</div><div class="m1-v' + (valueCls || '') + '" style="color:' + txt + '" id="p_' + key + '"></div></div></div>'; };
-    var sep = '<div class="m1-sep" style="background:' + c2 + '"></div>';
-    var contact = [cfg.contactPerson, cfg.phone, cfg.web].filter(Boolean).map(esc).join(' &middot; ');
+    var T = m1Theme_(cfg), L = cfg.labels || {}, terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
+    var chip = function(name, size){ return '<div class="v-ic" style="background:linear-gradient(180deg,' + T.Pl + ',' + T.Pd + ');border-color:' + T.S + (size ? ';width:' + size + 'px;height:' + size + 'px' : '') + '">' + m1Icon(name, T.Son, size ? 18 : 20) + '</div>'; };
+    var item = function(key, icon, label, cls){ return '<div class="v-it" data-hrow="' + key + '">' + chip(icon) + '<div><div class="v-k" style="color:' + T.Stxt + '">' + esc(label) + ':</div><div class="v-v' + (cls || '') + '" style="color:' + T.P + '" id="p_' + key + '"></div></div></div>'; };
+    var sep = '<div class="v-sep" style="background:linear-gradient(180deg,' + rgba(T.S, 0) + ',' + T.S + ',' + rgba(T.S, 0) + ')"></div>';
+    var pill = function(label, key){ return '<div class="v-pill" data-hrow="' + key + '" style="background:' + T.gloss + ';color:' + T.ink + ';border-color:' + T.Sd + '"><span>' + esc(label) + ':</span><b id="p_' + key + '"></b></div>'; };
+    var biz = cfg.headerName || cfg.name, thanks = String(cfg.thanks || '').trim().toUpperCase();
+    var contact = [cfg.contactPerson, cfg.phone, cfg.web].filter(Boolean).map(esc).join(' &nbsp;&bull;&nbsp; ');
     return '' +
-    '<div class="m1-top"><div class="m1-logo" style="border:4px solid ' + c2 + '">' + logoHTML(cfg) + '</div>' +
-      ((cfg.headerName || cfg.name) ? '<div class="m1-name" style="color:' + darkHex(c2, .35) + '">' + esc(cfg.headerName || cfg.name) + '</div>' : '') +
-      '<div class="m1-title" style="color:' + txt + '">' + esc(cfg.title || 'RESERVATION CONFIRMATION') + '</div>' +
-      '<svg class="m1-orn" width="360" height="14" viewBox="0 0 360 14"><path d="M0 7H150M210 7H360" stroke="' + txt + '" stroke-width="2"/><path d="M162 7c6-7 12-7 18 0c6 7 12 7 18 0M180 7c-6-7-12-7-18 0" stroke="' + c2 + '" stroke-width="2" fill="none"/></svg>' +
-      '<div class="m1-inv" id="p_invoiceNo" style="background:' + c1 + '"></div></div>' +
-    '<div class="m1-body">' +
-      '<div class="m1-pair" style="background:' + pale + '">' + item('name', 'user', 'Guest', ' guest') + sep + item('dpDate', 'cal', 'Booking Date') + '</div>' +
-      '<div class="m1-pair out" style="border-color:' + c2 + '">' + item('checkIn', 'cin', L.checkIn || 'Check-In') + sep + item('checkOut', 'cout', L.checkOut || 'Check-Out') + '</div>' +
-      '<div class="m1-two">' +
-        '<div class="m1-pkg" style="background:' + c1 + '">' +
-          '<div data-hrow="bookType"><div class="lab">Package:</div><div class="name" style="border-color:' + c2 + '" id="p_bookType"></div></div>' +
-          '<div class="m1-amt"><div class="m1-rate"><span class="lab">' + esc(L.bookingFee || 'Booking Fee') + ':</span><span class="n" id="p_bookingFee"></span></div>' +
-          '<div class="m1-pp" style="color:' + txt + '"><span style="background:' + pale + '">' + esc(L.downPayment || 'Down Payment') + ':</span><span id="p_downPayment"></span></div>' +
-          '<div class="m1-pp" style="color:' + txt + '"><span style="background:' + pale + '">Balance:</span><span id="p_balance"></span></div></div>' +
-          '<div class="m1-badge" data-hrow="mode" style="background:linear-gradient(90deg,' + c2 + ',' + mixHex(c2, .45) + ');color:' + m1Ink(c2) + '">' + m1Icon('phone', 'currentColor', 20) + '<span>Payment via <span id="p_mode"></span></span></div>' +
+    '<div class="v-frame" style="border-color:' + T.Sl + ' ' + T.Sd + ' ' + T.Sd + ' ' + T.Sl + '"></div><div class="v-frame in" style="border-color:' + rgba(T.S, .35) + '"></div>' +
+    '<div class="v-sheen" style="background:radial-gradient(120% 60% at 15% -10%,rgba(255,255,255,.95) 0%,rgba(255,255,255,0) 55%),radial-gradient(70% 40% at 100% 0%,' + rgba(T.S, .13) + ' 0%,' + rgba(T.S, 0) + ' 70%),linear-gradient(115deg,rgba(255,255,255,0) 58%,rgba(255,255,255,.55) 64%,rgba(255,255,255,0) 70%)"></div>' +
+    '<div class="v-top">' + m1Logo_(cfg, T) +
+      (biz ? '<div class="v-biz" style="color:' + T.P + '">' + esc(biz) + '</div>' : '') +
+      m1Gloss_('title', String(cfg.title || 'RESERVATION CONFIRMATION'), T) +
+      '<div><span class="v-inv" id="p_invoiceNo" style="background:' + T.gloss + ';color:' + T.ink + ';border-color:' + T.Sd + '"></span></div></div>' +
+    '<div class="v-body">' +
+      '<div class="v-row r1" style="border-color:' + T.P + ';background:radial-gradient(130% 190% at 50% 50%,#ffffff 52%,' + m1Mix_(T.S, .8) + ' 100%)">' + item('name', 'user', 'Guest', ' guest') + sep + item('dpDate', 'cal', 'Booking Date') + '</div>' +
+      '<div class="v-grad" style="background:' + T.glossH + '"><div class="v-row">' + item('checkIn', 'cin', L.checkIn || 'Check-In') + sep + item('checkOut', 'cout', L.checkOut || 'Check-Out') + '</div></div>' +
+      '<div class="v-two">' +
+        '<div class="v-pkg" style="background:linear-gradient(155deg,' + T.Pl + ' 0%,' + T.P + ' 45%,' + T.Pd + ' 100%);border-color:' + T.Pd + '">' +
+          '<div data-hrow="bookType"><div class="v-lab" style="color:' + T.Son + '">Package:</div><div class="v-pname" id="p_bookType"></div></div>' +
+          '<hr class="v-rule" style="background:linear-gradient(90deg,' + T.S + ',' + rgba(T.S, 0) + ')">' +
+          '<div><div class="v-lab" style="color:' + T.Son + '">' + esc(L.bookingFee || 'Booking Fee') + ':</div><div class="v-fee" id="p_bookingFee"></div>' +
+            pill(L.downPayment || 'Down Payment', 'downPayment') + pill('Balance', 'balance') + '</div>' +
+          '<div class="v-pay" data-hrow="mode" style="border-color:' + T.S + '">' + m1Icon('phone', T.Son, 18) + '<span>Payment via <b id="p_mode"></b></span></div>' +
         '</div>' +
-        '<div class="m1-right"><div class="m1-card" style="border-color:' + c2 + '"><h4 style="background:' + c1 + '">Booking Details</h4>' +
-          '<table class="bd m1-fixed"><tr><td class="k" style="color:' + txt + '">Contact #</td><td class="v" id="p_contact"></td></tr><tr><td class="k" style="color:' + txt + '">Address</td><td class="v" id="p_address"></td></tr></table>' +
-          '<table class="bd booking-details m1-details" data-m1-ink="' + txt + '"></table></div>' +
-          amenBox(cfg) + '<div class="yb excl-box"><h4>' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</h4><ul class="fee-list" id="p_feeList"></ul></div></div>' +
+        '<div class="v-right">' +
+          '<div class="v-card det" style="border-color:' + rgba(T.P, .35) + '"><h4 style="background:linear-gradient(180deg,' + T.Pl + ',' + T.Pd + ');color:' + T.Son + ';border-color:' + T.S + '">Booking Details</h4>' +
+            '<table class="bd booking-details m1-details" data-m1-ink="' + T.P + '"></table></div>' +
+          '<div class="v-card v-box amen" id="p_amenBox" style="display:none;border-color:' + T.P + '"><h5 style="color:' + T.P + '">' + esc(cfg.amenTitle || 'INCLUDED AMENITIES') + '</h5><ul class="fee-list" id="p_amenList"></ul></div>' +
+          '<div class="v-card v-box add"><h5 style="color:' + T.Stxt + '">' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</h5><ul class="fee-list" id="p_feeList"></ul></div>' +
+        '</div>' +
       '</div>' +
-      (notes.length ? '<div class="m1-notice" style="background:' + pale + ';color:' + txt + '">' + m1Icon('info', c2, 26) + '<ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
-      (cfg.deposit || terms.length ? '<div class="m1-terms">' +
-        (cfg.deposit ? '<div class="ic">' + m1Icon('shield', c2) + '</div><div class="tx" style="border-color:' + c2 + '"><b style="color:' + txt + '">Security Deposit:</b> ' + esc(cfg.deposit) + '</div>' : '') +
-        (terms.length ? '<div class="ic">' + m1Icon('clock', c2) + '</div><div class="tx" style="border-color:' + c2 + '"><b style="color:' + txt + '">' + esc(cfg.termsHeading || 'Terms and Conditions') + '</b><ul' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ul></div>' : '') +
-      '</div>' : '') +
+      (notes.length ? '<div class="v-notice" style="background:linear-gradient(90deg,' + m1Mix_(T.S, .86) + ',' + m1Mix_(T.S, .94) + ');border-color:' + rgba(T.S, .45) + ';color:' + darkHex(T.P, .1) + '">' + chip('info', 34) + '<ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
+      (cfg.deposit || terms.length ? '<div class="v-terms">' + chip('clock') + '<div>' +
+        '<h5 style="color:' + T.P + '">' + esc(cfg.termsHeading || 'Terms and Conditions') + '</h5>' +
+        (cfg.deposit ? '<div class="dep"><b>Security Deposit:</b> ' + esc(cfg.deposit) + '</div>' : '') +
+        (terms.length ? '<ul' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ul>' : '') + '</div></div>' : '') +
     '</div>' +
-    '<div class="m1-foot" style="background:' + c1 + '"><svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 26C200 4 600 4 800 26V40H0z" fill="' + c2 + '"/><path d="M0 31C200 11 600 11 800 31V40H0z" fill="' + c1 + '"/></svg>' +
-      (cfg.thanks ? '<div class="m1-ty" style="color:' + mixHex(c2, .3) + '">' + esc(cfg.thanks) + '</div>' : '') +
-      (contact || cfg.address ? '<div class="m1-con">' + contact + (contact && cfg.address ? '<br>' : '') + esc(cfg.address || '') + '</div>' : '') +
+    '<div class="v-foot" style="background:linear-gradient(180deg,' + T.P + ' 0%,' + T.Pd + ' 100%);border-top:3px solid ' + T.S + '">' +
+      (thanks ? m1Gloss_('thanks', thanks, T) : '') +
+      (contact || cfg.address ? '<div class="v-con">' + contact + (contact && cfg.address ? '<br>' : '') + esc(cfg.address || '') + '</div>' : '') +
     '</div>';
   }
   // free (0-priced) add-ons get their own green box; hidden until renderReceiptFees finds some
@@ -226,11 +338,13 @@
     root.classList.toggle('pansol', cfg.style === 'Classic');
     root.classList.toggle('m1', cfg.style === 'Modern 1');
     root.style.background = cfg.style === 'Classic' ? 'linear-gradient(180deg,' + mixHex(cfg.c1, .92) + ' 0%,#ffffff 45%)' :
-      cfg.style === 'Modern 1' ? 'linear-gradient(180deg,' + mixHex(cfg.c2 || '#7ad45c', .9) + ' 0%,#fffdf8 55%,' + mixHex(cfg.c2 || '#7ad45c', .9) + ' 100%)' : '#fff';
+      cfg.style === 'Modern 1' ? 'linear-gradient(180deg,#fdfcf9 0%,#f7f4ee 100%)' : '#fff';
     root.innerHTML = cfg.style === 'Classic' ? classicHTML(cfg) : cfg.style === 'Modern 1' ? modern1HTML(cfg) : modernHTML(cfg);
     root.__cfg = cfg;                                  // add-on display mode, used by renderReceiptFees
     renderBookingDetails(root, cfg);
     applyReceiptVisibility(root, cfg);
+    root.style.removeProperty('--f'); root.style.removeProperty('--ff');
+    if (cfg.style === 'Modern 1') { root.style.setProperty('--m1-acc', m1Theme_(cfg).Stxt); m1LogoShape_(root); m1Ready_(root); m1FitSoon_(root); }   // update 53
   }
   /* ---------- booking-details table: fields in the saved order, two per row (see layoutBookingDetails) ---------- */
   var TABLE_LAYOUTS = ['col1','col2','full'];
@@ -347,6 +461,7 @@
     table.appendChild(shown);
     if (hidden.length) table.appendChild(stash);
     table.hidden = !rows.length;
+    m1Fit_(root);
   }
   function applyCustomReceiptVisibility(root) { layoutBookingDetails(root); }
   function setAgentRow_(root, off) { off = !!off; if (root._agentOff === off) return; root._agentOff = off; layoutBookingDetails(root); }
@@ -776,15 +891,17 @@
   function renderReceiptFees(root, rows) {
     var ul = root.querySelector('#p_feeList'); if (!ul) return;
     var cfg = root.__cfg || {}, availedOnly = cfg.addonMode === 'Availed';
+    var T1 = cfg.style === 'Modern 1' ? m1Theme_(cfg) : null, CK = T1 ? m1Check_(T1.Stxt) : CHECK_SVG, CX = T1 ? M1_CROSS : CROSS_SVG, CA = T1 ? m1Check_(T1.P) : CHECK_SVG;   // update 53
     var paid = rows.filter(function(r){ return !isFreeFee(r) && (!availedOnly || r.on); }), free = rows.filter(isFreeFee);
     ul.innerHTML = paid.length ? paid.map(function(r){
-      return '<li>' + (r.on ? CHECK_SVG : CROSS_SVG) + '<span>' + esc(feeLabel(r)) + (r.on && r.q > 1 ? ' &times; ' + r.q : '') + '</span></li>';
+      return '<li>' + (r.on ? CK : CX) + '<span>' + esc(feeLabel(r)) + (r.on && r.q > 1 ? ' &times; ' + r.q : '') + '</span></li>';
     }).join('') : '<li class="fee-none"><span>' + (availedOnly ? 'No add-ons availed' : 'None') + '</span></li>';
     var box = root.querySelector('#p_amenBox'), al = root.querySelector('#p_amenList');
     if (box && al) {
       box.style.display = free.length ? '' : 'none';
-      al.innerHTML = free.map(function(r){ return '<li>' + CHECK_SVG + '<span>' + esc(r.name) + (r.d && !/^free$/i.test(r.d) ? ' (' + esc(r.d) + ')' : '') + '</span></li>'; }).join('');
+      al.innerHTML = free.map(function(r){ return '<li>' + CA + '<span>' + esc(r.name) + (r.d && !/^free$/i.test(r.d) ? ' (' + esc(r.d) + ')' : '') + '</span></li>'; }).join('');
     }
+    m1FitSoon_(root);
   }
   function setFeeCell(root, rows, legacyText) {
     var cell = root.querySelector('#p_additionalFees'); if (!cell) return;
@@ -1336,15 +1453,19 @@
     return receiptPng_(root, invoiceNo, guestName).then(function(r){ return DL.save(r.blob, r.file); });
   }
   function receiptPng_(root, invoiceNo, guestName) {           // the receipt as a PNG: {blob, file}
-    var session = TOKEN;
-    var clone = (root || $('receipt')).cloneNode(true);
+    var session = TOKEN, src = root || $('receipt'), m1 = src.classList.contains('m1');
+    return m1Ready_(src).then(function(){ return receiptPng2_(src, m1, session, invoiceNo, guestName); });
+  }
+  function receiptPng2_(root, m1, session, invoiceNo, guestName) {   // update 53: Modern 1 is drawn at 3x (2400 x 3200)
+    var clone = root.cloneNode(true);
     clone.removeAttribute('id');
     var holder = document.createElement('div');
     holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;';
     holder.appendChild(clone);
     document.body.appendChild(holder);
     var resumeFit = window.PhoneFit ? PhoneFit.suspend() : function(){};   // draw the image at normal scale (see PHONE FIT)
-    return html2canvas(clone, {scale:2, backgroundColor:'#ffffff', useCORS:true, onclone:function(d){ d.documentElement.classList.remove('dark'); }})   // receipts are always drawn light
+    if (m1) m1Fit_(clone);
+    return html2canvas(clone, {scale:m1 ? 3 : 2, backgroundColor:'#ffffff', useCORS:true, onclone:function(d){ d.documentElement.classList.remove('dark'); }})   // receipts are always drawn light
       .then(function(canvas){ resumeFit(); return canvas; }, function(e){ resumeFit(); throw e; })
       .then(function(canvas){
       document.body.removeChild(holder);
