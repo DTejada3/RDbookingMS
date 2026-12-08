@@ -118,11 +118,11 @@
     var T = m1Theme_(cfg), L = cfg.labels || {}, bg = bgSrcOf(cfg), terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
     var top = ';border-top-color:' + T.S;
     var kv = function(label, key){ return '<div class="kv"><span class="k">' + esc(label) + ':</span><span class="v" id="p_' + key + '"></span></div>'; };
-    var ci = function(cls, icon, text){ return text ? '<span class="' + cls + '"><span class="x-ico" style="background:linear-gradient(180deg,' + T.Pl + ',' + T.Pd + ');border-color:' + T.S + '">' + m1Icon(icon, T.Son, 14) + '</span>' + esc(text) + '</span>' : ''; };
+    var ci = function(cls, icon, text){ return text ? '<span class="' + cls + '"><span class="x-ico" style="background:' + T.P + ';border-color:' + T.P + '">' + m1Icon(icon, '#ffffff', 14) + '</span>' + esc(text) + '</span>' : ''; };
     var contact = ci('who', 'user', cfg.contactPerson) + ci('', 'phone', cfg.phone) + ci('', 'pin', cfg.address) + ci('', 'web', cfg.web);
     var thanks = String(cfg.thanks || '').trim().toUpperCase();
-    var side = (cfg.deposit ? '<div class="x-card x-dep" style="border-top-color:#c62828"><div class="x-lbl">Security Deposit</div><div>' + esc(cfg.deposit) + '</div></div>' : '') +
-      '<div class="x-card x-box add" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Stxt + '">' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</div><ul class="fee-list" id="p_feeList"></ul></div>' +
+    var side = (cfg.deposit ? '<div class="x-card x-dep" style="border-top-color:#DC2626"><div class="x-lbl">Security Deposit</div><div>' + esc(cfg.deposit) + '</div></div>' : '') +
+      '<div class="x-card x-box add" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Sk + '">' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</div><ul class="fee-list" id="p_feeList"></ul></div>' +
       '<div class="x-card x-box amen" id="p_amenBox" style="display:none;border-top-color:' + T.P + '"><div class="x-lbl" style="color:' + T.P + '">' + esc(cfg.amenTitle || 'INCLUDED AMENITIES') + '</div><ul class="fee-list" id="p_amenList"></ul></div>';
     return '' +
     '<div class="x-bg" style="' + (bg ? 'background-image:url(' + bg + ')' : 'opacity:1;background:radial-gradient(120% 70% at 0% 0%,' + rgba(T.S, .22) + ' 0%,' + rgba(T.S, 0) + ' 60%),radial-gradient(120% 70% at 100% 100%,' + rgba(T.P, .14) + ' 0%,' + rgba(T.P, 0) + ' 60%),#f7f6f2') + '"></div>' +
@@ -131,21 +131,21 @@
       '<div class="x-tt">' + m1Gloss_('xtitle', String(cfg.title || 'RESERVATION CONFIRMATION'), T) + '</div></div>' +
     '<div class="x-body">' +
       '<div class="x-two">' +
-        '<div class="x-card" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Stxt + '">Billed To</div>' + kv('Name', 'name') + kv('Contact #', 'contact') + kv('Address', 'address') + '</div>' +
-        '<div class="x-card" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Stxt + '">Invoice</div>' + kv(L.invoiceNo || 'Invoice No.', 'invoiceNo') + kv('Down Payment Date', 'dpDate') + '</div>' +
+        '<div class="x-card" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Sk + '">Billed To</div>' + kv('Name', 'name') + kv('Contact #', 'contact') + kv('Address', 'address') + '</div>' +
+        '<div class="x-card" style="' + top.slice(1) + '"><div class="x-lbl" style="color:' + T.Sk + '">Invoice</div>' + kv(L.invoiceNo || 'Invoice No.', 'invoiceNo') + kv('Down Payment Date', 'dpDate') + '</div>' +
       '</div>' +
       '<div class="x-h2" style="color:' + T.P + '">Booking Details</div>' +
       '<div class="x-tbl" style="border-color:' + T.S + ';--xb:' + rgba(T.S, .5) + '"><table class="bd booking-details"></table></div>' +
       '<div class="x-grid' + (terms.length ? '' : ' one') + '">' +
-        (terms.length ? '<div class="x-card x-terms" style="' + top.slice(1) + '"><div class="x-th"><div class="x-ic" style="background:linear-gradient(180deg,' + T.Pl + ',' + T.Pd + ');border-color:' + T.S + '">' + m1Icon('clock', T.Son, 17) + '</div>' +
+        (terms.length ? '<div class="x-card x-terms" style="' + top.slice(1) + '"><div class="x-th"><div class="x-ic" style="background:' + T.P + ';border-color:' + T.P + '">' + m1Icon('clock', '#ffffff', 17) + '</div>' +
           '<h4 style="color:' + T.P + '">' + esc(cfg.termsHeading || 'Terms and Conditions') + '</h4></div><ul' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ul></div>' : '') +
         '<div class="x-side">' + side + '</div>' +
       '</div>' +
     '</div>' +
     '<div class="x-end">' + (thanks ? m1Gloss_('xthanks', thanks, T) : '') +
-      (notes.length ? '<div class="x-notes" style="background:' + T.gloss + ';color:' + T.ink + ';border-color:' + T.Sd + '"><b>Note:</b><ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
-      (contact ? '<div class="x-card x-contact" style="border-color:' + rgba(T.P, .28) + ';border-top-color:' + T.S + '"><div class="x-lbl" style="color:' + T.Stxt + '">Contact &amp; Address</div>' +
-        '<div class="x-ci" style="color:' + T.P + '">' + contact + '</div></div>' : '') +   // update 56: at the bottom, below the Note bar
+      (notes.length ? '<div class="x-notes" style="border-color:' + T.S + '"><b style="color:' + T.P + '">Note:</b><ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
+      (contact ? '<div class="x-card x-contact" style="border-color:' + rgba(T.P, .28) + ';border-top-color:' + T.S + '"><div class="x-lbl" style="color:' + T.P + '">Contact &amp; Address</div>' +
+        '<div class="x-ci">' + contact + '</div></div>' : '') +   // update 56: at the bottom, below the Note bar
     '</div>';
   }
 
@@ -171,7 +171,10 @@
     for (i = 0; i < 30 && lumOf(P) > .09; i++) P = darkHex(P, .12);
     var St = S; for (i = 0; i < 30 && lumOf(St) > .28; i++) St = darkHex(St, .1);
     var Sl = m1Mix_(S, .55), Sd = darkHex(S, .32);
-    return {P: P, Pd: darkHex(P, .35), Pl: m1Mix_(P, .2), S: S, Sl: Sl, Sd: Sd, Stxt: St, Son: lumOf(S) < .25 ? m1Mix_(S, .45) : S,
+    var cr = function(a, b){ var x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };   // update 57
+    var Sk = S; for (i = 0; i < 40 && cr(Sk, '#ffffff') < 4.5; i++) Sk = darkHex(Sk, .07);     // accent as text on white
+    var Sb = S; for (i = 0; i < 20 && cr(Sb, P) < 4.5; i++) Sb = m1Mix_(Sb, .15);              // accent as text on the main color
+    return {P: P, Pd: darkHex(P, .35), Pl: m1Mix_(P, .2), S: S, Sl: Sl, Sd: Sd, Stxt: St, Sk: Sk, Sb: Sb, Son: lumOf(S) < .25 ? m1Mix_(S, .45) : S,
       ink: lumOf(S) > .35 ? darkHex(P, .2) : '#ffffff',
       gloss: 'linear-gradient(180deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,0) 46%),linear-gradient(180deg,' + Sl + ' 0%,' + S + ' 48%,' + Sd + ' 100%)',
       glossH: 'linear-gradient(90deg,' + Sd + ' 0%,' + Sl + ' 35%,' + S + ' 60%,' + Sd + ' 100%)'};
@@ -220,7 +223,7 @@
     return {src: c.toDataURL('image/png'), w: w, h: h};
   }
   function m1GlossOpts_(kind, T) {
-    if (kind === 'xtitle') return {maxW: 560, size: 44, min: 36, ls: 1, stops: [[0, m1Mix_(T.S, .55)], [.45, T.S], [.6, darkHex(T.S, .12)], [1, m1Mix_(T.S, .3)]], shadow: 'rgba(0,0,0,.35)'};   // update 54
+    if (kind === 'xtitle') return {maxW: 560, size: 44, min: 36, ls: 1, stops: [[0, m1Mix_(T.Sb, .35)], [.5, T.Sb], [1, T.Sb]], shadow: 'rgba(0,0,0,.4)'};   // update 57: crisp accent, >= 4.5:1 on the banner
     if (kind === 'xthanks') return {maxW: 700, size: 30, ls: 1, stops: [[0, T.Pl], [.5, T.P], [1, T.Pd]], shadow: 'rgba(255,255,255,.85)'};
     return kind === 'title'
       ? {maxW: 720, size: 44, ls: 1, stops: [[0, T.Pl], [.45, T.P], [1, T.Pd]], shadow: 'rgba(255,255,255,.95)'}            // update 55: deep main color
@@ -445,7 +448,7 @@
       if (m1 && M1_CARD_KEYS.indexOf(key) >= 0) return;         // Modern 1 shows these in its cards
       var k = document.createElement('td'), v = document.createElement('td');
       k.className = 'k' + (custom ? ' custom-cell' : ''); k.textContent = def[0]; if (tint) k.style.background = tint; if (ink) k.style.color = ink;
-      if (mxT) { k.style.background = 'linear-gradient(180deg,' + mxT.Pl + ',' + mxT.P + ')'; k.style.color = '#ffffff'; }
+      if (mxT) { k.style.background = mxT.P; k.style.color = '#ffffff'; }      // update 57: solid main color
       v.className = def[1] + (custom ? ' custom-cell' : '');
       if (def[2]) v.innerHTML = def[2]; else v.id = 'p_' + key;
       k.setAttribute('data-detail-key', key); v.setAttribute('data-detail-key', key);
