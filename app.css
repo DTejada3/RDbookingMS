@@ -1150,6 +1150,56 @@
   .adm-row.hol input[type=date] { min-width:0; }
   .hol-empty { padding:14px 0; color:var(--muted); font-size:13.5px; }
   @media (max-width:700px){ .adm-row.hol { grid-template-columns:minmax(0,1fr) auto auto; } .adm-row.hol .hn { grid-column:1 / -1; } .adm-row.hol input[type=date] { grid-column:1 / -1; } }
+  /* ---------- UPDATE 59: biometric login (phones and tablets) and the full-screen loader; both interfaces ---------- */
+  #bioScreen { position:fixed; inset:0; z-index:1500; background:#0F766E; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:space-between; box-sizing:border-box; padding:calc(56px + env(safe-area-inset-top, 0px)) 22px calc(26px + env(safe-area-inset-bottom, 0px)); text-align:center; font-family:Inter, Arial, sans-serif; overflow:auto; }
+  #bioScreen[hidden] { display:none; }
+  #bioScreen .bs-icon { width:76px; height:76px; border-radius:20px; background:#fff; display:block; margin:0 auto; object-fit:contain; }
+  #bioScreen .bs-biz { font-weight:800; font-size:21px; margin-top:14px; line-height:1.25; }
+  #bioScreen .bs-sub { font-size:14px; color:#CCFBF1; margin-top:4px; }
+  #bioScreen .bs-ico { width:96px; height:96px; margin:18px auto 0; border-radius:28px; border:1.5px solid rgba(255,255,255,.45); display:flex; align-items:center; justify-content:center; color:#fff; }
+  #bioScreen .bs-ico svg { width:58px; height:58px; }
+  #bioScreen .bs-msg { min-height:44px; font-size:14.5px; line-height:1.45; color:#fff; max-width:320px; margin:14px auto 0; }
+  #bioScreen .bs-btns { width:100%; max-width:380px; display:flex; flex-direction:column; gap:10px; }
+  #bioScreen .bs-btns button { min-height:50px; border-radius:14px; font:700 16px Inter, Arial, sans-serif; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; padding:10px 14px; }
+  #bioScreen .bs-btns svg { width:22px; height:22px; flex:none; }
+  #bioScreen .bs-go { background:#fff; color:#0F766E; border:0; }
+  #bioScreen .bs-go:disabled { opacity:.75; cursor:progress; }
+  #bioScreen .bs-pin { background:transparent; color:#fff; border:1.5px solid rgba(255,255,255,.75); }
+  html.dark #bioScreen .bs-go, html.dark #bioScreen .bs-icon { background:#fff !important; color:#0F766E !important; }
+  html.dark #bioScreen, html.dark #bioScreen .bs-pin, html.dark #bioScreen .bs-msg, html.dark #bioScreen .bs-ico { color:#fff !important; }
+  html.dark #bioScreen { background:#0F766E !important; }
+  html.dark #bioScreen .bs-pin { background:transparent !important; }
+  .bio-sheet { text-align:center; }
+  .bio-sheet .ba-ico { width:64px; height:64px; border-radius:50%; background:#CCFBF1; color:#0F766E; display:flex; align-items:center; justify-content:center; margin:2px auto 10px; }
+  .bio-sheet .ba-ico svg { width:36px; height:36px; }
+  .bio-sheet h3 { margin:0 0 6px; font-size:19px; color:#1E293B; }
+  .bio-sheet p { font-size:14px; line-height:1.5; color:#334155; margin:0 0 12px; }
+  .bio-sheet .ba-btns { display:flex; flex-direction:column; gap:8px; margin-top:6px; }
+  .bio-sheet .ba-btns button { width:100%; min-height:46px; }
+  .bio-sheet .ba-hint { font-size:12.5px; color:#475569; margin:10px 0 0; }
+  .bio-sw { display:flex; align-items:center; gap:12px; cursor:pointer; margin:10px 0 4px; font-weight:700; }
+  .bio-sw input { position:absolute; opacity:0; width:1px; height:1px; }
+  .bio-sw .bio-tr { width:46px; height:26px; border-radius:13px; background:#CBD5E1; position:relative; flex:none; transition:background .15s; }
+  .bio-sw .bio-tr::after { content:''; position:absolute; left:3px; top:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .15s; }
+  .bio-sw input:checked + .bio-tr { background:#0F766E; }
+  .bio-sw input:checked + .bio-tr::after { transform:translateX(20px); }
+  .bio-sw input:focus-visible + .bio-tr { outline:2px solid #0F766E; outline-offset:2px; }
+  .bio-sw[hidden] { display:none; }
+  .bio-devs { margin-top:8px; }
+  .bio-devs .bd-h { font-weight:700; font-size:13.5px; margin:10px 0 2px; }
+  .bio-devs .bd-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid #E2E8F0; font-size:14px; }
+  .bio-devs .bd-me { font-size:12px; color:#0F766E; font-weight:700; margin-left:6px; }
+  .bio-devs .bd-row small { color:#475569; }
+  .bio-devs button { background:none; border:0; color:#B91C1C; font-weight:700; cursor:pointer; padding:8px 4px; min-height:40px; }
+  .pin-links a[hidden] { display:none; }
+  /* full-screen loader: opaque and branded while the app starts, signs in or loads its settings */
+  #loadBiz, #loadStep, #loadBlock .ld-bar { display:none; }
+  html #loadBlock.boot { background:#F8FAFC; animation:none; }
+  html #loadBlock.boot .ld-card { background:transparent; border:0; box-shadow:none; min-width:240px; color:#334155; font-weight:600; font-size:14.5px; }
+  html #loadBlock.boot #loadBiz { display:block; font-size:20px; font-weight:800; color:#1E293B; margin-top:12px; line-height:1.25; max-width:80vw; }
+  html #loadBlock.boot .ld-bar { display:block; width:180px; height:6px; border-radius:6px; background:#E2E8F0; overflow:hidden; margin-top:14px; }
+  html #loadBlock.boot .ld-bar i { display:block; height:100%; width:0; background:#0F766E; border-radius:6px; transition:width .35s ease; }
+  html #loadBlock.boot #loadStep { display:block; font-size:12px; color:#475569; margin-top:12px; font-weight:600; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

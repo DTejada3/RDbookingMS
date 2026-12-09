@@ -12,7 +12,11 @@
 
   /* ---------- loading block: nothing on the screen can be used while data loads or saves ---------- */
   var busyCalls = {}, busyN = 0, busySeq = 0;
+  var BUSY_MSG = { getBooking: 'Loading booking...', getExpenses: 'Loading expenses...', getExpensePhotos: 'Loading photos...', getSessionBootstrap: 'Loading your settings...',
+    getCalendarBookings: 'Loading calendar...', getReportData: 'Loading report...', getAdminData: 'Loading settings...', getClosedBookings: 'Loading bookings...',
+    verifyPin: 'Signing in...', bioLogin: 'Signing in...' };       // update 59
   function busyMsg(name) {
+    if (BUSY_MSG[name]) return BUSY_MSG[name];
     if (/^(get|check)/.test(name)) return 'Loading data...';
     if (/^(verify|admin)/.test(name)) return 'Checking...';
     return 'Saving, please wait...';
@@ -22,18 +26,46 @@
     busyCalls[id] = setTimeout(function(){ busyDone(id); }, 120000);      // safety: never leave the screen blocked for good
     busyN++;
     $('loadTxt').textContent = busyMsg(name);
-    $('loadBlock').classList.add('on');
+    ldPaint_();
     return id;
   }
   function busyDone(id) {
     if (!(id in busyCalls)) return;
     clearTimeout(busyCalls[id]); delete busyCalls[id]; busyN--;
-    if (busyN <= 0) { busyN = 0; $('loadBlock').classList.remove('on'); }
+    if (busyN <= 0) busyN = 0;
+    ldPaint_();
+  }
+  /* Update 59: start-up, sign-in and loading the settings hold the loader too (full screen, opaque, with the business
+   * name and Step 1-3 of 3), so nothing can be tapped until they finish. ldHold_(key, text, step, boot) / ldFree_(key). */
+  var LD_HOLDS = {}, ldSeq = 0;
+  function bizSave_(n) { try { if (n && LKEY) localStorage.setItem('rd_biz', JSON.stringify({ k: LKEY, n: String(n).slice(0, 80) })); } catch (e) {} }
+  function bizName_() {
+    if (CFG_READY && CFG.settings && CFG.settings.businessName && CFG.settings.businessName !== 'Resort Booking System') return CFG.settings.businessName;
+    try { var b = JSON.parse(localStorage.getItem('rd_biz') || 'null'); if (b && b.k === LKEY && b.n) return b.n; } catch (e) {}
+    try { var r = JSON.parse(localStorage.getItem('rd_bio') || 'null'); if (r && r.k === LKEY && r.n && r.n !== 'RD Booking') return r.n; } catch (e) {}
+    return 'RD Booking';
+  }
+  function ldTop_() { var top = null; for (var k in LD_HOLDS) if (!top || LD_HOLDS[k].at > top.at) top = LD_HOLDS[k]; return top; }
+  function ldHold_(key, text, step, boot) {
+    if (LD_HOLDS[key]) clearTimeout(LD_HOLDS[key].t);
+    LD_HOLDS[key] = { text: text, step: step || 0, boot: !!(step || boot), at: ++ldSeq, t: setTimeout(function () { ldFree_(key); }, 90000) };   // never blocked for good
+    ldPaint_();
+  }
+  function ldFree_(key) { if (!LD_HOLDS[key]) return; clearTimeout(LD_HOLDS[key].t); delete LD_HOLDS[key]; ldPaint_(); }
+  function ldPaint_() {
+    var top = ldTop_(), lb = $('loadBlock'), st = top ? top.step : 0;
+    if (top) $('loadTxt').textContent = top.text;
+    lb.classList.toggle('boot', !!(top && top.boot));
+    $('loadBiz').textContent = top && top.boot ? bizName_() : '';
+    $('loadStep').textContent = st ? 'Step ' + st + ' of 3' : '';
+    $('loadBar').style.width = st ? Math.round(st / 3 * 100) + '%' : '0';
+    $('loadBar').parentNode.style.display = st ? '' : 'none';
+    lb.classList.toggle('on', !!top || busyN > 0);
   }
   // the puzzle loader (update 42; Classic too since update 43)
   var PZ_HTML = (function(){ var s = document.querySelector('#loadBlock .pz'); return (s ? s.outerHTML : '') + '<span class="pz-alt">&#8987;</span>'; })();
   // keys are ignored too while the block is up (the mouse and touch are stopped by the overlay itself)
-  document.addEventListener('keydown', function(e){ if (busyN > 0) { e.preventDefault(); e.stopPropagation(); } }, true);
+  document.addEventListener('keydown', function(e){ if (busyN > 0 || ldTop_()) { e.preventDefault(); e.stopPropagation(); } }, true);
   // Same chain as google.script.run: RUN.withSuccessHandler(f).withFailureHandler(g).serverFunction(args)
   function makeRun(h) {
     return new Proxy({}, { get: function(_, name) {
@@ -1790,7 +1822,7 @@
     var lg = calLogoSrc(), li = $('calLogo');
     if (lg) { li.src = lg; li.style.display = ''; } else { li.removeAttribute('src'); li.style.display = 'none'; }
     $('calTitle').textContent = MONTHS[calM] + ' ' + calY;
-    $('calMsg').textContent = 'Loading...'; $('calGrid').classList.add('loading');
+    $('calMsg').textContent = ''; $('calGrid').classList.add('loading');     // update 59: shown by the loader
     if (!$('calGrid').children.length && !UiTheme.classic()) $('calGrid').innerHTML = new Array(36).join('<div class="cal-cell" aria-hidden="true"></div>');   // placeholder days while the first month loads
     var first = calY + '-' + pad2(calM + 1) + '-01';
     var last = calY + '-' + pad2(calM + 1) + '-' + pad2(new Date(calY, calM + 1, 0).getDate());
@@ -2317,7 +2349,7 @@
   function startEdit(i) {
     var b = upcoming[i]; if (!b) return;
     $('modalBg').style.display = 'none';
-    setStatus('Loading booking...');
+    setStatus('');                                    // update 59: the full-screen loader says "Loading booking..."
     RUN
       .withSuccessHandler(function(d){ loadEditForm_(d, false); })
       .withFailureHandler(function(e){ if (authFail(e)) return; setStatus('Could not load booking: ' + e.message, 'err'); })
@@ -2888,12 +2920,13 @@
   function applySessionBootstrap(bundle) {
     if (!bundle || !bundle.config) throw new Error('The app settings could not be loaded. Please retry.');
     BOOK_TYPES_ALL = bundle.types || {};
-    applyConfig(bundle.config);
+    applyConfig(bundle.config); bizSave_(CFG.settings && CFG.settings.businessName);
     fees = bundle.fees || []; renderFeeList(currentFees(),detailOf(domRows())); update(); fitPreview();
     applyBookingRefresh(bundle); sessionLoading = false; renderBanner(); menuNote('');
     if (TM_.unlockAt) { tmark_('@unlock:dashboard', tnow_() - TM_.unlockAt); TM_.unlockAt = 0; TM_.dash = true; }      // update 49
     else if (!TM_.dash) { TM_.dash = true; tmark_('@open:dashboard', tnow_()); }
     if (CFG && CFG.setupWizard === true && !PROVIDER) openWizard();      // first sign-in of a new business
+    ldFree_('boot'); Bio.afterBoot();                                    // update 59
   }
   function refreshDash() {
     renderUpcomingSummary(); renderBanner(); renderBell();
@@ -3085,6 +3118,7 @@
   function showAdminTab(t) {
     ['resorts','tf','hol','biz','sec'].forEach(function(k){ $('tab_' + k).style.display = (k === t) ? '' : 'none'; });
     Array.prototype.forEach.call(document.querySelectorAll('#admTabs button'), function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === t); });
+    if (t === 'biz' && typeof Bio !== 'undefined') Bio.panel(true);       // update 59: the devices with biometric login
   }
   function loadAdmin() {
     admMsg('resMsg', 'Loading...');
@@ -4017,7 +4051,7 @@
   }
   function loadExpenses(cb) {
     if (!(window.google && google.script)) { EXPENSES = []; renderExpenses(); return; }
-    exMsg('Loading expenses...');
+    exMsg('');                                        // update 59: shown by the loader
     var xl = $('exList');                                       // update 39: placeholder cards (first load) or a soft pulse (reload)
     if (!xl.children.length || xl.querySelector('.sk')) xl.innerHTML = skelCards(3); else xl.classList.add('loading');
     RUN
@@ -4145,7 +4179,7 @@
     var e = exFind(id);
     if (!e) return;
     $('exPhTitle').textContent = 'Photos: ' + e.description;
-    $('exPhBody').innerHTML = '<div class="empty">Loading photos...</div>';
+    $('exPhBody').innerHTML = '';                     // update 59: shown by the loader
     $('exPhBg').style.display = 'flex';
     RUN
       .withSuccessHandler(function(list){
@@ -4197,6 +4231,8 @@
     $('app').style.display = 'none'; $('menuScreen').style.display = 'none'; $('reportScreen').style.display = 'none'; $('expenseScreen').style.display = 'none'; $('adminScreen').style.display = 'none'; $('closedScreen').style.display = 'none'; $('pinScreen').style.display = 'flex';
     document.documentElement.classList.remove('has-nav'); curScreen_ = '';
     pinState('enter'); if (msg) pinMsg(msg, 'err');
+    $('bioScreen').hidden = true; pcShown_ = false;                       // update 59
+    $('lnkBio').hidden = !Bio.on(); $('lnkBio').textContent = 'Use ' + Bio.name();
     loadPinCalendar();
     if (Install) Install.later();                                   // update 48
     if (!TM_.pin) { TM_.pin = true; TM_.dash = true; tmark_('@open:pin', tnow_()); }     // update 49 (a later Dashboard is an unlock)
@@ -4205,6 +4241,7 @@
     if (editing && editing.closed && !editing.done && TOKEN) { editing.done = true; releaseReopen_(editing.invoiceNo); }
     clearSession_();                                  // signing out / session ended: forget it on this device too
     TOKEN = ''; ADMIN_TOKEN = '';
+    ldFree_('boot'); ldFree_('auth'); ldFree_('pc');                       // update 59
     pinAttemptSeq++; pinChecking = false; saving = false; editing = null; savedInvoice = '';
     ['btnUnlock','btnAdmGo','btnAdmin'].forEach(function(id){setBusy($(id),false);});
     upcoming = []; marketers = []; fees = []; $('marketerList').innerHTML = '';
@@ -4224,7 +4261,7 @@
       pcRequest++; pcLoading = false;
       ['app','menuScreen','reportScreen','expenseScreen','adminScreen','pinScreen'].forEach(function(id){$(id).style.display='none';});
       pinState('enter');
-    } else showPin(msg);
+    } else if (msg === '' || !Bio.launch(msg ? 'Your session ended. Use ' + Bio.name() + ' to continue.' : '', false)) showPin(msg);   // update 59
   }
   function authFail(e) {
     if (e && String(e.message || e).indexOf('LICENSE_BLOCKED') > -1) { lockApp(''); bootLicense(false); return true; }
@@ -4240,15 +4277,16 @@
   }
   function startApp(bootstrap) {
     CFG_READY = false;
-    menuNote('Loading your settings...');
+    menuNote('');
     if (window.google && google.script) {
       sessionLoading = true;
+      ldHold_('boot', 'Loading your settings...', 3);                    // update 59: full screen until the Dashboard is ready
       if (bootstrap) { applySessionBootstrap(bootstrap); return; }
       var token = TOKEN;
       // Update 46: the Dashboard shows at once with placeholder cards while the data loads in the background (no
       // full-screen loader); buttons that need the settings wait for them (needCfg). When reopening the app, the data
       // was already asked for together with the subscription check (EARLY_BOOT), so it is usually here already.
-      var failed = function(e){ if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
+      var failed = function(e){ ldFree_('boot'); if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
       var fetchNow = function(){
         google.script.run.withSuccessHandler(function(bundle){ if (TOKEN !== token) return; try { applySessionBootstrap(bundle); } catch (x) { failed(x); } })
           .withFailureHandler(failed).getSessionBootstrap(token, imgOpts_());
@@ -4280,15 +4318,17 @@
     pinChecking = true; syncPinEntry(); TM_.unlockAt = tnow_();
     var attempt = ++pinAttemptSeq, key = LKEY;
     setBusy($('btnUnlock'), true, 'Checking...');
+    ldHold_('auth', 'Signing in...', 2);                                  // update 59
     RUN
       .withSuccessHandler(function(res){
+        ldFree_('auth');
         if (attempt !== pinAttemptSeq || key !== LKEY) return;
         setBusy($('btnUnlock'), false);
         pinChecking = false; syncPinEntry();
-        if (res.ok) { unlock(res.token, res.bootstrap); }
+        if (res.ok) { Bio.fromPin(); unlock(res.token, res.bootstrap); }
         else { pinMsg(res.message, 'err'); $('pinEnter').value = ''; $('pinEnter').focus(); }
       })
-      .withFailureHandler(function(e){ if (attempt !== pinAttemptSeq || key !== LKEY) return; setBusy($('btnUnlock'), false); pinChecking = false; syncPinEntry(); pinMsg('Could not check the PIN: ' + e.message, 'err'); })
+      .withFailureHandler(function(e){ ldFree_('auth'); if (attempt !== pinAttemptSeq || key !== LKEY) return; setBusy($('btnUnlock'), false); pinChecking = false; syncPinEntry(); pinMsg('Could not check the PIN: ' + e.message, 'err'); })
       .verifyPin(pin, LKEY, true, imgOpts_());
   }
   function doChange() {
@@ -4782,15 +4822,16 @@
     licMode = '';
     $('licScreen').style.display = 'none';
     renderSub(LIC);
-    if (!TOKEN && !resumeSession_()) showPin();      // reopening the app: continue the saved session if it is still valid
+    if (!TOKEN && !Bio.launch('', true) && !resumeSession_()) showPin();      // update 59: biometric login first; else continue the saved session if it is still valid
   }
   function bootLicense(force) {
     licMode = ''; licMsg('');
     $('licScreen').style.display = 'flex'; licGate({reason: 'loading'});
+    $('bioScreen').hidden = true; ldHold_('lic', 'Checking your subscription...', 1);     // update 59
     var req = ++licReq;
     google.script.run
-      .withSuccessHandler(function(l){ if (req === licReq) applyLicense(l); })
-      .withFailureHandler(function(e){ if (req !== licReq) return; licGate({reason: 'unreachable'}); licMsg(e && e.message ? e.message : String(e)); })
+      .withSuccessHandler(function(l){ if (req === licReq) { ldFree_('lic'); applyLicense(l); } })
+      .withFailureHandler(function(e){ if (req !== licReq) return; ldFree_('lic'); licGate({reason: 'unreachable'}); licMsg(e && e.message ? e.message : String(e)); })
       .getLicenseStatus(!!force, LKEY);
   }
   function doActivate() {
@@ -4969,6 +5010,7 @@
     if (l && l.termsUrl) parts.push('<a href="' + esc(l.termsUrl) + '" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>');
     parts.push('<a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>');     // update 47
     if (Install && Install.footLink()) parts.push('<a href="#" data-inst="1">Install app</a>');    // update 48
+    var bioL = typeof Bio !== 'undefined' && Bio.footLink(); if (bioL) parts.push('<a href="#" data-bio="1">' + esc(bioL) + '</a>');     // update 59
     if (c.email) parts.push('<a href="mailto:' + esc(c.email) + '">Contact admin: ' + esc(c.email) + '</a>');
     if (c.phone) parts.push('<a href="tel:' + esc(String(c.phone).replace(/[^\d+]/g, '')) + '">' + esc(c.phone) + '</a>');
     if (c.url && /^https?:\/\//i.test(c.url)) parts.push('<a href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">Provider page</a>');
@@ -5245,7 +5287,7 @@
     // where the prompt may show by itself: the PIN screen or the Dashboard, nothing on top
     function goodMoment() {
       if (typeof PROVIDER !== 'undefined' && PROVIDER) return false;
-      if (!$('storeNote').hidden) return false;
+      if (!$('storeNote').hidden || !$('bioScreen').hidden) return false;
       if (isShown_($('loadBlock')) || isShown_($('licScreen'))) return false;
       if (!(isShown_($('pinScreen')) || isShown_($('menuScreen')))) return false;
       return !topPopup_() && !isShown_($('instBg'));
@@ -5295,6 +5337,235 @@
     try { matchMedia('(display-mode: standalone)').addEventListener('change', function () { hideCard(); panel(); }); } catch (e) {}
     panel();
     return { later: later, panel: panel, installed: installed, footLink: function () { return !installed() && !firefoxPc; } };
+  })();
+  /* ---------- BIOMETRIC LOGIN (update 59; Booking App Code update 43) ----------
+   * Phones and tablets only (iPhone, iPad, Android) with Face ID, Touch ID or a fingerprint / face unlock: after a
+   * PIN sign-in the app offers to turn it on; the phone makes a key in its secure chip and the server keeps the
+   * public half. With it on, opening the app starts the phone's biometric prompt at once; the server checks the
+   * signed one-time challenge and starts a session. "Use PIN instead" always opens the PIN screen. Computers keep
+   * the PIN. Saved on this device: rd_bio {k: license key, id: key id, n: business name}; "Not now": rd_bio_no. */
+  var Bio = (function () {
+    var ua = navigator.userAgent || '';
+    var iPad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var iPhone = /iPhone|iPod/.test(ua), android = /Android/i.test(ua);
+    var inApp = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|MessengerLite|Line\/|MicroMessenger|TikTok|Snapchat|; wv\)/.test(ua);
+    var mobile = (iPad || iPhone || android) && !inApp;
+    var webauthn = !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && window.isSecureContext !== false);
+    var avail = false, canP = null, fromPin = false, chal = null, regChal = null, sheetMode = '', busy = false, autoAt = 0, listSeq = 0;
+    var tall = Math.max(screen.width || 0, screen.height || 0) >= 812;
+    var NAME = iPhone ? (tall ? 'Face ID' : 'Touch ID') : iPad ? 'Face ID or Touch ID' : 'fingerprint';
+    var SHORT = iPad ? 'biometric login' : android ? 'fingerprint login' : NAME;
+    var FACE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.8h-1"/><path d="M9.3 16c1.5 1.1 3.9 1.1 5.4 0"/></svg>';
+    var FINGER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11c0 3.5-1 6.5-3 9"/><path d="M8.5 8.6A4.5 4.5 0 0 1 16.5 11c0 2.5-.4 5-1.3 7.3"/><path d="M6 12.5c0-1.6.4-3.1 1.2-4.4"/><path d="M5 17c.7-1.3 1-2.8 1-4.5"/><path d="M18.9 15c.1-1.3.1-2.6.1-4A7 7 0 0 0 9.5 4.5"/><path d="M12.6 14.5c-.1 1.6-.5 3.2-1.1 4.7"/></svg>';
+    var ICON = android ? FINGER : FACE;
+    $('bioIco').innerHTML = ICON; $('bioGoIco').innerHTML = ICON;
+    function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+    function rec() { try { var r = JSON.parse(ls('rd_bio') || 'null'); return r && r.id && r.k && r.k === LKEY ? r : null; } catch (e) { return null; } }
+    function forget() { ls('rd_bio', null); panel(false); if (LIC) renderFoot(LIC); }
+    function b2u(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+    function u2b(t) { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; var s = atob(t), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+    function devName() { return iPhone ? 'iPhone' : iPad ? 'iPad' : /Mobile/.test(ua) ? 'Android phone' : 'Android tablet'; }
+    function prov() { return typeof PROVIDER !== 'undefined' && PROVIDER; }
+    function can() {
+      if (!canP) canP = (mobile && webauthn && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)
+        ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (v) { return !!v; }, function () { return false; }) : Promise.resolve(false);
+      return canP;
+    }
+    function supported() { return mobile && webauthn && avail; }
+    function on() { return mobile && webauthn && !prov() && !!rec(); }
+
+    /* ----- the screen shown when the app opens ----- */
+    function setMsg(t) { $('bioMsg').textContent = t || ''; }
+    function goBtn(label, enabled) { var b = $('btnBioGo'); b.disabled = !enabled; b.lastChild.textContent = label; }
+    function hide() { $('bioScreen').hidden = true; chal = null; }
+    function launch(msg, auto) {
+      var r = rec();
+      if (!on() || !(window.google && google.script) || !r) return false;
+      ['app','menuScreen','reportScreen','expenseScreen','adminScreen','closedScreen','pinScreen'].forEach(function (id) { if ($(id)) $(id).style.display = 'none'; });
+      document.documentElement.classList.remove('has-nav');
+      $('bioBiz').textContent = r.n || bizName_() || 'RD Booking';
+      $('bioScreen').hidden = false; setMsg(msg || '');
+      getChallenge(auto ? function () { autoAt = Date.now(); go(); } : null);
+      return true;
+    }
+    function getChallenge(then) {
+      var r = rec(); if (!r) { hide(); showPin(); return; }
+      chal = null; goBtn('Getting ready...', false);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if ($('bioScreen').hidden) return;
+          if (!res || !res.ok) { setMsg((res && res.message) || 'Could not reach the server.'); goBtn('Try again', true); return; }
+          if (!res.known) { forget(); hide(); showPin('Biometric login was turned off for this device. Sign in with your PIN.'); return; }
+          chal = { ch: res.challenge, rpId: res.rpId, at: Date.now(), sec: Number(res.seconds) || 180 };
+          goBtn('Unlock with ' + NAME, true);
+          if (then) then();
+        })
+        .withFailureHandler(function () { if ($('bioScreen').hidden) return; setMsg('Could not reach the server. Check your connection and try again.'); goBtn('Try again', true); })
+        .bioLoginBegin(LKEY, r.id);
+    }
+    function go() {
+      var r = rec(); if (!r || busy) return;
+      if (!chal || Date.now() - chal.at > (chal.sec - 20) * 1000) { getChallenge(go); return; }
+      var c = chal, started = Date.now(); chal = null; busy = true; goBtn('Waiting for ' + NAME + '...', false); setMsg('');
+      navigator.credentials.get({ publicKey: { challenge: u2b(c.ch), rpId: c.rpId, timeout: 60000, userVerification: 'required',
+        allowCredentials: [{ type: 'public-key', id: u2b(r.id), transports: ['internal'] }] } })
+        .then(function (a) {
+          busy = false;
+          if (!a || !a.response) throw new Error('none');
+          var data = { id: b2u(a.rawId), ad: b2u(a.response.authenticatorData), cdj: b2u(a.response.clientDataJSON), sig: b2u(a.response.signature) };
+          TM_.unlockAt = tnow_(); ldHold_('auth', 'Signing in...', 2);
+          RUN.withSuccessHandler(function (res) {
+              ldFree_('auth');
+              if (res && res.ok) { hide(); unlock(res.token, res.bootstrap); return; }
+              if (res && res.gone) { forget(); hide(); showPin(res.message); return; }
+              setMsg((res && res.message) || 'Biometric sign-in could not be confirmed.');
+              getChallenge();
+            })
+            .withFailureHandler(function (e) { ldFree_('auth'); setMsg('Could not sign in: ' + (e && e.message ? e.message : e)); getChallenge(); })
+            .bioLogin(LKEY, data, true, imgOpts_());
+        })
+        .catch(function (err) {
+          busy = false;
+          var quick = autoAt && Date.now() - started < 700; autoAt = 0;
+          if (quick) setMsg('Tap “Unlock with ' + NAME + '” to continue.');      // the browser wants a tap first (some iPhones)
+          else if (err && err.name === 'InvalidStateError') setMsg('This device’s key is missing. Use your PIN, then turn ' + SHORT + ' on again.');
+          else setMsg(NAME.charAt(0).toUpperCase() + NAME.slice(1) + ' was canceled or did not match. Try again, or use your PIN.');
+          getChallenge();
+        });
+    }
+    $('btnBioGo').addEventListener('click', function () { autoAt = 0; if (!chal) getChallenge(go); else go(); });
+    $('btnBioPin').addEventListener('click', function () { hide(); showPin(); });
+    $('lnkBio').addEventListener('click', function () { launch('', true); });
+
+    /* ----- the sheet: turn on (after a PIN sign-in, from Settings or the Dashboard link) or turn off ----- */
+    function sheetMsg(t) { $('bioAskMsg').textContent = t || ''; }
+    function fetchReg() {
+      regChal = null; $('btnBioOn').disabled = true;
+      google.script.run
+        .withSuccessHandler(function (c) { if (c && c.ok) { regChal = c; regChal.at = Date.now(); $('btnBioOn').disabled = false; } else sheetMsg((c && c.message) || 'Could not get ready. Close this and try again.'); })
+        .withFailureHandler(function (e) { if (authFail(e)) { closeSheet(); return; } sheetMsg('Could not reach the server. Close this and try again.'); })
+        .bioRegisterBegin(TOKEN);
+    }
+    function openSheet(mode) {
+      sheetMode = mode; sheetMsg('');
+      $('bioAskIco').innerHTML = ICON;
+      if (mode === 'off') {
+        $('bioAskT').textContent = 'Turn off ' + SHORT + '?';
+        $('bioAskP').textContent = 'This ' + (iPad ? 'iPad' : android ? 'device' : 'iPhone') + ' will ask for your PIN again when the app opens.';
+        $('btnBioOn').textContent = 'Turn off'; $('btnBioOn').disabled = false; $('btnBioNo').textContent = 'Cancel'; $('bioAskHint').hidden = true;
+      } else {
+        $('bioAskT').textContent = 'Sign in with ' + (android ? 'your fingerprint' : NAME) + '?';
+        $('bioAskP').textContent = 'Next time, open the app with ' + (android ? 'your fingerprint or face unlock' : NAME) + ' instead of typing your PIN. Your PIN still works.';
+        $('btnBioOn').textContent = 'Turn on ' + (android ? 'fingerprint login' : NAME); $('btnBioNo').textContent = 'Not now'; $('bioAskHint').hidden = false;
+        fetchReg();
+      }
+      $('bioAskBg').style.display = 'flex';
+    }
+    function closeSheet() { $('bioAskBg').style.display = 'none'; regChal = null; sheetMode = ''; }
+    function turnOn() {
+      var c = regChal, btn = $('btnBioOn');
+      if (!c || Date.now() - c.at > (Number(c.seconds) - 20) * 1000) { sheetMsg('Getting ready again. Tap the button once more.'); fetchReg(); return; }
+      regChal = null; btn.disabled = true; sheetMsg('');
+      navigator.credentials.create({ publicKey: { challenge: u2b(c.challenge), rp: { id: c.rpId, name: 'RD Booking' },
+          user: { id: u2b(c.userId), name: c.userName, displayName: c.userName }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged', requireResidentKey: false },
+          timeout: 60000, attestation: 'none' } })
+        .then(function (cred) {
+          if (!cred || !cred.response) throw new Error('none');
+          RUN.withSuccessHandler(function (res) {
+              if (!res || !res.ok) { sheetMsg((res && res.message) || 'Could not turn it on.'); fetchReg(); return; }
+              ls('rd_bio', JSON.stringify({ k: LKEY, id: res.id, n: bizName_(), at: Date.now() })); ls('rd_bio_no', null);
+              closeSheet(); panel(true); if (LIC) renderFoot(LIC);
+              notify((android ? 'Fingerprint login' : NAME) + ' is on. It opens the app next time.');
+            })
+            .withFailureHandler(function (e) { if (authFail(e)) { closeSheet(); return; } sheetMsg('Could not turn it on: ' + e.message); fetchReg(); })
+            .bioRegister(TOKEN, { id: b2u(cred.rawId), att: b2u(cred.response.attestationObject), cdj: b2u(cred.response.clientDataJSON), name: devName() });
+        })
+        .catch(function (err) {
+          sheetMsg(err && err.name === 'NotAllowedError' ? 'It was canceled. Tap the button to try again.' : 'This device could not turn it on (' + ((err && (err.name || err.message)) || 'unknown') + ').');
+          fetchReg();
+        });
+    }
+    function turnOff(cb) {
+      var r = rec(); if (!r) { forget(); if (cb) cb(); return; }
+      RUN.withSuccessHandler(function (res) { forget(); if (res && res.devices) paintDevices(res.devices); if (cb) cb(); })
+        .withFailureHandler(function (e) { if (authFail(e)) return; forget(); if (cb) cb(); })
+        .bioRemove(TOKEN, r.id);
+    }
+    $('btnBioOn').addEventListener('click', function () {
+      if (sheetMode === 'off') { closeSheet(); turnOff(function () { notify('Biometric login is off. The app asks for your PIN.'); }); return; }
+      turnOn();
+    });
+    $('btnBioNo').addEventListener('click', function () {
+      var was = sheetMode; closeSheet();
+      if (was === 'on' && fromPin === 'asked') { ls('rd_bio_no', LKEY); notify('You can turn on ' + SHORT + ' anytime in Settings.'); }
+      fromPin = false; panel(false);
+    });
+
+    /* ----- after a PIN sign-in: offer it once on this device ----- */
+    function afterBoot() {
+      if (!fromPin) return; fromPin = false;
+      can().then(function (ok) {
+        avail = ok;
+        if (!ok || !mobile || prov() || rec() || ls('rd_bio_no') === LKEY || !TOKEN) return;
+        setTimeout(function () {
+          if (!TOKEN || topPopup_() || !$('storeNote').hidden || isShown_($('loadBlock')) || (CFG && CFG.setupWizard === true)) return;
+          fromPin = 'asked'; openSheet('on');
+        }, 500);
+      });
+    }
+
+    /* ----- Admin Settings > Business > Biometric login ----- */
+    function paintDevices(list) {
+      var r = rec(), h = '';
+      if (list && list.length) {
+        h = '<div class="bd-h">Devices with biometric login (' + list.length + ')</div>' + list.map(function (d) {
+          var me = r && r.id === d.id;
+          return '<div class="bd-row"><span><b>' + esc(d.name || 'Device') + '</b>' + (me ? '<span class="bd-me">This device</span>' : '') + '<br><small>Added ' + esc(d.at || '') + '</small></span>' +
+            '<button type="button" data-bio-rm="' + esc(d.id) + '">Remove</button></div>';
+        }).join('');
+      }
+      $('bioDevs').innerHTML = h;
+    }
+    function panel(load) {
+      if (!$('bioPanel')) return;
+      $('bioPanel').hidden = prov();
+      var sup = supported();
+      $('bioSwRow').hidden = !sup;
+      $('bioSwitch').checked = !!rec();
+      $('bioSwLbl').textContent = 'Use ' + (android ? 'fingerprint or face unlock' : NAME) + ' to open the app';
+      $('bioPanelHint').textContent = sup
+        ? 'Open the app with ' + (android ? 'your fingerprint or face unlock' : NAME) + ' instead of typing your PIN. Your PIN still works. Changing the Booking PIN turns it off on every device.'
+        : 'Biometric login works on phones and tablets (Face ID, Touch ID or fingerprint): turn it on from the phone itself. Changing the Booking PIN turns it off on every device.';
+      if (load && TOKEN && !prov() && window.google && google.script) {
+        var seq = ++listSeq;
+        google.script.run.withSuccessHandler(function (res) { if (seq === listSeq && res && res.ok) { paintDevices(res.devices); if (rec() && !res.devices.some(function (d) { return d.id === rec().id; })) forget(); } })
+          .withFailureHandler(function () {}).bioList(TOKEN);
+      }
+    }
+    $('bioSwitch').addEventListener('change', function () {
+      var want = this.checked; this.checked = !want;        // the switch moves only when it is done
+      if (want) { fromPin = false; openSheet('on'); } else openSheet('off');
+    });
+    $('bioDevs').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-bio-rm]') : null; if (!b) return;
+      var id = b.getAttribute('data-bio-rm'), r = rec();
+      RUN.withSuccessHandler(function (res) { if (r && r.id === id) forget(); if (res && res.devices) paintDevices(res.devices); notify('Device removed.'); })
+        .withFailureHandler(function (e2) { if (!authFail(e2)) notify('Could not remove it: ' + e2.message, 'err'); })
+        .bioRemove(TOKEN, id);
+    });
+    $('menuFoot').addEventListener('click', function (e) {
+      var a = e.target.closest ? e.target.closest('[data-bio]') : null; if (!a) return;
+      e.preventDefault(); fromPin = false; openSheet(rec() ? 'off' : 'on');
+    });
+    can().then(function (ok) { avail = ok; panel(false); if (ok && LIC) renderFoot(LIC); });
+    return {
+      on: on, launch: launch, hide: hide, panel: panel, afterBoot: afterBoot,
+      fromPin: function () { fromPin = true; },
+      name: function () { return NAME; },
+      footLink: function () { return supported() && !prov() ? (rec() ? 'Turn off ' : 'Turn on ') + SHORT : ''; },
+      supported: supported
+    };
   })();
   $('lnkLicDemo').addEventListener('click', function(){ regOpenedAt = Date.now(); licMode = 'reg'; licMsg(''); $('licRenew').innerHTML = ''; licGate(activateState_()); loadSignupInfo(); $('regName').focus(); });
   $('lnkLicHaveKey').addEventListener('click', function(){ licMode = ''; licMsg(''); $('licRenew').innerHTML = ''; licGate(activateState_()); $('licKey').focus(); });
@@ -5358,11 +5629,11 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(r.code).then(function(){$('refCopyStatus').textContent=' Copied!';}).catch(fallback); else fallback();
     };
   }
-  var pcDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1), pcRequest = 0, pcLoading = false, pcModel = null;
+  var pcDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1), pcRequest = 0, pcLoading = false, pcModel = null, pcShown_ = false;
   function syncPinEntry() {
     $('pinEnter').disabled = pcLoading || pinChecking;
     $('btnUnlock').disabled = pcLoading || pinChecking;
-    $('pinLoadStatus').hidden = !pcLoading;
+    $('pinLoadStatus').hidden = true;                 // update 59: the full-screen loader shows instead
     $('pinCalendar').setAttribute('aria-busy', String(pcLoading));
     $('pcDownload').disabled = pcLoading || !pcModel;
   }
@@ -5370,16 +5641,17 @@
     var box = $('pinCalendar'), seq = ++pcRequest, key = LKEY, year = pcDate.getFullYear(), month = pcDate.getMonth();
     if (!(window.google && google.script) || (LIC && !LIC.allowed)) { box.hidden = true; pcLoading = false; syncPinEntry(); return; }
     box.hidden = false; pcLoading = true; pcModel = null; syncPinEntry();
-    $('pcGrid').innerHTML = ''; $('pcLegend').hidden = true; $('pcStatus').textContent = 'Loading calendar…';
+    ldHold_('pc', 'Loading the calendar...', 0, !pcShown_);      // update 59: full screen the first time, then the small card
+    $('pcGrid').innerHTML = ''; $('pcLegend').hidden = true; $('pcStatus').textContent = '';
     $('pcMonth').textContent = MONTHS[month] + ' ' + year;
-    function finish() { pcLoading = false; syncPinEntry(); }
+    function finish() { pcLoading = false; pcShown_ = true; syncPinEntry(); ldFree_('pc'); }
     RUN.withSuccessHandler(function(r){
       if (seq !== pcRequest || key !== LKEY) return;
       if (r && r.ok && !r.enabled) { box.hidden = true; finish(); return; }
       if (!r || !r.ok) { $('pcStatus').textContent = r && r.busy ? 'Please wait a minute, then refresh. You can still sign in below.' : 'Calendar unavailable. Refresh to try again, or sign in below.'; finish(); return; }
       try {
         $('pcStatus').textContent = ''; $('pcResort').innerHTML = r.resorts.map(function(n){return '<option>' + esc(n) + '</option>';}).join(''); $('pcResort').value = r.resort;
-        $('pcHeading').textContent = r.business ? r.business + ' · Booking calendar' : 'Booking calendar';
+        $('pcHeading').textContent = r.business ? r.business + ' · Booking calendar' : 'Booking calendar'; bizSave_(r.business);
         var times = (r.types || {})[r.resort] || defaultTimes();
         pcModel = buildCalModel(r.list || [], {y:year, m:month, resort:r.resort, types:times, shades:r.shades || null, hol:holMap_(r.holidays)}); pcModel.types = times;
         $('pcGrid').innerHTML = calendarHtml(pcModel);
@@ -5538,6 +5810,7 @@
       if (TOKEN || PROVIDER || /[?&]admin=/.test(location.search)) return null;
       var s = JSON.parse(localStorage.getItem(SESSION_STORE_KEY) || 'null');
       if (!s || !s.t || s.k !== LKEY || Date.now() - Number(s.at || 0) > SESSION_KEEP_DAYS * 86400000) { clearSession_(); return null; }
+      if (typeof Bio !== 'undefined' && Bio.on()) { clearSession_(); return null; }      // update 59: biometric login asks every time the app opens
       // The server forgets a session after 6 hours without use; an older one would only fail, so go straight to the PIN.
       if (Date.now() - Number(s.at || 0) > SESSION_SERVER_HOURS * 3600000) { clearSession_(); return null; }
       return s;
@@ -5567,7 +5840,7 @@
   var BACK_CLOSERS = { modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
     prevBg: 'btnPrevClose', cancelBg: 'btnCancelNo', payBg: 'btnPayX', resLimBg: 'btnResLimNo', delResBg: 'btnDelResNo', exBg: 'btnExCancel',
     exPhBg: 'btnExPhClose', exDelBg: 'btnExDelNo', delBkBg: 'btnDelBkNo', alBg: 'btnAlClose', stlBg: 'btnStlNo', subBg: 'btnSubX',
-    leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX', instBg: 'btnInstShX' };
+    leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX', instBg: 'btnInstShX', bioAskBg: 'btnBioNo' };
   function isShown_(el) { return !!el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'; }
 
   /* ---------- swipe down to close (update 45; Modern interface, phones) ----------
@@ -5625,7 +5898,7 @@
     if (!$('calPick').hidden) { calPickOpen_(false); return true; }   // the month picker closes first
     var p = topPopup_();
     if (p) { var b = $(BACK_CLOSERS[p.id]); if (b) { if (!b.disabled) b.click(); } else p.style.display = 'none'; return true; }
-    if (isShown_($('licScreen')) || isShown_($('pinScreen'))) return false;
+    if (isShown_($('licScreen')) || isShown_($('pinScreen')) || !$('bioScreen').hidden) return false;
     if (isShown_($('app'))) { leaveForm(); return true; }
     if (isShown_($('reportScreen'))) { $('btnRepBack').click(); return true; }
     if (isShown_($('expenseScreen'))) { $('btnExBack').click(); return true; }

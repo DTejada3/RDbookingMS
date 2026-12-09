@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=e80817eca0">
+<link rel="stylesheet" href="app.css?v=01176dc2e1">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -447,7 +447,7 @@
       <input class="pin-input" id="pinEnter" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="------" aria-describedby="pinLoadStatus pinMsg" disabled>
       <div id="pinLoadStatus" role="status">Loading the calendar before sign-in…</div>
       <button class="primary" id="btnUnlock" type="button" disabled>Unlock</button>
-      <div class="pin-links"><a id="lnkChange">Change PIN</a><a id="lnkForgot">Forgot PIN?</a></div>
+      <div class="pin-links"><a id="lnkChange">Change PIN</a><a id="lnkBio" hidden>Use Face ID</a><a id="lnkForgot">Forgot PIN?</a></div>
     </div>
 
     <div id="pin_change" style="display:none">
@@ -704,6 +704,12 @@
         <div class="inst-ok" id="instPanelOk" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg><span id="instPanelOkTxt">Installed on this device</span></div>
         <div class="adm-btns" id="instPanelBtns"><button class="primary" id="btnInstPanel" type="button">Install app</button></div>
         <button type="button" class="inst-panel-link" id="lnkInstIos">Show install steps for iPhone or iPad</button>
+      </div>
+      <div class="panel" id="bioPanel">
+        <h3>Biometric login <span style="font-weight:600;font-size:13px;color:var(--muted)">(phones and tablets)</span></h3>
+        <p class="adm-hint" id="bioPanelHint">Biometric login works on phones and tablets.</p>
+        <label class="bio-sw" id="bioSwRow" hidden><input type="checkbox" id="bioSwitch" role="switch"><span class="bio-tr" aria-hidden="true"></span><span id="bioSwLbl">Use Face ID to open the app</span></label>
+        <div class="bio-devs" id="bioDevs"></div>
       </div>
       <div class="panel" id="dlPanel">
         <h3>Download folder <span style="font-weight:600;font-size:13px;color:var(--muted)">(this device only)</span></h3>
@@ -1375,7 +1381,7 @@
     <div class="list" id="subBody"></div>
   </div>
 </div>
-<div id="loadBlock" role="status" aria-live="polite"><div class="ld-card"><span class="ld-spin ui-c"></span><svg class="pz" viewBox="-40 -40 500 360" aria-hidden="true" focusable="false"><g class="pz-p" style="--dx:-70px;--dy:-60px;--r:-14deg;--d:0.00s"><g clip-path="url(#pzc0)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo0" class="pz-o"/></g><g class="pz-p" style="--dx:0px;--dy:-80px;--r:10deg;--d:0.33s"><g clip-path="url(#pzc1)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo1" class="pz-o"/></g><g class="pz-p" style="--dx:70px;--dy:-60px;--r:16deg;--d:0.11s"><g clip-path="url(#pzc2)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo2" class="pz-o"/></g><g class="pz-p" style="--dx:-70px;--dy:60px;--r:12deg;--d:0.55s"><g clip-path="url(#pzc3)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo3" class="pz-o"/></g><g class="pz-p" style="--dx:0px;--dy:80px;--r:-10deg;--d:0.22s"><g clip-path="url(#pzc4)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo4" class="pz-o"/></g><g class="pz-p" style="--dx:70px;--dy:60px;--r:-16deg;--d:0.44s"><g clip-path="url(#pzc5)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo5" class="pz-o"/></g><image class="pz-full" clip-path="url(#pzcAll)" href="icon-512.png" x="-46" y="-116" width="512" height="512"/></svg><span id="loadTxt">Loading...</span></div></div>
+<div id="loadBlock" role="status" aria-live="polite"><div class="ld-card"><span class="ld-spin ui-c"></span><svg class="pz" viewBox="-40 -40 500 360" aria-hidden="true" focusable="false"><g class="pz-p" style="--dx:-70px;--dy:-60px;--r:-14deg;--d:0.00s"><g clip-path="url(#pzc0)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo0" class="pz-o"/></g><g class="pz-p" style="--dx:0px;--dy:-80px;--r:10deg;--d:0.33s"><g clip-path="url(#pzc1)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo1" class="pz-o"/></g><g class="pz-p" style="--dx:70px;--dy:-60px;--r:16deg;--d:0.11s"><g clip-path="url(#pzc2)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo2" class="pz-o"/></g><g class="pz-p" style="--dx:-70px;--dy:60px;--r:12deg;--d:0.55s"><g clip-path="url(#pzc3)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo3" class="pz-o"/></g><g class="pz-p" style="--dx:0px;--dy:80px;--r:-10deg;--d:0.22s"><g clip-path="url(#pzc4)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo4" class="pz-o"/></g><g class="pz-p" style="--dx:70px;--dy:60px;--r:-16deg;--d:0.44s"><g clip-path="url(#pzc5)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo5" class="pz-o"/></g><image class="pz-full" clip-path="url(#pzcAll)" href="icon-512.png" x="-46" y="-116" width="512" height="512"/></svg><b id="loadBiz"></b><span id="loadTxt">Loading...</span><span class="ld-bar" aria-hidden="true"><i id="loadBar"></i></span><small id="loadStep"></small></div></div>
 
 <!-- Send receipt (update 39): the picture is ready; share it with the phone's share menu or download it -->
 <div class="modal-bg" id="shareBg" style="z-index:66">
@@ -1402,6 +1408,27 @@
     <p class="is-note" id="instShNote" hidden></p>
     <div class="is-btns"><button type="button" class="is-no" id="btnInstShNever">Don&rsquo;t show again</button><button type="button" class="is-go" id="btnInstShOk">Got it</button></div>
     <div class="is-hint" id="instHintDown" hidden></div>
+  </div>
+</div>
+
+<!-- Biometric login (update 59): the screen shown when the app opens on a phone or tablet with it turned on -->
+<div id="bioScreen" hidden role="dialog" aria-modal="true" aria-labelledby="bioBiz">
+  <div class="bs-top"><img class="bs-icon" src="icon-192.png" alt=""><div class="bs-biz" id="bioBiz">RD Booking</div><div class="bs-sub">Booking Management System</div></div>
+  <div class="bs-mid"><div class="bs-ico" id="bioIco" aria-hidden="true"></div><p class="bs-msg" id="bioMsg" role="status" aria-live="polite"></p></div>
+  <div class="bs-btns">
+    <button type="button" class="bs-go" id="btnBioGo"><span class="bs-gi" id="bioGoIco" aria-hidden="true"></span><span>Unlock</span></button>
+    <button type="button" class="bs-pin" id="btnBioPin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M12 16h.01"/></svg>Use PIN instead</button>
+  </div>
+</div>
+<!-- Biometric login (update 59): turn it on (after a PIN sign-in, Settings or the Dashboard link) or off -->
+<div class="modal-bg" id="bioAskBg" style="z-index:59">
+  <div class="confirm-card bio-sheet" role="dialog" aria-modal="true" aria-labelledby="bioAskT">
+    <div class="ba-ico" id="bioAskIco" aria-hidden="true"></div>
+    <h3 id="bioAskT">Sign in with Face ID?</h3>
+    <p id="bioAskP"></p>
+    <div class="adm-msg err" id="bioAskMsg" role="status"></div>
+    <div class="ba-btns"><button class="primary" id="btnBioOn" type="button">Turn on</button><button class="ghost" id="btnBioNo" type="button">Not now</button></div>
+    <p class="ba-hint" id="bioAskHint">You can change this anytime in Admin Settings &rsaquo; Business.</p>
   </div>
 </div>
 
@@ -1441,7 +1468,7 @@
   </div>
 </div>
 
-<script src="app.js?v=b13a443128"></script>
+<script src="app.js?v=ca8fc890cb"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
