@@ -1200,6 +1200,13 @@
   html #loadBlock.boot .ld-bar { display:block; width:180px; height:6px; border-radius:6px; background:#E2E8F0; overflow:hidden; margin-top:14px; }
   html #loadBlock.boot .ld-bar i { display:block; height:100%; width:0; background:#0F766E; border-radius:6px; transition:width .35s ease; }
   html #loadBlock.boot #loadStep { display:block; font-size:12px; color:#475569; margin-top:12px; font-weight:600; }
+  /* ----- UPDATE 60: receipt templates. Hint under Admin Settings > resort > Receipt template, and the quick switch
+   * in the receipt preview pop-up. Old Modern uses the original .r-* rules above, Classic (Legacy) the .rp-* rules. ----- */
+  .rc-hint { font-size:12px; line-height:1.45; color:#475569; margin-top:6px; }
+  .rc-bar { display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; padding:0 0 12px; margin:0 0 12px; border-bottom:1px solid #E2E8F0; }
+  .rc-bar label { margin:0; font-size:12px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#0b6d79; white-space:nowrap; }
+  .rc-bar select { flex:1 1 240px; width:auto; min-height:44px; margin:0; }
+  .rc-bar .rc-hint { flex:1 1 100%; margin:0; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

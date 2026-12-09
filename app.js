@@ -145,7 +145,7 @@
   // ----- Modern layout (update 54): glossy 3:4 voucher over the resort's background photo (faded), main-color banner,
   // frosted cards with accent top borders, main-color label cells in the details table. Uses the Modern 1 palette
   // (m1Theme_), lettering (m1Gloss_), logo (m1Logo_) and 3:4 fit (m1Fit_). -----
-  function isMx_(cfg) { return !!cfg && cfg.style !== 'Classic' && cfg.style !== 'Modern 1'; }
+  function isMx_(cfg) { return !!cfg && cfg.style !== 'Classic' && cfg.style !== 'Modern 1' && cfg.style !== 'Old Modern' && cfg.style !== 'Classic (Legacy)'; }
   function modernHTML(cfg) {
     var T = m1Theme_(cfg), L = cfg.labels || {}, bg = bgSrcOf(cfg), terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
     var top = ';border-top-color:' + T.S;
@@ -181,6 +181,76 @@
     '</div>';
   }
 
+
+  // ----- Old Modern layout (update 60): the original Modern receipt (before update 54), kept as its own template.
+  // Color header with the logo and title, Contact & Address at the top, Billed To / Invoice, tinted details table,
+  // tinted footer with add-ons, amenities, terms, thanks and notes. Uses the .r-* rules. -----
+  function modernOldHTML(cfg) {
+    var L = cfg.labels, c1 = cfg.c1, c2 = cfg.c2, bg = bgSrcOf(cfg);
+    var tint = mixHex(c1, .86), accent = c1;
+    var contactL = (cfg.contactPerson ? '<b>' + esc(cfg.contactPerson) + '</b><br>' : '') + esc(cfg.phone);
+    var contactR = (cfg.address ? esc(cfg.address) + '<br>' : '') + (cfg.web ? '<span style="color:' + accent + ';font-weight:600">' + esc(cfg.web) + '</span>' : '');
+    var terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
+    return '' +
+    (bg ? '<div class="r-bg" style="background-image:url(' + bg + ')"></div>' : '') +
+    '<div class="r-head" style="background:linear-gradient(100deg,' + c1 + ' 0%,' + midHex(c1, c2) + ' 55%,' + c2 + ' 100%)"><div class="r-logo">' + logoHTML(cfg) + '</div><div class="r-title">' + esc(cfg.title || 'RESERVATION CONFIRMATION') + '</div></div>' +
+    '<div class="r-body">' +
+      '<div class="r-contact"><div><div class="lbl" style="color:' + accent + '">Contact &amp; Address</div>' + contactL + '</div>' +
+      '<div style="text-align:right;padding-top:18px">' + contactR + '</div></div>' +
+      '<hr class="thick">' +
+      '<div class="r-two"><div><div class="r-sec" style="color:' + accent + '">Billed To</div>' +
+        '<div class="kv"><span class="k">Name</span><span class="v" id="p_name"></span></div>' +
+        '<div class="kv"><span class="k">Contact #</span><span class="v" id="p_contact"></span></div>' +
+        '<div class="kv"><span class="k">Address</span><span class="v" id="p_address"></span></div></div>' +
+      '<div><div class="r-sec" style="color:' + accent + '">Invoice</div>' +
+        '<div class="kv"><span class="k">' + esc(L.invoiceNo) + '</span><span class="v" id="p_invoiceNo"></span></div>' +
+        '<div class="kv"><span class="k">Down Payment Date</span><span class="v" id="p_dpDate"></span></div></div></div>' +
+      '<hr class="thick"><div class="r-h2">BOOKING DETAILS</div>' +
+      '<table class="bd booking-details"></table>' +
+      '</div>' +
+    '<div class="r-foot" style="background:linear-gradient(110deg,' + tintA(c1, .8, .86) + ' 0%,' + tintA(midHex(c1, c2), .8, .86) + ' 50%,' + tintA(c2, .8, .86) + ' 100%)"><div class="r-foot-grid">' +
+      '<div class="r-foot-side">' + (cfg.deposit ? '<div class="deposit"><div class="t">SECURITY DEPOSIT</div><div class="a">' + esc(cfg.deposit) + '</div></div>' : '') +
+      '<div class="yb excl-box"><h4>' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</h4><ul class="fee-list" id="p_feeList"></ul></div>' + amenBox(cfg) + '</div>' +
+      '<div class="r-foot-terms">' + (terms.length ? '<h4>' + esc(cfg.termsHeading || 'Terms and Conditions') + '</h4><ul' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ul>' : '') + '</div></div>' +
+      (cfg.thanks ? '<div class="thanks">' + esc(cfg.thanks) + '</div>' : '') +
+      (notes.length ? '<div class="notes yb"><b>Note:</b><ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
+    '</div>';
+  }
+
+  // ----- Classic (Legacy) layout (update 60): the original Classic receipt (before update 58), kept as its own template.
+  // Gradient banner with the logo, business name and address, tinted contact strip, plain details table, rules, note,
+  // add-ons and amenities, thanks bar with the invoice number. Uses the .rp-* rules. -----
+  function classicOldHTML(cfg) {
+    var L = cfg.labels, c1 = cfg.c1, c2 = cfg.c2;
+    var terms = linesOf(cfg.terms), notes = linesOf(cfg.notes);
+    var contactR = [cfg.contactPerson, cfg.phone].filter(Boolean).join(' / ');
+    return '' +
+    '<div class="rp-head" style="background:linear-gradient(100deg,' + c1 + ' 0%,' + c2 + ' 100%)"><div class="rp-logo">' + logoHTML(cfg) + '</div>' +
+      '<div class="rp-headtext"><div class="rp-name">' + esc(cfg.headerName || cfg.name) + '</div>' +
+      (cfg.address ? '<div class="rp-addr">' + esc(cfg.address) + '</div>' : '') + '</div></div>' +
+    '<div class="rp-contact" style="background:' + mixHex(c1, .86) + ';color:' + c1 + '"><span>' + esc(cfg.web) + '</span><span>' + esc(contactR) + '</span></div>' +
+    '<div class="rp-title"><span class="rp-t">' + esc(cfg.title || 'RESERVATION CONFIRMATION') + '</span><span class="rp-date">Date: <b id="p_bookingDate"></b></span></div>' +
+    '<div class="rp-body"><table class="bd booking-details rp-details"></table>' +
+      (cfg.sigLeft || cfg.sigRight ? '<div class="rp-cols"><div>' + (cfg.sigLeft ? '<div class="sig"><span class="line"></span>' + esc(cfg.sigLeft) + '</div>' : '') + '</div><div>' + (cfg.sigRight ? '<div class="sig"><span class="line"></span>' + esc(cfg.sigRight) + '</div>' : '') + '</div></div>' : '') +
+    '</div>' +
+    (terms.length ? '<div class="rp-rules" style="background:' + mixHex(c1, .93) + '"><div class="rp-sub">' + esc(cfg.termsHeading || 'Terms and Conditions') + '</div><ol' + listAttr(cfg, 'terms') + '>' + lis(terms) + '</ol></div>' : '') +
+    '<div class="rp-bottom">' +
+      '<div>' + (notes.length ? '<div class="rp-note yb"><b>Note:</b><ul' + listAttr(cfg, 'notes') + '>' + lis(notes) + '</ul></div>' : '') +
+        (cfg.deposit ? '<div class="rp-note" style="margin-top:10px;background:#fdecea"><b>Security deposit:</b> ' + esc(cfg.deposit) + '</div>' : '') + '</div>' +
+      '<div class="rp-side"><div class="rp-excl yb"><h4>' + esc(cfg.exclHeading || 'OPTIONAL ADD-ONS') + '</h4><ul class="fee-list" id="p_feeList"></ul></div>' + amenBox(cfg) + '</div>' +
+    '</div>' +
+    '<div class="rp-thanks" style="background:' + mixHex(c1, .86) + '"><span>' + esc(cfg.thanks || '') + '</span><span class="rp-serial" id="p_invoiceNo"></span></div>';
+  }
+
+  /* Update 60: receipt templates, as named in Admin Settings > resort and the receipt preview pop-up. */
+  var RC_HINTS = {'Modern': 'Glossy 3:4 voucher over the faded resort photo, with Contact & Address at the bottom.',
+    'Modern 1': 'Voucher card: logo in the middle, price card, accent pills and a glossy footer.',
+    'Old Modern': 'The original Modern layout: color header, Contact & Address at the top, tinted details table.',
+    'Classic': 'Main-color banner, details card with signature lines, rules card and note.',
+    'Classic (Legacy)': 'The original Classic layout: gradient banner with the business name, plain details table, rules and note.'};
+  function rcStyle_(s) { return s === 'Classic' || s === 'Classic (Legacy)' || s === 'Modern 1' || s === 'Old Modern' ? s : 'Modern'; }
+  function isClassic_(s) { return s === 'Classic' || s === 'Classic (Legacy)'; }      // both use the Classic details table
+  function rcHint_() { var st = rcStyle_($('re_style').value); $('re_styleHint').textContent = RC_HINTS[st]; $('prevTpl').value = st; $('prevTplHint').textContent = RC_HINTS[st] + ' Press Save on the resort to keep it.'; }
 
   // ----- Modern 1 layout (update 53): glossy voucher, 3:4 portrait (800 x 1067).
   // Main color (c1) = rich dark tone: emblem, cards' borders, price card, header bars, footer. Secondary color (c2) =
@@ -420,13 +490,17 @@
   function mountReceiptCfg(root, cfg) {
     if (!cfg) { root.innerHTML = ''; return; }
     root.setAttribute('data-resort', cfg.name);
-    root.classList.toggle('pansol', cfg.style === 'Classic');
+    root.classList.toggle('pansol', isClassic_(cfg.style));
     root.classList.toggle('m1', cfg.style === 'Modern 1');
     root.classList.toggle('mx', isMx_(cfg));        // update 54: Modern voucher
     root.classList.toggle('cv', cfg.style === 'Classic');   // update 58: Classic voucher
-    root.style.background = cfg.style === 'Classic' ? '#F8FAFC' :
+    root.classList.toggle('om', cfg.style === 'Old Modern');   // update 60: Old Modern
+    root.classList.toggle('cl', cfg.style === 'Classic (Legacy)');   // update 60: Classic (Legacy)
+    root.style.background = cfg.style === 'Old Modern' ? '#fff' : cfg.style === 'Classic (Legacy)' ? 'linear-gradient(180deg,' + mixHex(cfg.c1, .92) + ' 0%,#ffffff 45%)' :
+      cfg.style === 'Classic' ? '#F8FAFC' :
       cfg.style === 'Modern 1' ? '#F8FAFC' : '#f7f6f2';
-    root.innerHTML = cfg.style === 'Classic' ? classicHTML(cfg) : cfg.style === 'Modern 1' ? modern1HTML(cfg) : modernHTML(cfg);
+    root.innerHTML = cfg.style === 'Classic' ? classicHTML(cfg) : cfg.style === 'Modern 1' ? modern1HTML(cfg) : cfg.style === 'Old Modern' ? modernOldHTML(cfg) :
+      cfg.style === 'Classic (Legacy)' ? classicOldHTML(cfg) : modernHTML(cfg);
     root.__cfg = cfg;                                  // add-on display mode, used by renderReceiptFees
     renderBookingDetails(root, cfg);
     applyReceiptVisibility(root, cfg);
@@ -445,7 +519,7 @@
   var TABLE_FIELD_NAMES = {bookingFee:'Booking fee',downPayment:'Down payment',balance:'Balance',checkIn:'Check-in',checkOut:'Check-out',
     checkInOut:'Check-in / Check-out',pax:'Number of guests',mode:'Mode of payment',additionalFees:'Additional fees',marketer:'Agent',
     name:'Guest name',address:'Guest address',contact:'Guest contact',stayDate:'Date of reservation',bookType:'Booking type'};
-  function tableStyleKey(style) { return style === 'Classic' ? 'classic' : 'modern'; }
+  function tableStyleKey(style) { return isClassic_(style) ? 'classic' : 'modern'; }
   function tableLayoutDefaults(style, custom) {
     return TABLE_FIELD_DEFAULTS[style].concat(CUSTOM_FIELD_KEYS.map(function(key){ return [key, custom[key].layout]; }));
   }
@@ -473,7 +547,7 @@
   }
   // label text, value-cell class and (for the combined Classic cell) the inner markup of each primary field
   function detailFieldDefs(cfg) {
-    var L = cfg.labels || {}, classic = cfg.style === 'Classic', ci = L.checkIn || 'Check-In', co = L.checkOut || 'Check-Out';
+    var L = cfg.labels || {}, classic = isClassic_(cfg.style), ci = L.checkIn || 'Check-In', co = L.checkOut || 'Check-Out';
     return {
       bookingFee:[L.bookingFee || 'Booking Fee', classic ? 'v money' : 'v'], downPayment:[L.downPayment || 'Down Payment', classic ? 'v money' : 'v'],
       balance:['Balance', classic ? 'v money bal' : 'v balance'], checkIn:[ci, 'v'], checkOut:[co, 'v'], pax:[L.pax || '# of Pax', 'v'],
@@ -730,7 +804,7 @@
         WZ.startName = res.resort || 'My Resort';
         $('wz_name').value = WZ.startName === 'My Resort' ? '' : WZ.startName;      // the business name the sheet was created with
         $('wzNameDef').textContent = 'If skipped: "' + WZ.startName + '"';
-        $('wz_style').value = rs.style === 'Classic' || rs.style === 'Modern 1' ? rs.style : 'Modern';
+        $('wz_style').value = rcStyle_(rs.style);
         $('wz_c1').value = rs.c1 || D.c1 || '#0b93a6'; $('wz_c2').value = rs.c2 || D.c2 || '#7ad45c';
         $('wz_terms').value = rs.terms || D.terms || ''; $('wz_notes').value = rs.notes || D.notes || '';
         $('wz_cp').value = rs.contactPerson || ''; $('wz_ph').value = rs.phone || ''; $('wz_ad').value = rs.address || ''; $('wz_web').value = rs.web || '';
@@ -1554,7 +1628,8 @@
     document.body.appendChild(holder);
     var resumeFit = window.PhoneFit ? PhoneFit.suspend() : function(){};   // draw the image at normal scale (see PHONE FIT)
     if (m1) m1Fit_(clone);
-    return html2canvas(clone, {scale:m1 ? 3 : 2, backgroundColor:'#ffffff', useCORS:true, onclone:function(d){ d.documentElement.classList.remove('dark'); }})   // receipts are always drawn light
+    var hi = m1 || clone.offsetWidth * clone.offsetHeight * 9 <= 16e6;      // update 60: the legacy templates at 3x too when they fit
+    return html2canvas(clone, {scale:hi ? 3 : 2, backgroundColor:'#ffffff', useCORS:true, onclone:function(d){ d.documentElement.classList.remove('dark'); }})   // receipts are always drawn light
       .then(function(canvas){ resumeFit(); return canvas; }, function(e){ resumeFit(); throw e; })
       .then(function(canvas){
       document.body.removeChild(holder);
@@ -3444,7 +3519,7 @@
     resEd = {orig: name || '', logo: {pending: null, remove: false, cur: r ? (r.logo || BUILTIN_LOGOS[r.name] || '') : ''}, bg: {pending: null, remove: false, cur: r ? (r.bg || BUILTIN_BG[r.name] || '') : ''}};
     $('resEdTitle').textContent = name ? 'Edit resort: ' + name : 'Add a resort';
     $('re_name').value = d.name; $('re_header').value = d.headerName === d.name ? '' : d.headerName; $('re_active').checked = d.active;
-    $('re_style').value = d.style; $('re_title').value = d.title; $('re_c1').value = d.c1; $('re_c2').value = d.c2;
+    $('re_style').value = rcStyle_(d.style); rcHint_(); $('re_title').value = d.title; $('re_c1').value = d.c1; $('re_c2').value = d.c2;
     $('re_person').value = d.contactPerson; $('re_phone').value = d.phone; $('re_address').value = d.address; $('re_web').value = d.web;
     $('re_termsHead').value = d.termsHeading; $('re_terms').value = d.terms; $('re_notes').value = d.notes; $('re_deposit').value = d.deposit;
     [['re_tb','terms'],['re_nb','notes']].forEach(function(x){
@@ -3494,7 +3569,7 @@
   }
   function renderTableLayoutEditor(focusKey, focusAction) {
     if (!resEd || !resEd.layout) return;
-    var styleName = $('re_style').value === 'Classic' ? 'Classic' : 'Modern', list = resEd.layout[tableStyleKey(styleName)];
+    var styleName = isClassic_($('re_style').value) ? 'Classic' : 'Modern', list = resEd.layout[tableStyleKey(styleName)];
     $('re_layoutHint').textContent = 'Set the order of the fields in the ' + styleName + ' booking details table with the arrows. Visible fields fill the table two per row in this order; hidden or empty fields are skipped and the next ones move up. If one field is left over, it spans the full row. Each receipt style keeps its own order.';
     $('re_tableLayout').innerHTML = list.map(function(item, i){
       var n = tableLayoutEditorName(item.key), hid = tableLayoutEditorHidden(item.key), id = 'tl_' + item.key;
@@ -3649,7 +3724,7 @@
     if (!cfg.name) cfg.name = 'Sample Resort';
     var root = previewReceiptCfg(cfg);
     $('prevScaler').innerHTML = ''; $('prevScaler').appendChild(root);
-    $('prevBg').style.display = 'flex';
+    $('prevBg').style.display = 'flex'; rcHint_();
     var w = $('prevWrap').clientWidth || 700, s = Math.min(1, w / 800);
     $('prevScaler').style.transform = 'scale(' + s + ')';
     $('prevWrap').style.height = (root.offsetHeight * s) + 'px';
@@ -4605,7 +4680,10 @@
   });
   $('re_layoutReset').addEventListener('click', resetTableLayoutEditor);
   ['re_tb', 're_nb'].forEach(function(id){ $(id + 'On').addEventListener('change', function(){ $(id + 'Style').disabled = !this.checked; }); });
-  $('re_style').addEventListener('change', function(){ renderTableLayoutEditor(); });
+  $('re_style').addEventListener('change', function(){ rcHint_(); renderTableLayoutEditor(); });
+  $('prevTpl').addEventListener('change', function(){      // update 60: quick switch in the receipt preview pop-up
+    $('re_style').value = this.value; $('re_style').dispatchEvent(new Event('change')); showPreview();
+  });
   ['re_customFields', 're_visibleFields'].forEach(function(id){ $(id).addEventListener('change', function(){ renderTableLayoutEditor(); }); });
   ['re_customFields', 're_lFee', 're_lDp', 're_lPax', 're_lAgent', 're_lIn', 're_lOut'].forEach(function(id){
     var timer; $(id).addEventListener('input', function(){ clearTimeout(timer); timer = setTimeout(function(){ renderTableLayoutEditor(); }, 250); });

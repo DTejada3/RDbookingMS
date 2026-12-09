@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=01176dc2e1">
+<link rel="stylesheet" href="app.css?v=4d56253a52">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -1011,7 +1011,7 @@
     <div class="wiz-pg" id="wizP2">
       <h4>Receipt template and colors</h4>
       <div class="wiz-2"><div>
-        <label for="wz_style">Receipt layout</label><select id="wz_style"><option value="Modern">Modern</option><option value="Modern 1">Modern 1</option><option value="Classic">Classic</option></select>
+        <label for="wz_style">Receipt layout</label><select id="wz_style"><option value="Modern">Modern (Glossy / Updated)</option><option value="Modern 1">Modern 1 (Voucher Card)</option><option value="Old Modern">Old Modern (Legacy)</option><option value="Classic">Classic</option><option value="Classic (Legacy)">Classic (Legacy)</option></select>
         <label for="wz_c1">Primary color</label><input type="color" id="wz_c1" value="#0b93a6"><span class="wiz-hex" id="wz_c1t">#0b93a6</span>
         <label for="wz_c2">Secondary color</label><input type="color" id="wz_c2" value="#7ad45c"><span class="wiz-hex" id="wz_c2t">#7ad45c</span>
         <div class="wiz-def">If skipped: Modern, #0b93a6, #7ad45c</div>
@@ -1145,7 +1145,7 @@
 
       <h2>Receipt look</h2>
       <div class="row">
-        <div><label>Receipt style</label><select id="re_style"><option value="Modern">Modern (big header, optional photo background)</option><option value="Modern 1">Modern 1 (centered logo, cards, wave footer)</option><option value="Classic">Classic (simple reservation receipt)</option></select></div>
+        <div><label for="re_style">Receipt template</label><select id="re_style"><option value="Modern">Modern (Glossy / Updated)</option><option value="Modern 1">Modern 1 (Voucher Card)</option><option value="Old Modern">Old Modern (Legacy)</option><option value="Classic">Classic</option><option value="Classic (Legacy)">Classic (Legacy)</option></select><div class="rc-hint" id="re_styleHint"></div></div>
         <div><label>Receipt title</label><input id="re_title" maxlength="60" placeholder="RESERVATION CONFIRMATION"></div>
       </div>
       <div class="row">
@@ -1231,7 +1231,7 @@
 <div class="modal-bg" id="prevBg" style="z-index:80">
   <div class="modal" style="max-width:860px">
     <header><h3>Receipt preview (sample data)</h3><button class="x" id="btnPrevClose" type="button">&times;</button></header>
-    <div class="list" style="padding:12px"><div id="prevWrap" style="overflow:hidden"><div id="prevScaler" style="transform-origin:top left"></div></div></div>
+    <div class="list" style="padding:12px"><div class="rc-bar"><label for="prevTpl">Receipt template</label><select id="prevTpl"><option value="Modern">Modern (Glossy / Updated)</option><option value="Modern 1">Modern 1 (Voucher Card)</option><option value="Old Modern">Old Modern (Legacy)</option><option value="Classic">Classic</option><option value="Classic (Legacy)">Classic (Legacy)</option></select><div class="rc-hint" id="prevTplHint"></div></div><div id="prevWrap" style="overflow:hidden"><div id="prevScaler" style="transform-origin:top left"></div></div></div>
   </div>
 </div>
 
@@ -1468,7 +1468,7 @@
   </div>
 </div>
 
-<script src="app.js?v=ca8fc890cb"></script>
+<script src="app.js?v=28e46967f8"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
