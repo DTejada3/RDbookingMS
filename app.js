@@ -731,6 +731,18 @@
     return out.slice(0, 60);
   }
   function imgOpts_() { return { lazyImg: true, have: imgStoreIds_() }; }
+  /* update 63: the sign-in answer also brings the Dashboard calendar month (no separate call after the Dashboard opens) */
+  function calRange_(y, m) {
+    var first = y + '-' + pad2(m + 1) + '-01', last = y + '-' + pad2(m + 1) + '-' + pad2(new Date(y, m + 1, 0).getDate());
+    return { from: addDays(first, -2) + ' 00:00', to: addDays(last, 2) + ' 23:59' };
+  }
+  var CAL_PRE = null;
+  function bootOpts_() {
+    var o = imgOpts_(), d = new Date(), y = calY || d.getFullYear(), m = calY ? calM : d.getMonth(), r = calRange_(y, m), res = '';
+    try { res = $('calResort').value || localStorage.getItem('rd_cal_res') || ''; } catch (e) {}
+    o.cal = { resort: res, from: r.from, to: r.to };
+    return o;
+  }
   function imgHydrate_(cfg) {
     var keep = {};
     function one(obj, dataKey, idKey) {
@@ -1079,10 +1091,11 @@
   }
   function loadFees() {
     if (!(window.google && google.script)) return;
-    RUN.withSuccessHandler(function(list){
-      var keep = detailOf(domRows());
-      fees = list || []; renderFeeList(currentFees(), keep); update(); fitPreview();
-    }).getFees(TOKEN);
+    RUN.withSuccessHandler(applyFees_).getFees(TOKEN);
+  }
+  function applyFees_(list) {
+    var keep = detailOf(domRows());
+    fees = list || []; renderFeeList(currentFees(), keep); update(); fitPreview();
   }
 
   /* ---------- agent referral ---------- */
@@ -1261,9 +1274,9 @@
 
   /* ---------- upcoming bookings / overlap ---------- */
   var upcoming = [];
-  function loadUpcoming(cb) {
+  function loadUpcoming(cb, quiet) {
     if (!(window.google && google.script)) { upcoming = []; if (cb) cb(); return; }
-    RUN.withSuccessHandler(function(list){ upcoming = list || []; checkConflict(); if (cb) cb(); })
+    (quiet ? google.script.run : RUN).withSuccessHandler(function(list){ upcoming = list || []; checkConflict(); if (cb) cb(); })
       .withFailureHandler(function(e){ if (authFail(e)) return; setStatus('Could not load bookings: ' + e.message, 'err'); })
       .getUpcomingBookings(TOKEN);
   }
@@ -1366,8 +1379,11 @@
           if (savedInvoice === inv) savedInvoice = '';
         }
         pendingDelete = null;
-        $('upList').innerHTML = skelCards(3);
-        loadUpcoming(renderUpcoming);
+        if (res.ok) {      // update 63: shown as canceled at once, then checked with the server quietly
+          upcoming.forEach(function(b){ if (b.invoiceNo === inv) b.status = 'Canceled'; });
+          renderUpcoming(); recountUpcoming_(); dashLoadedAt = 0;
+          loadUpcoming(renderUpcoming, true);
+        } else { $('upList').innerHTML = skelCards(3); loadUpcoming(renderUpcoming); }
       })
       .withFailureHandler(function(e){ if (authFail(e)) return;
         $('confirmBg').style.display = 'none';
@@ -1822,12 +1838,13 @@
   }
   function loadBookingTypes() {
     if (!(window.google && google.script)) return;
-    RUN.withSuccessHandler(function(t){
-      if (t) Object.keys(t).forEach(function(rs){ TYPE_KEYS.forEach(function(k){ if (t[rs] && t[rs][k]) (BOOK_TYPES_ALL[rs] = BOOK_TYPES_ALL[rs] || defaultTimes())[k] = t[rs][k]; }); });
-      buildTypeOptions();
-      var k = $('bookType').value;
-      if (BT()[k] && $('stayDate').value) $('typeHint').textContent = typeHintText(k) + (editing ? '' : ' Computed automatically.');
-    }).getBookingTypes(TOKEN);
+    RUN.withSuccessHandler(applyTypes_).getBookingTypes(TOKEN);
+  }
+  function applyTypes_(t) {
+    if (t) Object.keys(t).forEach(function(rs){ TYPE_KEYS.forEach(function(k){ if (t[rs] && t[rs][k]) (BOOK_TYPES_ALL[rs] = BOOK_TYPES_ALL[rs] || defaultTimes())[k] = t[rs][k]; }); });
+    buildTypeOptions();
+    var k = $('bookType').value;
+    if (BT()[k] && $('stayDate').value) $('typeHint').textContent = typeHintText(k) + (editing ? '' : ' Computed automatically.');
   }
   function addDays(ds, n) {
     var p = ds.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n);
@@ -1903,9 +1920,16 @@
     if (curScreen_ !== 'menu' || !TOKEN || !CFG_READY || sessionLoading || $('calBg').style.display === 'flex') return;
     if (!$('calResort').options.length) return;
     calDock_(true);
-    if (!calY) { var d = new Date(); calY = d.getFullYear(); calM = d.getMonth(); }
+    var pre = CAL_PRE; CAL_PRE = null;
+    if (!calY) {
+      var d = new Date(); calY = d.getFullYear(); calM = d.getMonth();
+      if (pre && pre.c && [].some.call($('calResort').options, function(o){ return o.value === pre.c.resort; })) $('calResort').value = pre.c.resort;
+    }
     if (!$('calResort').value) $('calResort').value = $('resort').value || $('calResort').options[0].value;
-    fillKey(); loadCalendar();
+    fillKey();
+    var rg = calRange_(calY, calM);      // update 63: the month that came with the sign-in is shown without another call
+    if (pre && pre.c && Date.now() - pre.at < 60000 && pre.c.resort === $('calResort').value && pre.c.from === rg.from && pre.c.to === rg.to && Array.isArray(pre.c.list)) loadCalendar(pre.c.list);
+    else loadCalendar();
   }
   function openCalendar() {
     if (curScreen_ === 'menu' && calDocked_) { $('dashCal').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }   // already on the Dashboard
@@ -1918,7 +1942,8 @@
     loadCalendar();
   }
   function calLogoSrc() { var r = RESORTS[$('calResort').value]; return r ? logoSrcOf(r) : ''; }
-  function loadCalendar() {
+  var calList_ = null;      // update 63: the month's bookings as shown (patched at once after a save)
+  function loadCalendar(pre) {
     var req = ++calReq;
     var lg = calLogoSrc(), li = $('calLogo');
     if (lg) { li.src = lg; li.style.display = ''; } else { li.removeAttribute('src'); li.style.display = 'none'; }
@@ -1927,8 +1952,10 @@
     if (!$('calGrid').children.length && !UiTheme.classic()) $('calGrid').innerHTML = new Array(36).join('<div class="cal-cell" aria-hidden="true"></div>');   // placeholder days while the first month loads
     var first = calY + '-' + pad2(calM + 1) + '-01';
     var last = calY + '-' + pad2(calM + 1) + '-' + pad2(new Date(calY, calM + 1, 0).getDate());
+    try { localStorage.setItem('rd_cal_res', $('calResort').value); } catch (e) {}
+    if (Array.isArray(pre)) { $('calGrid').classList.remove('loading'); calList_ = pre; renderCalendar(pre); return; }
     RUN
-      .withSuccessHandler(function(list){ if (req === calReq) { $('calMsg').textContent = ''; $('calGrid').classList.remove('loading'); renderCalendar(list || []); } })
+      .withSuccessHandler(function(list){ if (req === calReq) { $('calMsg').textContent = ''; $('calGrid').classList.remove('loading'); calList_ = list || []; renderCalendar(calList_); } })
       .withFailureHandler(function(e){ $('calGrid').classList.remove('loading'); if (authFail(e)) return; $('calMsg').textContent = 'Could not load the calendar: ' + e.message; })
       .getCalendarBookings(TOKEN, $('calResort').value, addDays(first, -2) + ' 00:00', addDays(last, 2) + ' 23:59');
   }
@@ -2333,7 +2360,8 @@
   function tnow_() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
   function tmark_(label, ms) { try { if (window.RD_TIMING_MARK) window.RD_TIMING_MARK(label, ms); } catch (e) {} }
   // "Saved" no longer waits for the lists (about 1 s): the Dashboard, Upcoming list and agents refresh in one background call.
-  function refreshAfterSave_() {
+  function refreshAfterSave_(data, res) {
+    try { if (data && res && res.ok !== false) patchAfterSave_(data, res); } catch (e) {}      // update 63
     if (!(window.google && google.script) || !TOKEN) return;
     var token = TOKEN, fallback = function(){ if (token !== TOKEN) return; dashLoadedAt = 0; loadUpcoming(); loadMarketers(); };
     google.script.run.withSuccessHandler(function(r){ if (token !== TOKEN) return; if (r) applyBookingRefresh(r); else fallback(); })
@@ -2341,6 +2369,34 @@
       .getBookingRefresh(token);
   }
 
+  /* update 63: the Upcoming list, the Dashboard counts and the calendar show the saved booking at once;
+   * getBookingRefresh then replaces them with the server's copy. */
+  function nowStamp_() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function recountUpcoming_() {
+    if (!DASH || !Array.isArray(DASH.upcomingCounts)) return;
+    var now = nowStamp_(), counts = {};
+    upcoming.forEach(function(b){ if (b.status !== 'Canceled' && b.checkIn > now) counts[b.resort] = (counts[b.resort] || 0) + 1; });
+    DASH.upcomingCounts = Object.keys(counts).map(function(nm){ return { name: nm, count: counts[nm] }; });
+    renderUpcomingSummary();
+  }
+  function patchAfterSave_(data, res) {
+    var inv = String(res.invoiceNo || data.invoiceNo || ''), old = null, now = nowStamp_();
+    var cin = String(data.checkIn || '').replace('T', ' ').slice(0, 16), cout = String(data.checkOut || '').replace('T', ' ').slice(0, 16);
+    if (!inv) return;
+    upcoming = upcoming.filter(function(b){ if (b.invoiceNo === inv) { old = b; return false; } return true; });
+    if (cin && cout && cout >= now) {
+      var extra = old ? Number(old.extra) || 0 : 0;
+      upcoming.push({ invoiceNo: inv, name: String(data.name || ''), checkIn: cin, checkOut: cout, pax: String(data.pax || ''), balance: Math.max(0, (Number(data.balance) || 0) + extra),
+                      status: old ? old.status : 'Active', resort: data.resort, bookType: data.bookType, notes: String(data.notes || '').trim(), extra: extra });
+      upcoming.sort(function(a, b){ return a.checkIn < b.checkIn ? -1 : a.checkIn > b.checkIn ? 1 : 0; });
+    }
+    recountUpcoming_();
+    if (res.row && Array.isArray(calList_) && calModel) {
+      calList_ = calList_.filter(function(b){ return b.id !== res.row; });
+      if (data.resort === $('calResort').value && cin && cout) calList_.push({ id: res.row, checkIn: cin, checkOut: cout, bookType: data.bookType });
+      renderCalendar(calList_);
+    }
+  }
   function saveFlow(withReceipt) {
     if (saving) return;
     var missing = validate();
@@ -2364,7 +2420,7 @@
           $('invoiceNo').value = res.invoiceNo; update();
           showInvNotice('Invoice No. ' + old + ' already exists. A new random invoice number (' + res.invoiceNo + ') was generated and used.');
         }
-        tmark_('@save', tnow_() - tSave); refreshAfterSave_();
+        tmark_('@save', tnow_() - tSave); refreshAfterSave_(data, res);
         var inv = res.invoiceNo, extra = res.renamed ? ' (the invoice number you entered already existed, so ' + inv + ' was used)' : '';
         // after a successful save the form goes back to a fresh booking
         var finish = function(msg){ if (TOKEN !== session) return; saving = false; $('btnDownload').disabled = false; $('btnSaveRecord').disabled = false; newBooking(); setStatus(msg, 'ok'); };
@@ -2560,7 +2616,7 @@
           $('clOtpBg').style.display = 'flex'; $('clOtpCode').focus(); return;
         }
         if (closed) inv += ' (closed again, settled)';
-        tmark_(closed ? '@save:closed' : '@save:edit', tnow_() - tSave); refreshAfterSave_();
+        tmark_(closed ? '@save:closed' : '@save:edit', tnow_() - tSave); refreshAfterSave_(data, res);
         if (!generate) { finish('Changes to ' + inv + ' were saved.', 'ok', true); return; }
         setStatus('Saved. Creating new confirmation image...');
         downloadImage()
@@ -3023,6 +3079,7 @@
     BOOK_TYPES_ALL = bundle.types || {};
     applyConfig(bundle.config); bizSave_(CFG.settings && CFG.settings.businessName);
     fees = bundle.fees || []; renderFeeList(currentFees(),detailOf(domRows())); update(); fitPreview();
+    CAL_PRE = bundle.calendar ? { at: Date.now(), c: bundle.calendar } : null;      // update 63
     applyBookingRefresh(bundle); sessionLoading = false; renderBanner(); menuNote('');
     if (TM_.unlockAt) { tmark_('@unlock:dashboard', tnow_() - TM_.unlockAt); TM_.unlockAt = 0; TM_.dash = true; }      // update 49
     else if (!TM_.dash) { TM_.dash = true; tmark_('@open:dashboard', tnow_()); }
@@ -3100,7 +3157,9 @@
         }
         alOpenInv = '';
         dashNote('Added ' + peso(amt) + ' (' + desc + ') to ' + b.name + '. Balance due is now ' + peso(r.balance) + '.', 'ok');
-        loadDashboard(false);
+        b.balance = Number(r.balance) || 0; b.extra = Number(r.extra) || 0; (b.extras = b.extras || []).push({ d: desc, a: amt, on: nowStamp_() });      // update 63
+        renderAlerts(); renderBanner();
+        loadDashboard(true);
       })
       .withFailureHandler(function(e){ if (token !== TOKEN) return; if (authFail(e)) return; dashNote('Could not add the charge: ' + e.message, 'err'); })
       .addExtraCharge(token, inv, desc, amt);
@@ -3224,15 +3283,17 @@
   }
   function loadAdmin() {
     admMsg('resMsg', 'Loading...');
-    loadConfig(function(){
-      RUN
-        .withSuccessHandler(function(d){
-          admData = d; admDirty = {times:false, fees:false}; admLastResort = $('admResort').value; admOwnerMasked = d.email || '';
-          admMsg('resMsg', ''); renderAdmin();
-        })
-        .withFailureHandler(function(e){ if (admFail(e)) return; admMsg('resMsg', 'Could not load the settings: ' + e.message, 'err'); })
-        .getAdminData(TOKEN, ADMIN_TOKEN);
-    });
+    var got = function(d){
+      admData = d; admDirty = {times:false, fees:false}; admLastResort = $('admResort').value; admOwnerMasked = d.email || '';
+      admMsg('resMsg', ''); renderAdmin();
+    };
+    RUN      // update 63: the settings, booking types and fees come in the same answer (was three calls, two of them in a row)
+      .withSuccessHandler(function(d){
+        if (d && d.config) { applyConfig(d.config); if (d.appTypes) applyTypes_(d.appTypes); if (d.appFees) applyFees_(d.appFees); got(d); return; }
+        loadConfig(function(){ got(d); });      // an older server
+      })
+      .withFailureHandler(function(e){ if (admFail(e)) return; admMsg('resMsg', 'Could not load the settings: ' + e.message, 'err'); })
+      .getAdminData(TOKEN, ADMIN_TOKEN, { withConfig: 1 });
   }
   function renderAdmin() {
     renderResortList(); renderTimesAndFees(); renderBiz(); renderSec(); renderHol(true);
@@ -3513,14 +3574,15 @@
       .withSuccessHandler(function(r){
         setBusy($('btnSaveBiz'), false);
         if (!r.ok) { admMsg('bizMsg', r.message, 'err'); return; }
-        loadConfig(function(){ renderBiz(); admMsg('bizMsg', 'Business settings saved.', 'ok'); });
+        if (r.config) { applyConfig(r.config); renderBiz(); admMsg('bizMsg', 'Business settings saved.', 'ok'); }      // update 63: no second call
+        else loadConfig(function(){ renderBiz(); admMsg('bizMsg', 'Business settings saved.', 'ok'); });
       })
       .withFailureHandler(function(e){ setBusy($('btnSaveBiz'), false); if (admFail(e)) return; admMsg('bizMsg', 'Could not save: ' + e.message, 'err'); })
       .saveSettings(TOKEN, ADMIN_TOKEN, {businessName:$('bz_name').value, currency:$('bz_cur').value, invoicePrefix:$('bz_prefix').value,
         pinCalendar:$('bz_calendar').checked, agentEnabled:$('bz_agent').checked, agentOptions:$('bz_pcts').value, agentDefault:parseFloat($('bz_pctdef').value),
         showUpcomingBanner:$('bz_upcoming').checked,showInHouseBanner:$('bz_inhouse').checked,showReferralBanner:$('bz_referral').checked,
         taggedWords:$('bz_words').value, tagColor:$('bz_color').value, boxFontSize:boxFs,
-        paymentModes:$('bz_modes').value, proofModes:$('bz_proof').value});
+        paymentModes:$('bz_modes').value, proofModes:$('bz_proof').value}, { withConfig: 1 });
   }
 
   // ----- security -----
@@ -4392,7 +4454,7 @@
       var failed = function(e){ ldFree_('boot'); if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
       var fetchNow = function(){
         google.script.run.withSuccessHandler(function(bundle){ if (TOKEN !== token) return; try { applySessionBootstrap(bundle); } catch (x) { failed(x); } })
-          .withFailureHandler(failed).getSessionBootstrap(token, imgOpts_());
+          .withFailureHandler(failed).getSessionBootstrap(token, bootOpts_());
       };
       var early = EARLY_BOOT; EARLY_BOOT = null;
       if (early && early.token === token) {
@@ -4415,7 +4477,7 @@
   }
   function doUnlock() {
     clearTimeout(pinAutoTimers.pinEnter);
-    if (TOKEN || pcLoading || pinChecking || $('btnUnlock').disabled || $('pinScreen').style.display === 'none' || $('pin_enter').style.display === 'none') return;
+    if (TOKEN || pinChecking || $('btnUnlock').disabled || $('pinScreen').style.display === 'none' || $('pin_enter').style.display === 'none') return;
     var pin = $('pinEnter').value;
     if (!/^\d{6}$/.test(pin)) { pinMsg('Enter your 6-digit PIN.', 'err'); return; }
     pinChecking = true; syncPinEntry(); TM_.unlockAt = tnow_();
@@ -4432,7 +4494,7 @@
         else { pinMsg(res.message, 'err'); $('pinEnter').value = ''; $('pinEnter').focus(); }
       })
       .withFailureHandler(function(e){ ldFree_('auth'); if (attempt !== pinAttemptSeq || key !== LKEY) return; setBusy($('btnUnlock'), false); pinChecking = false; syncPinEntry(); pinMsg('Could not check the PIN: ' + e.message, 'err'); })
-      .verifyPin(pin, LKEY, true, imgOpts_());
+      .verifyPin(pin, LKEY, true, bootOpts_());
   }
   function doChange() {
     var o = $('pinOld').value, n1 = $('pinNew1').value, n2 = $('pinNew2').value;
@@ -4924,21 +4986,22 @@
   function applyLicense(l) {
     LIC = l || {enabled: false, allowed: true};
     clearTimeout(licTimer); licTimer = null;
+    licRemember_(LIC);                                                  // update 63
     if (!LIC.allowed) { $('licScreen').style.display = 'flex'; licGate(LIC); return; }
     licMode = '';
     $('licScreen').style.display = 'none';
-    renderSub(LIC);
+    if (!LIC.shell) renderSub(LIC);                                     // update 63: the remembered answer only opens the PIN screen
     if (!TOKEN && !resumeSession_()) showPin();      // update 62: no automatic biometric prompt; "Login with Biometrics" is on the PIN screen
   }
   function bootLicense(force) {
     licMode = ''; licMsg('');
     $('licScreen').style.display = 'flex'; licGate({reason: 'loading'});
     $('bioScreen').hidden = true; ldHold_('lic', 'Checking your subscription...', 1);     // update 59
-    var req = ++licReq;
+    var req = ++licReq, pcA = TOKEN ? null : pcArgs_();              // update 63: the PIN calendar month comes in the same answer
     google.script.run
-      .withSuccessHandler(function(l){ if (req === licReq) { ldFree_('lic'); applyLicense(l); } })
+      .withSuccessHandler(function(l){ if (req === licReq) { ldFree_('lic'); pcTake_(l, pcA); applyLicense(l); } })
       .withFailureHandler(function(e){ if (req !== licReq) return; ldFree_('lic'); licGate({reason: 'unreachable'}); licMsg(e && e.message ? e.message : String(e)); })
-      .getLicenseStatus(!!force, LKEY);
+      .getLicenseStatus(!!force, LKEY, pcA);
   }
   function doActivate() {
     var k = $('licKey').value.trim();
@@ -5528,7 +5591,7 @@
               getChallenge();
             })
             .withFailureHandler(function (e) { ldFree_('auth'); setMsg('Could not sign in: ' + (e && e.message ? e.message : e)); getChallenge(); })
-            .bioLogin(LKEY, data, true, imgOpts_());
+            .bioLogin(LKEY, data, true, bootOpts_());
         })
         .catch(function (err) {
           busy = false;
@@ -5714,7 +5777,7 @@
               pinMsg((res && res.message) || 'Biometric sign-in could not be confirmed.', 'err'); pinPrep();
             })
             .withFailureHandler(function (e) { ldFree_('auth'); pinMsg('Could not sign in: ' + (e && e.message ? e.message : e), 'err'); pinPrep(); })
-            .bioLogin(LKEY, data, true, imgOpts_());
+            .bioLogin(LKEY, data, true, bootOpts_());
         })
         .catch(function (err) {
           busy = false;
@@ -5800,39 +5863,112 @@
   }
   var pcDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1), pcRequest = 0, pcLoading = false, pcModel = null, pcShown_ = false;
   function syncPinEntry() {
-    $('pinEnter').disabled = pcLoading || pinChecking;
-    $('btnUnlock').disabled = pcLoading || pinChecking;
+    $('pinEnter').disabled = pinChecking;                // update 63: the PIN never waits for the calendar
+    $('btnUnlock').disabled = pinChecking;
     $('pinLoadStatus').hidden = true;                 // update 59: the full-screen loader shows instead
     $('pinCalendar').setAttribute('aria-busy', String(pcLoading));
     $('pcDownload').disabled = pcLoading || !pcModel;
   }
+  /* ---------- update 63: the PIN screen opens without waiting ----------
+   * Kept on this device: the last subscription answer (only that the app may open, the plan's end date and the
+   * business name: no key, email or payment details) and the last PIN-calendar month (booked times only, no guest
+   * details). Reopening the app shows the PIN screen and the calendar from them at once; the server's answer (ONE
+   * call that also brings the calendar month) replaces them a moment later. The server still checks the
+   * subscription and the PIN on every call. */
+  var LIC_MEM_KEY = 'rd_lic_mem', PCAL_MEM_KEY = 'rd_pcal_mem', LIC_SHELL = false, PC_WAIT = false, PC_PRE = null;
+  function todayYmd_() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function licRemember_(l) {
+    try {
+      if (!l || l.shell || !LKEY || PROVIDER) return;
+      if (!l.allowed || l.adminView) { if (!l.allowed && l.reason !== 'unreachable') localStorage.removeItem(LIC_MEM_KEY); return; }
+      localStorage.setItem(LIC_MEM_KEY, JSON.stringify({ k: LKEY, at: Date.now(), enabled: !!l.enabled, hosted: !!l.hosted, lifetime: !!l.lifetime,
+        expiresAt: Number(l.expiresAt) || 0, expiry: String(l.expiry || ''), business: String(l.business || '').slice(0, 80) }));
+    } catch (e) {}
+  }
+  function licShell_() {
+    try {
+      if (!LKEY || PROVIDER) return null;
+      var m = JSON.parse(localStorage.getItem(LIC_MEM_KEY) || 'null');
+      if (!m || m.k !== LKEY || Date.now() - Number(m.at || 0) > 7 * 86400000) return null;
+      if (!m.lifetime && ((m.expiresAt && m.expiresAt <= Date.now()) || (!m.expiresAt && m.expiry && m.expiry < todayYmd_()))) return null;
+      return { shell: true, enabled: !!m.enabled, allowed: true, hosted: !!m.hosted, lifetime: !!m.lifetime, expiresAt: m.expiresAt, expiry: m.expiry, business: m.business };
+    } catch (e) { return null; }
+  }
+  function pcMemRaw_() { try { var m = JSON.parse(localStorage.getItem(PCAL_MEM_KEY) || 'null'); return m && m.k === LKEY ? m : null; } catch (e) { return null; } }
+  function pcMem_(y, m, resort) {
+    var x = pcMemRaw_();
+    return x && x.y === y && x.m === m && (!resort || x.resort === resort) && Date.now() - Number(x.at || 0) < 7 * 86400000 ? x.r : null;
+  }
+  function pcRemember_(r, y, m) {
+    try {
+      if (r && r.ok && !r.enabled) { localStorage.removeItem(PCAL_MEM_KEY); return; }
+      if (r && r.ok && r.enabled && LKEY && !PROVIDER) localStorage.setItem(PCAL_MEM_KEY, JSON.stringify({ k: LKEY, y: y, m: m, resort: r.resort, at: Date.now(), r: r }));
+    } catch (e) {}
+  }
+  function pcArgs_() {
+    var y = pcDate.getFullYear(), m = pcDate.getMonth(), mem = pcMemRaw_();
+    return { y: y, m: m, resort: $('pcResort').value || (mem && mem.resort) || '', from: addDays(dstr(y, m, 1), -2) + ' 00:00', to: addDays(dstr(y, m + 1, 1), 2) + ' 00:00' };
+  }
+  function pcTake_(l, a) {
+    PC_PRE = (a && l && l.pcal) ? { k: LKEY, y: a.y, m: a.m, asked: a.resort, at: Date.now(), r: l.pcal } : null;
+    if (l) delete l.pcal;
+  }
+  /** First open of the app: the remembered answer shows the PIN screen at once, the real one follows. */
+  function bootStart_() {
+    var sh = licShell_();
+    if (!sh) { bootLicense(false); return; }
+    LIC_SHELL = true; PC_WAIT = true;
+    applyLicense(sh);
+    var req = ++licReq, a = TOKEN ? null : pcArgs_();
+    if (!a) PC_WAIT = false;
+    google.script.run
+      .withSuccessHandler(function(l){ if (req !== licReq) return; PC_WAIT = false; pcTake_(l, a); applyLicenseFresh_(l); })
+      .withFailureHandler(function(){ if (req !== licReq) return; PC_WAIT = false; LIC_SHELL = false; if (isShown_($('pinScreen')) && !TOKEN) loadPinCalendar(); })
+      .getLicenseStatus(false, LKEY, a);
+  }
+  function applyLicenseFresh_(l) {
+    LIC_SHELL = false;
+    if (!l || !l.allowed) { if (TOKEN) lockApp('', true); applyLicense(l); return; }
+    LIC = l; licRemember_(l); clearTimeout(licTimer); licTimer = null; renderSub(LIC);
+    if (isShown_($('pinScreen')) && !TOKEN) loadPinCalendar();
+  }
+  function pcShow_(r, year, month) {
+    var box = $('pinCalendar');
+    if (r && r.ok && !r.enabled) { box.hidden = true; pcRemember_(r, year, month); return; }
+    if (!r || !r.ok) { $('pcStatus').textContent = r && r.busy ? 'Please wait a minute, then refresh. You can still sign in below.' : 'Calendar unavailable. Refresh to try again, or sign in below.'; return; }
+    try {
+      $('pcStatus').textContent = ''; $('pcResort').innerHTML = r.resorts.map(function(nm){return '<option>' + esc(nm) + '</option>';}).join(''); $('pcResort').value = r.resort;
+      $('pcHeading').textContent = r.business ? r.business + ' · Booking calendar' : 'Booking calendar'; bizSave_(r.business);
+      var times = (r.types || {})[r.resort] || defaultTimes();
+      pcModel = buildCalModel(r.list || [], {y:year, m:month, resort:r.resort, types:times, shades:r.shades || null, hol:holMap_(r.holidays)}); pcModel.types = times;
+      $('pcGrid').innerHTML = calendarHtml(pcModel);
+      $('pcKey').innerHTML = keyHtml_(r.resort, times);
+      $('pcLegend').hidden = false;
+      pcRemember_(r, year, month);
+    } catch (e) {
+      pcModel = null;
+      $('pcGrid').innerHTML = ''; $('pcLegend').hidden = true;
+      $('pcStatus').textContent = 'Could not display the calendar. Refresh to try again, or sign in below.';
+    }
+  }
   function loadPinCalendar() {
     var box = $('pinCalendar'), seq = ++pcRequest, key = LKEY, year = pcDate.getFullYear(), month = pcDate.getMonth();
     if (!(window.google && google.script) || (LIC && !LIC.allowed)) { box.hidden = true; pcLoading = false; syncPinEntry(); return; }
-    box.hidden = false; pcLoading = true; pcModel = null; syncPinEntry();
-    ldHold_('pc', 'Loading the calendar...', 0, !pcShown_);      // update 59: full screen the first time, then the small card
-    $('pcGrid').innerHTML = ''; $('pcLegend').hidden = true; $('pcStatus').textContent = '';
+    box.hidden = false; pcModel = null;
     $('pcMonth').textContent = MONTHS[month] + ' ' + year;
-    function finish() { pcLoading = false; pcShown_ = true; syncPinEntry(); ldFree_('pc'); }
+    var want = $('pcResort').value, pre = PC_PRE; PC_PRE = null;
+    function finish() { pcLoading = false; pcShown_ = true; syncPinEntry(); }
+    if (pre && pre.k === key && pre.y === year && pre.m === month && (!want || pre.asked === want) && Date.now() - pre.at < 120000) { pcShow_(pre.r, year, month); finish(); return; }
+    var mem = pcMem_(year, month, want);
+    if (mem) pcShow_(mem, year, month);
+    else { $('pcGrid').innerHTML = ''; $('pcLegend').hidden = true; $('pcStatus').textContent = 'Loading the calendar...'; }
+    pcLoading = !mem; syncPinEntry();
+    if (PC_WAIT) return;                                  // the subscription answer brings this month
     RUN.withSuccessHandler(function(r){
       if (seq !== pcRequest || key !== LKEY) return;
-      if (r && r.ok && !r.enabled) { box.hidden = true; finish(); return; }
-      if (!r || !r.ok) { $('pcStatus').textContent = r && r.busy ? 'Please wait a minute, then refresh. You can still sign in below.' : 'Calendar unavailable. Refresh to try again, or sign in below.'; finish(); return; }
-      try {
-        $('pcStatus').textContent = ''; $('pcResort').innerHTML = r.resorts.map(function(n){return '<option>' + esc(n) + '</option>';}).join(''); $('pcResort').value = r.resort;
-        $('pcHeading').textContent = r.business ? r.business + ' · Booking calendar' : 'Booking calendar'; bizSave_(r.business);
-        var times = (r.types || {})[r.resort] || defaultTimes();
-        pcModel = buildCalModel(r.list || [], {y:year, m:month, resort:r.resort, types:times, shades:r.shades || null, hol:holMap_(r.holidays)}); pcModel.types = times;
-        $('pcGrid').innerHTML = calendarHtml(pcModel);
-        $('pcKey').innerHTML = keyHtml_(r.resort, times);
-        $('pcLegend').hidden = false;
-      } catch (e) {
-        pcModel = null;
-        $('pcGrid').innerHTML = ''; $('pcLegend').hidden = true;
-        $('pcStatus').textContent = 'Could not display the calendar. Refresh to try again, or sign in below.';
-      } finally { finish(); }
-    }).withFailureHandler(function(){ if(seq !== pcRequest || key !== LKEY) return; box.hidden=false; $('pcGrid').innerHTML=''; $('pcStatus').textContent='Could not load the calendar. Refresh to try again, or sign in below.'; finish(); })
-      .getPublicCalendar(key, $('pcResort').value, addDays(dstr(year, month, 1), -2) + ' 00:00', addDays(dstr(year, month+1, 1), 2) + ' 00:00');
+      pcShow_(r, year, month); finish();
+    }).withFailureHandler(function(){ if(seq !== pcRequest || key !== LKEY) return; if (!mem) { box.hidden=false; $('pcGrid').innerHTML=''; $('pcStatus').textContent='Could not load the calendar. Refresh to try again, or sign in below.'; } finish(); })
+      .getPublicCalendar(key, want || (pcMemRaw_() || {}).resort || '', addDays(dstr(year, month, 1), -2) + ' 00:00', addDays(dstr(year, month+1, 1), 2) + ' 00:00');
   }
   $('pcPrev').onclick = function(){pcDate.setMonth(pcDate.getMonth()-1); loadPinCalendar();}; $('pcNext').onclick = function(){pcDate.setMonth(pcDate.getMonth()+1); loadPinCalendar();}; $('pcResort').onchange = loadPinCalendar; $('pcRefresh').onclick = loadPinCalendar;
   $('pcToday').onclick = function(){ var now = new Date(); pcDate = new Date(now.getFullYear(), now.getMonth(), 1); loadPinCalendar(); };
@@ -6000,7 +6136,7 @@
     google.script.run
       .withSuccessHandler(function(b){ e.done = true; e.ok = true; e.val = b; if (e.wait) e.wait(); })
       .withFailureHandler(function(err){ e.done = true; e.ok = false; e.err = err; if (e.wait) e.wait(); })
-      .getSessionBootstrap(e.token, imgOpts_());
+      .getSessionBootstrap(e.token, bootOpts_());
   }
   document.addEventListener('visibilitychange', function () {       // keep the "last used" time fresh while the app is in use
     if (document.visibilityState === 'hidden' && TOKEN) saveSession_();
@@ -6103,7 +6239,7 @@
 
   if (window.google && google.script) {
     // Client links select the business and still require its PIN. Provider tickets are a separate, one-time bypass.
-    var booted = false, boot = function(){ if (!booted) { booted = true; earlyBootstrap_(); bootLicense(false); } };   // update 46: both at once
+    var booted = false, boot = function(){ if (!booted) { booted = true; earlyBootstrap_(); bootStart_(); } };   // update 46: both at once; update 63: PIN screen at once
     try {
       google.script.url.getLocation(function(loc){
         var ref = loc && loc.parameter && loc.parameter.ref; if (ref) $('regReferral').value = String(ref).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0,12);
