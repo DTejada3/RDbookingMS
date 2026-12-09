@@ -248,6 +248,10 @@
     'Old Modern': 'The original Modern layout: color header, Contact & Address at the top, tinted details table.',
     'Classic': 'Main-color banner, details card with signature lines, rules card and note.',
     'Classic (Legacy)': 'The original Classic layout: gradient banner with the business name, plain details table, rules and note.'};
+  /* Update 61: numbered names. The saved values are unchanged, so every resort keeps its template. */
+  var RC_NAMES = {'Modern': 'Style 1 (Glossy / Updated)', 'Modern 1': 'Style 2 (Voucher Card)', 'Classic': 'Style 3 (Classic / Updated)',
+    'Old Modern': 'Style 4 (Modern / Legacy)', 'Classic (Legacy)': 'Style 5 (Classic / Legacy)'};
+  function rcName_(s) { return RC_NAMES[rcStyle_(s)]; }
   function rcStyle_(s) { return s === 'Classic' || s === 'Classic (Legacy)' || s === 'Modern 1' || s === 'Old Modern' ? s : 'Modern'; }
   function isClassic_(s) { return s === 'Classic' || s === 'Classic (Legacy)'; }      // both use the Classic details table
   function rcHint_() { var st = rcStyle_($('re_style').value); $('re_styleHint').textContent = RC_HINTS[st]; $('prevTpl').value = st; $('prevTplHint').textContent = RC_HINTS[st] + ' Press Save on the resort to keep it.'; }
@@ -3285,7 +3289,7 @@
   function renderResortList() {
     $('resList').innerHTML = CFG.resorts.map(function(r){
       return '<div class="res-row"><div class="res-logo">' + logoHTML(r) + '</div>' +
-        '<div class="res-info"><b>' + esc(r.name) + '</b> <span class="chip">' + esc(r.style) + '</span> ' +
+        '<div class="res-info"><b>' + esc(r.name) + '</b> <span class="chip">' + esc(rcName_(r.style)) + '</span> ' +
         '<span class="badge ' + (r.active ? 'paid' : 'canceled') + '">' + (r.active ? 'Active' : 'Inactive') + '</span>' +
         '<div class="dt">' + esc([r.contactPerson, r.phone].filter(Boolean).join(' / ') || 'No contact set') + '</div><div class="dt">' + esc(r.address || '') + '</div>' +
         '<div class="dt">' + esc(ownershipText(r)) + '</div></div>' +
