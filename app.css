@@ -1207,6 +1207,38 @@
   .rc-bar label { margin:0; font-size:12px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#0b6d79; white-space:nowrap; }
   .rc-bar select { flex:1 1 240px; width:auto; min-height:44px; margin:0; }
   .rc-bar .rc-hint { flex:1 1 100%; margin:0; }
+  /* ----- update 62: "Login with Biometrics" on the PIN screen, and the Booking Calendar on the Dashboard ----- */
+  .pin-or { display:flex; align-items:center; gap:10px; margin:14px 0 0; color:#64748b; font-size:12.5px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; }
+  .pin-or::before, .pin-or::after { content:''; flex:1 1 auto; height:1px; background:#E2E8F0; }
+  .pin-or[hidden], .pin-bio[hidden] { display:none; }
+  .pin-bio { width:100%; min-height:50px; margin-top:12px; display:flex; align-items:center; justify-content:center; gap:10px; padding:10px 16px;
+    border-radius:12px; border:2px solid #0F766E; background:#ffffff; color:#0F766E; font:700 16px/1.2 Inter,Arial,sans-serif; cursor:pointer; box-shadow:none; }
+  .pin-bio:hover { background:#f0fdfa; }
+  .pin-bio:disabled { opacity:.6; cursor:progress; }
+  .pin-bio:focus-visible { outline:2px solid #0F766E; outline-offset:2px; }
+  .pin-bio .pb-ic { width:24px; height:24px; display:inline-flex; flex:0 0 auto; }
+  .pin-bio .pb-ic svg { width:24px; height:24px; }
+  html.dark .pin-or { color:#94a3b8 !important; }
+  html.dark .pin-or::before, html.dark .pin-or::after { background:#334155 !important; }
+  html.dark .pin-bio { background:#0f2f2c !important; color:#99f6e4 !important; border-color:#2dd4bf !important; }
+  html.dark .pin-bio:hover { background:#134e48 !important; }
+
+  .dash-cal { margin:4px 0 18px; scroll-margin-top:12px; }
+  .dash-cal:empty { display:none; }
+  .modal.cal.docked { max-width:none; width:100%; max-height:none; box-shadow:none; animation:none; transform:none; border:1px solid #E2E8F0; border-radius:16px; overflow:visible; }
+  .modal.cal.docked #btnCalClose { display:none; }
+  .modal.cal.docked .list { overflow:visible; max-height:none; }
+  @media (max-width:640px) {                                         /* phones: resort on its own row, then ‹ month › Today */
+    .modal.cal.docked .cal-head { flex-wrap:wrap; }
+    .modal.cal.docked .cal-head select { flex:1 1 100%; width:100%; max-width:none; }
+    .modal.cal.docked .cal-head .mon { flex:1 1 0; min-width:0; white-space:nowrap; }
+    .modal.cal.docked #calToday { flex:0 0 auto; }
+  }
+  @media (min-width:641px) {                                          /* wider screens: the dates stay a readable size */
+    .modal.cal.docked .list, .modal.cal.docked .cal-legend { max-width:640px; width:100%; margin-left:auto; margin-right:auto; box-sizing:border-box; }
+  }
+  #menuScreen #mnCal { display:none; }                              /* the calendar is on the Dashboard itself */
+  html.dark .modal.cal.docked { border-color:#334155 !important; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

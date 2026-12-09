@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=4d56253a52">
+<link rel="stylesheet" href="app.css?v=207a10628c">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -447,6 +447,8 @@
       <input class="pin-input" id="pinEnter" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="------" aria-describedby="pinLoadStatus pinMsg" disabled>
       <div id="pinLoadStatus" role="status">Loading the calendar before sign-in…</div>
       <button class="primary" id="btnUnlock" type="button" disabled>Unlock</button>
+      <div class="pin-or" id="pinBioOr" hidden><span>or</span></div>
+      <button type="button" class="pin-bio" id="btnPinBio" hidden><span class="pb-ic" id="pinBioIco" aria-hidden="true"></span><span id="pinBioTxt">Login with Biometrics</span></button>
       <div class="pin-links"><a id="lnkChange">Change PIN</a><a id="lnkBio" hidden>Use Face ID</a><a id="lnkForgot">Forgot PIN?</a></div>
     </div>
 
@@ -530,6 +532,7 @@
     <div id="guestBanner" aria-live="polite"></div>
     <div id="dashMsg"></div>
     <div id="upcomingSummary" aria-live="polite" hidden></div>
+    <section class="dash-cal" id="dashCal" aria-label="Booking calendar"></section>
     <h2 class="menu-h"><span class="ph-only">More tools</span><span class="pc-only">Shortcuts</span></h2>
     <div class="menu-grid">
       <button class="menu-card" id="mnNew" type="button"><span class="ic">&#10133;</span><span class="t">Start New Booking</span><span class="d">Fill in the booking form and create the confirmation receipt.</span></button>
@@ -1468,7 +1471,7 @@
   </div>
 </div>
 
-<script src="app.js?v=084bc2627d"></script>
+<script src="app.js?v=cab79ab74e"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

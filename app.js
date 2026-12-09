@@ -74,7 +74,7 @@
       if (name === 'withFailureHandler') return function(fn){ return makeRun({ok: h.ok, fail: fn}); };
       return function() {
         var initiatingToken = TOKEN, sessionScoped = !!initiatingToken && arguments[0] === initiatingToken;
-        var id = ['checkInvoice', 'getNextInvoiceNo', 'getPublicCalendar', 'getImages'].indexOf(name) < 0 ? busyStart(name) : null, r = google.script.run
+        var id = ['checkInvoice', 'getNextInvoiceNo', 'getPublicCalendar', 'getImages'].indexOf(name) < 0 && !(name === 'getCalendarBookings' && calDocked_) ? busyStart(name) : null, r = google.script.run
           .withSuccessHandler(function(v){ busyDone(id); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.ok) h.ok(v); })
           .withFailureHandler(function(e){ busyDone(id); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.fail) h.fail(e); else if (window.console) console.error(e); });
         return r[name].apply(r, arguments);
@@ -1887,7 +1887,29 @@
   function dstr(y, m, d) { var x = new Date(y, m, d); return x.getFullYear() + '-' + pad2(x.getMonth() + 1) + '-' + pad2(x.getDate()); }
   function fillKey() { applyShades(shadesOf($('calResort').value)); $('calKey').innerHTML = keyHtml_($('calResort').value); legendNames_($('calResort').value); }
   function legendNames_(resort, times) { [].forEach.call(document.querySelectorAll('[data-tname]'), function(el){ el.textContent = typeName(el.getAttribute('data-tname'), resort, times); }); }
+  /* ---------- update 62: the Booking Calendar on the Dashboard ----------
+   * The calendar window (.modal.cal) is moved into #dashCal while the Dashboard shows, and back into #calBg when the
+   * calendar is opened over another screen (the booking form's Check Calendar, Quick date check). Same controls,
+   * same day details. It loads quietly (no full-screen loader) and keeps the month and resort you chose. */
+  var calDocked_ = false;
+  function calDock_(on) {
+    var m = document.querySelector('.modal.cal'); if (!m) return;
+    if (on && !calDocked_) { $('dashCal').appendChild(m); calDocked_ = true; }
+    else if (!on && calDocked_) { $('calBg').appendChild(m); calDocked_ = false; }
+    m.classList.toggle('docked', calDocked_);
+    if (!on) $('calPick').hidden = true;
+  }
+  function dashCalShow_() {
+    if (curScreen_ !== 'menu' || !TOKEN || !CFG_READY || sessionLoading || $('calBg').style.display === 'flex') return;
+    if (!$('calResort').options.length) return;
+    calDock_(true);
+    if (!calY) { var d = new Date(); calY = d.getFullYear(); calM = d.getMonth(); }
+    if (!$('calResort').value) $('calResort').value = $('resort').value || $('calResort').options[0].value;
+    fillKey(); loadCalendar();
+  }
   function openCalendar() {
+    if (curScreen_ === 'menu' && calDocked_) { $('dashCal').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }   // already on the Dashboard
+    calDock_(false);
     var d = $('stayDate').value ? new Date($('stayDate').value + 'T00:00:00') : new Date();
     calY = d.getFullYear(); calM = d.getMonth();
     $('calResort').value = $('resort').value;
@@ -2562,8 +2584,8 @@
   /* ---------- interface choice (update 41): Modern or Classic on this device (UiTheme in <head> swaps the styles) ----------
    * Classic puts the menu back in its old order and wording; the screens stay the same. */
   var UI_DASH_ORDER = {
-    modern: ['.menu-top', '#menuSub', '#subBanner', '#menuReferral', '#guestBanner', '#dashMsg', '#upcomingSummary'],
-    classic: ['#subBanner', '#upcomingSummary', '#guestBanner', '#dashMsg', '.menu-top', '#menuReferral', '#menuSub']
+    modern: ['.menu-top', '#menuSub', '#subBanner', '#menuReferral', '#guestBanner', '#dashMsg', '#upcomingSummary', '#dashCal'],
+    classic: ['#subBanner', '#upcomingSummary', '#guestBanner', '#dashMsg', '.menu-top', '#menuReferral', '#menuSub', '#dashCal']
   };
   function uiLayout_() {
     var classic = UiTheme.classic(), wrap = document.querySelector('#menuScreen .menu-wrap'), before = wrap.querySelector('.menu-h');
@@ -2634,8 +2656,8 @@
   $('bookType').addEventListener('change', function(){ applyBookType(false); });
   $('checkIn').addEventListener('change', function(){ if ($('bookType').value === 'custom' && this.value) $('stayDate').value = this.value.slice(0, 10); });
   $('btnCalendar').addEventListener('click', openCalendar);
-  $('btnCalClose').addEventListener('click', function(){ $('calBg').style.display = 'none'; });
-  $('calBg').addEventListener('click', function(e){ if (e.target === this) this.style.display = 'none'; });
+  $('btnCalClose').addEventListener('click', function(){ $('calBg').style.display = 'none'; dashCalShow_(); });
+  $('calBg').addEventListener('click', function(e){ if (e.target === this) { this.style.display = 'none'; dashCalShow_(); } });
   $('calPrev').addEventListener('click', function(){ calMove(-1); });
   $('calNext').addEventListener('click', function(){ calMove(1); });
   /* ---------- month and year picker (update 45): tap the month name on the calendar ---------- */
@@ -2696,7 +2718,7 @@
     $('adminScreen').style.display = (n === 'admin') ? '' : 'none';
     curScreen_ = n; navSync(n);
     if (n === 'form') fitPreview();
-    if (n === 'menu') refreshDash();
+    if (n === 'menu') { refreshDash(); dashCalShow_(); }              // update 62
     window.scrollTo(0, 0);
     if (Install) Install.later();                                   // update 48: the install card only on the Dashboard
   }
@@ -3006,6 +3028,7 @@
     else if (!TM_.dash) { TM_.dash = true; tmark_('@open:dashboard', tnow_()); }
     if (CFG && CFG.setupWizard === true && !PROVIDER) openWizard();      // first sign-in of a new business
     ldFree_('boot'); Bio.afterBoot();                                    // update 59
+    dashCalShow_();                                                      // update 62
   }
   function refreshDash() {
     renderUpcomingSummary(); renderBanner(); renderBell();
@@ -4311,7 +4334,7 @@
     document.documentElement.classList.remove('has-nav'); curScreen_ = '';
     pinState('enter'); if (msg) pinMsg(msg, 'err');
     $('bioScreen').hidden = true; pcShown_ = false;                       // update 59
-    $('lnkBio').hidden = !Bio.on(); $('lnkBio').textContent = 'Use ' + Bio.name();
+    Bio.pinShow();                                                      // update 62
     loadPinCalendar();
     if (Install) Install.later();                                   // update 48
     if (!TM_.pin) { TM_.pin = true; TM_.dash = true; tmark_('@open:pin', tnow_()); }     // update 49 (a later Dashboard is an unlock)
@@ -4335,12 +4358,13 @@
     EXPENSES = []; exEdit = null; pendingPermDelete = null; permCode = '';          // nothing from the expenses or delete screens stays in memory
     $('exList').innerHTML = ''; $('exSum').innerHTML = ''; $('ex_photos').innerHTML = ''; $('exPhBody').innerHTML = ''; $('delBkCode').textContent = '------'; $('delBkInput').value = '';
     resetDash(); qdSeq++;
+    $('calGrid').innerHTML = ''; calModel = null; calY = 0;            // update 62
     $('qdResult').innerHTML = ''; $('qdDate').value = '';
     if (deferPin) {
       pcRequest++; pcLoading = false;
       ['app','menuScreen','reportScreen','expenseScreen','adminScreen','pinScreen'].forEach(function(id){$(id).style.display='none';});
       pinState('enter');
-    } else if (msg === '' || !Bio.launch(msg ? 'Your session ended. Use ' + Bio.name() + ' to continue.' : '', false)) showPin(msg);   // update 59
+    } else showPin(msg);                                                // update 62: the PIN screen has the biometric button
   }
   function authFail(e) {
     if (e && String(e.message || e).indexOf('LICENSE_BLOCKED') > -1) { lockApp(''); bootLicense(false); return true; }
@@ -4904,7 +4928,7 @@
     licMode = '';
     $('licScreen').style.display = 'none';
     renderSub(LIC);
-    if (!TOKEN && !Bio.launch('', true) && !resumeSession_()) showPin();      // update 59: biometric login first; else continue the saved session if it is still valid
+    if (!TOKEN && !resumeSession_()) showPin();      // update 62: no automatic biometric prompt; "Login with Biometrics" is on the PIN screen
   }
   function bootLicense(force) {
     licMode = ''; licMsg('');
@@ -5533,11 +5557,11 @@
       $('bioAskIco').innerHTML = ICON;
       if (mode === 'off') {
         $('bioAskT').textContent = 'Turn off ' + SHORT + '?';
-        $('bioAskP').textContent = 'This ' + (iPad ? 'iPad' : android ? 'device' : 'iPhone') + ' will ask for your PIN again when the app opens.';
+        $('bioAskP').textContent = 'This ' + (iPad ? 'iPad' : android ? 'device' : 'iPhone') + ' will show only the PIN on the sign-in screen.';
         $('btnBioOn').textContent = 'Turn off'; $('btnBioOn').disabled = false; $('btnBioNo').textContent = 'Cancel'; $('bioAskHint').hidden = true;
       } else {
         $('bioAskT').textContent = 'Sign in with ' + (android ? 'your fingerprint' : NAME) + '?';
-        $('bioAskP').textContent = 'Next time, open the app with ' + (android ? 'your fingerprint or face unlock' : NAME) + ' instead of typing your PIN. Your PIN still works.';
+        $('bioAskP').textContent = 'Next time, tap \u201cLogin with Biometrics\u201d on the sign-in screen and use ' + (android ? 'your fingerprint or face unlock' : NAME) + ' instead of typing your PIN. Your PIN still works.';
         $('btnBioOn').textContent = 'Turn on ' + (android ? 'fingerprint login' : NAME); $('btnBioNo').textContent = 'Not now'; $('bioAskHint').hidden = false;
         fetchReg();
       }
@@ -5558,7 +5582,7 @@
               if (!res || !res.ok) { sheetMsg((res && res.message) || 'Could not turn it on.'); fetchReg(); return; }
               ls('rd_bio', JSON.stringify({ k: LKEY, id: res.id, n: bizName_(), at: Date.now() })); ls('rd_bio_no', null);
               closeSheet(); panel(true); if (LIC) renderFoot(LIC);
-              notify((android ? 'Fingerprint login' : NAME) + ' is on. It opens the app next time.');
+              notify((android ? 'Fingerprint login' : NAME) + ' is on. Tap \u201cLogin with Biometrics\u201d next time.');
             })
             .withFailureHandler(function (e) { if (authFail(e)) { closeSheet(); return; } sheetMsg('Could not turn it on: ' + e.message); fetchReg(); })
             .bioRegister(TOKEN, { id: b2u(cred.rawId), att: b2u(cred.response.attestationObject), cdj: b2u(cred.response.clientDataJSON), name: devName() });
@@ -5615,9 +5639,9 @@
       var sup = supported();
       $('bioSwRow').hidden = !sup;
       $('bioSwitch').checked = !!rec();
-      $('bioSwLbl').textContent = 'Use ' + (android ? 'fingerprint or face unlock' : NAME) + ' to open the app';
+      $('bioSwLbl').textContent = 'Use ' + (android ? 'fingerprint or face unlock' : NAME) + ' to sign in';
       $('bioPanelHint').textContent = sup
-        ? 'Open the app with ' + (android ? 'your fingerprint or face unlock' : NAME) + ' instead of typing your PIN. Your PIN still works. Changing the Booking PIN turns it off on every device.'
+        ? 'Sign in with ' + (android ? 'your fingerprint or face unlock' : NAME) + ' from the \u201cLogin with Biometrics\u201d button instead of typing your PIN. Your PIN still works. Changing the Booking PIN turns it off on every device.'
         : 'Biometric login works on phones and tablets (Face ID, Touch ID or fingerprint): turn it on from the phone itself. Changing the Booking PIN turns it off on every device.';
       if (load && TOKEN && !prov() && window.google && google.script) {
         var seq = ++listSeq;
@@ -5640,8 +5664,71 @@
       var a = e.target.closest ? e.target.closest('[data-bio]') : null; if (!a) return;
       e.preventDefault(); fromPin = false; openSheet(rec() ? 'off' : 'on');
     });
+    /* ----- update 62: "Login with Biometrics" on the PIN screen. Nothing starts by itself: the challenge is fetched while the
+     * PIN screen shows (and renewed before it expires), so a tap goes straight to Face ID / Touch ID / fingerprint. ----- */
+    var pinChal = null, pinSeq = 0, pinTimer = null;
+    var BTN_TXT = 'Login with Biometrics';
+    function pinBtn(label, enabled) { $('btnPinBio').disabled = !enabled; $('pinBioTxt').textContent = label; }
+    function pinOff() { pinSeq++; pinChal = null; clearTimeout(pinTimer); $('btnPinBio').hidden = $('pinBioOr').hidden = true; }
+    function pinShow() {
+      $('lnkBio').hidden = true;
+      if (!on() || !(window.google && google.script) || TOKEN) { pinOff(); return; }
+      $('btnPinBio').hidden = $('pinBioOr').hidden = false;
+      $('pinBioIco').innerHTML = ICON; $('btnPinBio').setAttribute('aria-label', BTN_TXT + ' (' + NAME + ')');
+      pinPrep();
+    }
+    function pinPrep(then) {
+      var r = rec(), seq = ++pinSeq; clearTimeout(pinTimer);
+      if (!r) { pinOff(); return; }
+      pinChal = null; pinBtn('Getting ready...', false);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (seq !== pinSeq || TOKEN) return;
+          if (!res || !res.ok) { pinBtn(BTN_TXT, true); if (then) pinMsg((res && res.message) || 'Could not reach the server.', 'err'); return; }
+          if (!res.known) { forget(); pinOff(); pinMsg('Biometric login was turned off for this device. Sign in with your PIN.', 'err'); return; }
+          var sec = Number(res.seconds) || 180;
+          pinChal = { ch: res.challenge, rpId: res.rpId, at: Date.now(), sec: sec };
+          pinBtn(BTN_TXT, true);
+          pinTimer = setTimeout(function () { if (!TOKEN && !busy && isShown_($('pinScreen')) && !$('btnPinBio').hidden) pinPrep(); }, Math.max(30, sec - 30) * 1000);
+          if (then) then();
+        })
+        .withFailureHandler(function () { if (seq !== pinSeq) return; pinBtn(BTN_TXT, true); if (then) pinMsg('Could not reach the server. Check your connection and try again.', 'err'); })
+        .bioLoginBegin(LKEY, r.id);
+    }
+    function pinGo(again) {
+      var r = rec(); if (!r || busy) return;
+      if (!pinChal || Date.now() - pinChal.at > (pinChal.sec - 20) * 1000) { pinPrep(function () { pinGo(true); }); return; }
+      var c = pinChal, started = Date.now(); pinChal = null; busy = true; clearTimeout(pinTimer);
+      pinBtn('Waiting for ' + NAME + '...', false); pinMsg('');
+      navigator.credentials.get({ publicKey: { challenge: u2b(c.ch), rpId: c.rpId, timeout: 60000, userVerification: 'required',
+        allowCredentials: [{ type: 'public-key', id: u2b(r.id), transports: ['internal'] }] } })
+        .then(function (a) {
+          busy = false;
+          if (!a || !a.response) throw new Error('none');
+          var data = { id: b2u(a.rawId), ad: b2u(a.response.authenticatorData), cdj: b2u(a.response.clientDataJSON), sig: b2u(a.response.signature) };
+          TM_.unlockAt = tnow_(); ldHold_('auth', 'Signing in...', 2); pinBtn('Signing in...', false);
+          RUN.withSuccessHandler(function (res) {
+              ldFree_('auth');
+              if (res && res.ok) { pinOff(); unlock(res.token, res.bootstrap); return; }
+              if (res && res.gone) { forget(); pinOff(); pinMsg(res.message || 'Sign in with your PIN.', 'err'); return; }
+              pinMsg((res && res.message) || 'Biometric sign-in could not be confirmed.', 'err'); pinPrep();
+            })
+            .withFailureHandler(function (e) { ldFree_('auth'); pinMsg('Could not sign in: ' + (e && e.message ? e.message : e), 'err'); pinPrep(); })
+            .bioLogin(LKEY, data, true, imgOpts_());
+        })
+        .catch(function (err) {
+          busy = false;
+          if (again && Date.now() - started < 700) pinMsg('Tap \u201c' + BTN_TXT + '\u201d again to continue.', 'err');   // the browser wants a fresh tap (some iPhones)
+          else if (err && err.name === 'InvalidStateError') pinMsg('This device\u2019s key is missing. Sign in with your PIN, then turn ' + SHORT + ' on again.', 'err');
+          else pinMsg(NAME.charAt(0).toUpperCase() + NAME.slice(1) + ' was canceled or did not match. Try again, or enter your PIN.', 'err');
+          pinPrep();
+        });
+    }
+    $('btnPinBio').addEventListener('click', function () { pinGo(false); });
+
     can().then(function (ok) { avail = ok; panel(false); if (ok && LIC) renderFoot(LIC); });
     return {
+      pinShow: pinShow, pinOff: pinOff,
       on: on, launch: launch, hide: hide, panel: panel, afterBoot: afterBoot,
       fromPin: function () { fromPin = true; },
       name: function () { return NAME; },
@@ -5935,7 +6022,7 @@
       var bg = $(id), m = bg && bg.querySelector('.modal'); if (!m) return;
       var y0 = 0, t0 = 0, dy = 0, on = false;
       m.addEventListener('touchstart', function (e) {
-        if (UiTheme.classic() || !PHONE || !PHONE.matches || e.touches.length !== 1) return;
+        if (UiTheme.classic() || !PHONE || !PHONE.matches || e.touches.length !== 1 || m.parentNode !== bg) return;
         var y = e.touches[0].clientY, top = m.getBoundingClientRect().top, head = m.querySelector('header');
         var limit = head ? head.getBoundingClientRect().bottom : top + 64;
         if (y > limit) return;                                       // only the handle and the title bar
