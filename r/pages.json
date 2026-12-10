@@ -1,4 +1,37 @@
 {
- "tpl": "d285bf69d0bafdab",
- "pages": {}
+ "tpl": "f30c3e01f4a35f9e",
+ "pages": {
+  "pansol-playhouse": {
+   "u": 1796907862699,
+   "name": "Pansol Playhouse",
+   "desc": "",
+   "photo": "photo.jpg",
+   "logo": "logo.jpg",
+   "checked": 1796911693514
+  },
+  "ponfecarlo-lodging": {
+   "u": 1796909454744,
+   "name": "Ponfecarlo Lodging",
+   "desc": "",
+   "photo": "photo.jpg",
+   "logo": "logo.png",
+   "checked": 1796911693514
+  },
+  "resort-demo": {
+   "u": 1796904237805,
+   "name": "RDbookingMS DEMO",
+   "desc": "",
+   "photo": "photo.jpg",
+   "logo": "logo.png",
+   "checked": 1796911693514
+  },
+  "ryus-nest": {
+   "u": 1796907914218,
+   "name": "Ryu’s Nest",
+   "desc": "",
+   "photo": "photo.jpg",
+   "logo": "logo.jpg",
+   "checked": 1796911693514
+  }
+ }
 }

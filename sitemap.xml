@@ -4,4 +4,8 @@
   <url><loc>https://rdbookingms.com/partners/</loc><lastmod>2026-12-03</lastmod><priority>0.6</priority></url>
   <url><loc>https://rdbookingms.com/privacy.html</loc><lastmod>2026-12-06</lastmod><priority>0.3</priority></url>
   <url><loc>https://rdbookingms.com/terms.html</loc><lastmod>2026-12-03</lastmod><priority>0.3</priority></url>
+  <url><loc>https://rdbookingms.com/pansol-playhouse/</loc><changefreq>daily</changefreq><priority>0.5</priority></url><!--rp-->
+  <url><loc>https://rdbookingms.com/ponfecarlo-lodging/</loc><changefreq>daily</changefreq><priority>0.5</priority></url><!--rp-->
+  <url><loc>https://rdbookingms.com/resort-demo/</loc><changefreq>daily</changefreq><priority>0.5</priority></url><!--rp-->
+  <url><loc>https://rdbookingms.com/ryus-nest/</loc><changefreq>daily</changefreq><priority>0.5</priority></url><!--rp-->
 </urlset>

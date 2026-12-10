@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--RD-META-->
+<title>Ryu’s Nest - open dates and contact</title>
+<meta name="description" content="See which dates are free at Ryu’s Nest and contact the resort.">
+<link rel="canonical" href="https://rdbookingms.com/ryus-nest/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RD Booking">
+<meta property="og:title" content="Ryu’s Nest: open dates">
+<meta property="og:description" content="See which dates are free at Ryu’s Nest and contact the resort.">
+<meta property="og:url" content="https://rdbookingms.com/ryus-nest/">
+<meta property="og:image" content="https://rdbookingms.com/ryus-nest/photo.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script>window.RD_PAGE = {"p":"ryus-nest","name":"Ryu’s Nest","photo":"/ryus-nest/photo.jpg","logo":"/ryus-nest/logo.jpg"};</script>
+<!--/RD-META-->
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0F766E">
+<script>try { var dk = localStorage.getItem('rd_dark'); if (dk === '1' || (dk === null && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.className = 'dark'; } catch (e) {}</script>
+<script src="/config.js"></script>
+<script src="/analytics.js" defer></script>
+<style>
+  /* Not-found card (as before) + the resort public page (Booking App update 47; update 67: day/night halves, open booking types, month and year pickers). */
+  :root { --ink:#17333a; --muted:#5b6f75; --teal:#0b6d79; --line:#dfe9eb; --bg:#f1f5f6; --card:#ffffff; --tint:#e0f2f1; --p:#0F766E;
+          --av:#dcfce7; --avt:#166534; --pt:#fef3c7; --ptt:#92400e; --bk:#fecdd3; --bkt:#9f1239; --hol:#dc2626; --past:#94a3b8; --div:rgba(22,101,52,.22); }
+  html.dark { --ink:#e2e8f0; --muted:#a3b3c2; --teal:#5eead4; --line:#334155; --bg:#0f172a; --card:#1e293b; --tint:#134e4a;
+              --av:#14532d; --avt:#bbf7d0; --pt:#78350f; --ptt:#fde68a; --bk:#881337; --bkt:#fecdd3; --hol:#f87171; --past:#64748b; --div:rgba(187,247,208,.25); color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  [hidden] { display:none !important; }
+  .nf-wrap { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .nf { width:100%; max-width:420px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:34px 26px 22px; text-align:center; }
+  .ic { width:72px; height:72px; margin:0 auto; border-radius:18px; background:var(--tint); display:flex; align-items:center; justify-content:center; }
+  .ic img { width:56px; height:56px; border-radius:12px; }
+  .code { font-size:44px; font-weight:800; margin:14px 0 0; letter-spacing:.02em; }
+  .nf h1 { font-size:20px; margin:2px 0 8px; }
+  .nf p { color:var(--muted); margin:0 0 22px; line-height:1.5; }
+  .go { display:flex; align-items:center; justify-content:center; min-height:48px; border-radius:12px; background:#0b6d79; color:#fff; font-weight:700; text-decoration:none; }
+  .alt { display:inline-block; margin-top:8px; padding:12px 8px; color:var(--teal); font-weight:600; }
+  .legal { margin-top:16px; padding-top:6px; border-top:1px solid var(--line); font-size:13px; color:var(--muted); text-align:center; }
+  .legal a { display:inline-block; padding:12px 6px; color:var(--teal); font-weight:600; text-decoration:none; }
+
+  .rp { max-width:560px; margin:0 auto; padding:0 0 24px; }
+  .hero { position:relative; min-height:178px; background:var(--p); color:#fff; display:flex; align-items:flex-end; overflow:hidden; }
+  .hero .ph { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .hero .shade { position:absolute; inset:0; background:linear-gradient(180deg, rgba(0,0,0,.05) 20%, rgba(0,0,0,.62)); }
+  .hero .in { position:relative; display:flex; align-items:center; gap:14px; padding:18px 18px 16px; width:100%; }
+  .logo { flex:0 0 auto; width:64px; height:64px; border-radius:50%; background:#fff; color:var(--p); border:3px solid rgba(255,255,255,.9); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:20px; overflow:hidden; }
+  .logo img { width:100%; height:100%; object-fit:contain; background:#fff; }
+  .hero h1 { margin:0; font-size:24px; line-height:1.2; text-shadow:0 1px 3px rgba(0,0,0,.35); }
+  .hero .ds { margin:3px 0 0; font-size:14px; opacity:.95; text-shadow:0 1px 2px rgba(0,0,0,.35); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; margin:14px 12px 0; padding:14px; }
+  .mnav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+  .mnav b { font-size:17px; }
+  .mpick { display:flex; gap:6px; flex:1 1 auto; justify-content:center; min-width:0; }
+  .mpick select { height:44px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font:inherit; font-size:15.5px; font-weight:700;
+                  padding:0 28px 0 10px; min-width:0; cursor:pointer; -webkit-appearance:none; appearance:none;
+                  background-image:linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+                  background-position:calc(100% - 15px) 19px, calc(100% - 10px) 19px; background-size:5px 5px; background-repeat:no-repeat; }
+  .mpick select#mSel { flex:1 1 auto; max-width:160px; } .mpick select#ySel { flex:0 0 auto; }
+  .mpick select:focus-visible { outline:2px solid var(--p); outline-offset:1px; }
+  .nb { width:44px; height:44px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:22px; line-height:1; cursor:pointer; }
+  .nb:disabled { opacity:.35; cursor:default; }
+  .grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:5px; }
+  .dw { font-size:12px; color:var(--muted); text-align:center; padding-bottom:2px; }
+  /* update 67: each date is split corner to corner like the app's calendar: upper-left = day, lower-right = night */
+  .d { position:relative; height:46px; border-radius:10px; border:1px solid transparent; font-size:15px; font-weight:600; display:flex; align-items:center; justify-content:center;
+       cursor:pointer; color:var(--avt); padding:0; font-family:inherit; overflow:hidden;
+       background:linear-gradient(to bottom right, transparent calc(50% - .6px), var(--div) calc(50% - .6px), var(--div) calc(50% + .6px), transparent calc(50% + .6px)), var(--av); }
+  .d .h { position:absolute; inset:0; background:var(--bk); pointer-events:none; }
+  .d .h.am { clip-path:polygon(0 0, 100% 0, 0 100%); } .d .h.pm { clip-path:polygon(100% 0, 100% 100%, 0 100%); }
+  .d span { position:relative; z-index:1; }
+  .d.pt { color:var(--ink); } .d.pt span { text-shadow:0 0 3px var(--card), 0 0 3px var(--card); }
+  .d.bk { background:var(--bk); color:var(--bkt); } .d.bk span { text-decoration:line-through; }
+  .d.ps { background:transparent; color:var(--past); cursor:default; }
+  .d.hol { box-shadow:inset 0 0 0 2px var(--hol); }
+  .d.td::after { content:''; position:absolute; bottom:5px; width:5px; height:5px; border-radius:50%; background:currentColor; }
+  .d.sel { outline:3px solid var(--p); outline-offset:1px; }
+  html.dark .d.sel { outline-color:#5eead4; }
+  .d.sk { background:var(--line); color:transparent; cursor:default; animation:pl 1.2s ease-in-out infinite; }
+  @keyframes pl { 50% { opacity:.55; } }
+  .leg { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:12.5px; color:var(--muted); margin-top:12px; }
+  .leg i { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:-2px; margin-right:5px; }
+  .leg .ksp { background:linear-gradient(to bottom right, var(--bk) 50%, var(--av) 50%); }
+  .leg .kdn { flex-basis:100%; font-size:12px; }
+  .sheet .row1 { align-items:flex-start; } .sheet .x { flex:0 0 auto; width:36px; height:36px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--muted); font-size:18px; line-height:1; cursor:pointer; }
+  .tps { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:8px; }
+  .tp { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; border:1px solid var(--line); }
+  .tp.ok { background:color-mix(in srgb, var(--av) 45%, var(--card)); border-color:color-mix(in srgb, var(--avt) 30%, var(--line)); }
+  .tp .ic2 { flex:0 0 auto; width:26px; height:26px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; }
+  .tp.ok .ic2 { background:var(--avt); color:var(--card); }
+  .tp.no .ic2 { background:var(--line); color:var(--muted); }
+  .tp b { display:block; font-size:15px; } .tp small { display:block; font-size:13.5px; color:var(--muted); margin-top:1px; }
+  .tp.no b { color:var(--muted); font-weight:600; text-decoration:line-through; }
+  .tp .tg { margin-left:auto; font-size:12px; font-weight:700; color:var(--muted); white-space:nowrap; }
+  .sub2 { font-size:13px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin:16px 0 0; }
+  .hint2 { font-size:13.5px; color:var(--muted); margin:6px 0 0; }
+  .sheet h2 { font-size:17px; margin:0; }
+  .row1 { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .pill { font-size:13px; font-weight:700; padding:4px 10px; border-radius:999px; white-space:nowrap; }
+  .pill.av { background:var(--av); color:var(--avt); } .pill.pt { background:var(--pt); color:var(--ptt); } .pill.bk { background:var(--bk); color:var(--bkt); }
+  .note { font-size:14px; color:var(--muted); margin:8px 0 0; line-height:1.45; }
+  .holn { color:var(--hol); font-weight:600; }
+  .cts { display:grid; grid-template-columns:repeat(auto-fit, minmax(92px, 1fr)); gap:8px; margin-top:12px; }
+  .ct { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:64px; border-radius:12px; border:1px solid var(--line);
+        color:var(--ink); text-decoration:none; font-size:13.5px; font-weight:600; background:var(--card); }
+  .ct svg, .addr svg { width:22px; height:22px; flex:0 0 auto; stroke:var(--p); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .addr svg { width:20px; height:20px; margin-top:1px; }
+  html.dark .ct svg, html.dark .addr svg { stroke:#5eead4; }
+  .ct .wa { stroke:#16a34a; } .ct .vb { stroke:#7c3aed; } html.dark .ct .wa { stroke:#4ade80; } html.dark .ct .vb { stroke:#c4b5fd; }
+  .nums { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:8px; }
+  .nums li { display:flex; align-items:center; gap:8px; padding:6px 6px 6px 12px; border:1px solid var(--line); border-radius:12px; }
+  .nums .nn { display:flex; align-items:center; gap:8px; flex:1 1 auto; min-width:0; font-size:15px; font-weight:600; }
+  .nums .nn span { overflow-wrap:anywhere; }
+  .nums svg { width:20px; height:20px; flex:0 0 auto; stroke:var(--p); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  html.dark .nums svg { stroke:#5eead4; }
+  .nb2 { flex:0 0 auto; display:flex; align-items:center; justify-content:center; min-width:58px; min-height:44px; padding:0 10px; border-radius:10px; border:1px solid var(--line);
+         color:var(--teal); font-weight:700; font-size:14px; text-decoration:none; background:var(--card); }
+  .addr { display:flex; gap:8px; align-items:flex-start; margin-top:12px; font-size:14px; color:var(--muted); }
+  .addr a { margin-left:auto; color:var(--teal); font-weight:700; text-decoration:none; padding:0 4px; white-space:nowrap; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .msg { text-align:center; color:var(--muted); font-size:14px; padding:6px 0; }
+  .retry { margin-top:8px; min-height:44px; padding:0 18px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-weight:600; cursor:pointer; }
+  .foot { text-align:center; font-size:12.5px; color:var(--muted); margin:18px 12px 0; line-height:1.6; }
+  .foot a { color:var(--teal); font-weight:600; text-decoration:none; }
+  @media (min-width:600px) { .rp { padding-top:16px; } .hero { border-radius:18px; margin:0 12px; min-height:210px; } }
+</style>
+</head>
+<body>
+<div class="nf-wrap" id="nf">
+<main class="nf">
+  <div class="ic"><img src="/icon-192.png" alt="RD Booking Management System logo" width="56" height="56"></div>
+  <div class="code" id="nfCode">404</div>
+  <h1 id="nfH">This page doesn't exist</h1>
+  <p id="nfP">The link may be old or mistyped. Your bookings and records are safe.</p>
+  <a class="go" href="/">Open the booking app</a>
+  <a class="alt" href="/partners/">Referral partners</a>
+  <nav class="legal" aria-label="Legal"><a href="/privacy.html">Privacy</a> &middot; <a href="/terms.html">Terms</a></nav>
+</main>
+</div>
+
+<div class="rp" id="rp" hidden>
+  <header class="hero" id="hero">
+    <div class="shade"></div>
+    <div class="in"><div class="logo" id="logo" aria-hidden="true"></div>
+      <div><h1 id="rName">&nbsp;</h1><p class="ds" id="rDesc"></p></div></div>
+  </header>
+  <section class="card" aria-label="Availability calendar">
+    <div class="mnav"><button class="nb" id="prev" type="button" aria-label="Previous month">&#8249;</button>
+      <div class="mpick"><select id="mSel" aria-label="Month"></select><select id="ySel" aria-label="Year"></select></div>
+      <button class="nb" id="next" type="button" aria-label="Next month">&#8250;</button></div>
+    <b id="mTitle" class="sr" aria-live="polite"></b>
+    <div class="grid" id="dws"></div>
+    <div class="grid" id="days" style="margin-top:5px"></div>
+    <div class="leg"><span><i style="background:var(--av)"></i>Available</span><span><i class="ksp"></i>Partly booked</span><span><i style="background:var(--bk)"></i>Fully Booked</span><span><i style="box-shadow:inset 0 0 0 2px var(--hol)"></i>Holiday</span>
+      <span class="kdn">Each date: top-left half = daytime, bottom-right half = night. Tap a date to see what is open.</span></div>
+  </section>
+  <section class="card sheet" id="sheet" aria-live="polite" hidden></section>
+  <section class="card" id="contactCard"><h2 style="font-size:16px;margin:0" id="ctH">Contact the Resort</h2><p class="hint2">Tap a date on the calendar to see which booking types are still open.</p><div id="contactAll"></div></section>
+  <p class="foot">Dates update as bookings are made. Prices and bookings are arranged with the resort.<br>
+    Calendar by <a href="/">RD Booking</a> &middot; <a href="/privacy.html">Privacy</a></p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var API = String(window.RD_API_URL || '').trim();
+  var PG = window.RD_PAGE || null;                       // set on the real pages the website job writes
+  var m = PG ? null : /^\/([a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9]))\/?$/.exec(location.pathname.toLowerCase());
+  var slug = PG ? PG.p : (m ? m[1] : '');
+  if (!slug || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) return;      // a plain "page not found"
+  var $ = function (id) { return document.getElementById(id); };
+  $('nf').hidden = true; $('rp').hidden = false;
+
+  var MN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], WDL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var ICON = {
+    call: '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+    text: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
+    msgr: '<svg viewBox="0 0 24 24"><path d="M3 20l1.3-3.9A8.5 8 0 1 1 7.7 19z"/><path d="M8 13l3-3 2 2 3-3"/></svg>',
+    mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+    wa: '<svg class="wa" viewBox="0 0 24 24"><path d="M3.5 20.5l1.3-4.2A8.6 8.6 0 1 1 8 19.4z"/><path d="M9 8.5c0 3 2.6 6.3 6 6.6l1.2-1.6-1.9-1-1 .9a5 5 0 0 1-2.4-2.4l.9-1-1-1.9z"/></svg>',
+    vb: '<svg class="vb" viewBox="0 0 24 24"><path d="M12 3c5 0 8 2.3 8 7.4S17 18 12 18l-3.5 3v-3.4C5.6 16.7 4 14.4 4 10.4 4 5.3 7 3 12 3z"/><path d="M9.5 8c0 2.6 2 5 4.6 5.3l.9-1.1-1.4-.8-.7.6a3.6 3.6 0 0 1-1.7-1.7l.6-.7-.8-1.4z"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" style="flex:0 0 auto"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+  };
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function ymd(y, mo, d) { return y + '-' + pad(mo + 1) + '-' + pad(d); }
+  function mins(s) { return Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), +s.slice(11, 13) || 0, +s.slice(14, 16) || 0) / 60000; }
+  function t12(mn) { var h = Math.floor(mn / 60) % 24, mi = mn % 60; return ((h % 12) || 12) + ':' + pad(mi) + (h < 12 ? ' AM' : ' PM'); }
+
+  // the resort's main color, darkened until white text on it is easy to read
+  function lum(hex) { var c = [1, 3, 5].map(function (i) { var v = parseInt(hex.substr(i, 2), 16) / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }
+  function darker(hex, f) { return '#' + [1, 3, 5].map(function (i) { return pad2h(Math.round(parseInt(hex.substr(i, 2), 16) * (1 - f))); }).join(''); }
+  function pad2h(n) { var s = Math.max(0, Math.min(255, n)).toString(16); return s.length < 2 ? '0' + s : s; }
+  function mainColor(hex) { if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return '#0F766E'; var h = hex; for (var i = 0; i < 12 && 1.05 / (lum(h) + .05) < 4.6; i++) h = darker(h, .12); return h; }
+
+  function api(fn, args) {
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: fn, args: args }) })
+      .then(function (r) { return r.json(); })
+      .then(function (o) { if (!o || !o.ok) throw new Error((o && o.error) || 'The server did not answer.'); return o.result; });
+  }
+
+  var INFO = null, MONTHS = {}, today = '', cur = null, first = null, sel = '', SPAN = 23;      // update 67: this month + 23 ahead
+  // the resort's booking types (the server sends them since Booking App update 49); these are the app's defaults
+  var DEF_T = [{ k: 'day', n: 'Day Tour', i: '08:00', o: '17:00', d: 0, on: true }, { k: 'overnight', n: 'Overnight', i: '19:00', o: '06:00', d: 1, on: true },
+               { k: 'morning22', n: '22 Hours (Morning slot)', i: '08:00', o: '06:00', d: 1, on: true }, { k: 'evening22', n: '22 Hours (Evening slot)', i: '19:00', o: '17:00', d: 1, on: true }];
+  $('dws').innerHTML = WD.map(function (d) { return '<div class="dw">' + d + '</div>'; }).join('');
+  if (PG && PG.name) { $('rName').textContent = PG.name; $('logo').textContent = initials(PG.name); }
+  if (PG && PG.photo) setPhoto(PG.photo);
+  if (PG && PG.logo) setLogo(PG.logo);
+  skeleton();
+
+  function initials(n) { return String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase(); }
+  function setPhoto(src) { if (!src || $('heroPh')) return; var i = new Image(); i.className = 'ph'; i.id = 'heroPh'; i.alt = ''; i.src = src; $('hero').insertBefore(i, $('hero').firstChild); }
+  function setLogo(src) { if (!src) return; $('logo').innerHTML = '<img alt="" src="' + esc(src) + '">'; }
+  function skeleton() { var h = ''; for (var i = 0; i < 35; i++) h += '<div class="d sk"></div>'; $('days').innerHTML = h; }
+  function monthKey(c) { return c.y + '-' + pad(c.m + 1); }
+  // the month plus its first two days after (a booking early on the 1st decides the 22-hour slots of the last day)
+  function range(c) { var ny = c.m === 11 ? c.y + 1 : c.y, nm = c.m === 11 ? 0 : c.m + 1; return [ymd(c.y, c.m, 1) + ' 00:00', ymd(ny, nm, 2) + ' 12:00']; }
+  function idx(c) { return (c.y * 12 + c.m) - (first.y * 12 + first.m); }
+  function fromIdx(i) { var t = first.y * 12 + first.m + i; return { y: Math.floor(t / 12), m: t % 12 }; }
+  function pickers(c) {
+    var ys = [], last = fromIdx(SPAN);
+    for (var y = first.y; y <= last.y; y++) ys.push('<option value="' + y + '"' + (y === c.y ? ' selected' : '') + '>' + y + '</option>');
+    $('ySel').innerHTML = ys.join('');
+    $('mSel').innerHTML = MN.map(function (n, i) { var k = idx({ y: c.y, m: i }); return '<option value="' + i + '"' + (i === c.m ? ' selected' : '') + (k < 0 || k > SPAN ? ' disabled' : '') + '>' + n + '</option>'; }).join('');
+  }
+  function load(c) {
+    var k = monthKey(c);
+    if (!MONTHS[k]) MONTHS[k] = api('getResortPage', [slug].concat(range(c))).then(function (r) { if (!r || r.ok === false) { delete MONTHS[k]; } return r; }, function (e) { delete MONTHS[k]; throw e; });
+    return MONTHS[k];
+  }
+  function show(c) {
+    if (cur && (cur.y !== c.y || cur.m !== c.m)) clearSel();
+    cur = c; $('mTitle').textContent = MN[c.m] + ' ' + c.y; pickers(c);
+    $('prev').disabled = !first || idx(c) <= 0;
+    $('next').disabled = !first || idx(c) >= SPAN;
+    var k = monthKey(c), done = false;
+    setTimeout(function () { if (!done && cur === c) skeleton(); }, 120);
+    load(c).then(function (r) {
+      done = true; if (cur !== c) return;
+      if (!r || !r.found) return notFound();
+      if (r.ok === false) return failed(r.message);
+      if (!INFO) setup(r);
+      draw(c, r);
+      var n = c.m === 11 ? { y: c.y + 1, m: 0 } : { y: c.y, m: c.m + 1 };
+      if (idx(n) <= SPAN) load(n).catch(function () {});      // the next month, ready for a tap
+    }).catch(function () { done = true; if (cur === c) failed('The calendar could not be loaded. Check your connection.'); });
+  }
+  function notFound() {
+    $('rp').hidden = true; $('nf').hidden = false;
+    $('nfCode').textContent = ''; $('nfH').textContent = "This page isn't available";
+    $('nfP').textContent = 'The resort may have turned its page off, or the link is mistyped.';
+  }
+  function failed(msg) {
+    $('days').innerHTML = '<div class="msg" style="grid-column:1/-1">' + esc(msg || 'Something went wrong.') + '<br><button class="retry" type="button" id="retry">Try again</button></div>';
+    $('retry').onclick = function () { show(cur); };
+  }
+  function setup(r) {
+    INFO = r; today = r.today;
+    var p = mainColor(r.c1); document.documentElement.style.setProperty('--p', p);
+    var tm = document.querySelector('meta[name=theme-color]'); if (tm) tm.content = p;
+    $('rName').textContent = r.resort; $('rDesc').textContent = r.desc || '';
+    if (!(PG && PG.logo)) $('logo').textContent = initials(r.resort);
+    document.title = r.resort + ' - open dates';
+    if (!(PG && PG.photo) && (r.hasPhoto || r.hasLogo)) api('getResortPagePhotos', [slug]).then(function (x) { if (x && x.found) { setPhoto(x.photo); if (!(PG && PG.logo)) setLogo(x.logo); } }).catch(function () {});
+    var all = contactsHTML(r.resort, '');
+    $('contactAll').innerHTML = all;
+    if (!all) $('ctH').textContent = 'Check open dates';      // nothing to contact: the card is only the hint
+  }
+  // ----- update 67: booking types, day/night halves -----
+  function types() { var t = INFO && INFO.types && INFO.types.length ? INFO.types : DEF_T; return t; }
+  function addDay(d, n) { var t = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n)); return t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate()); }
+  function win(d, t) { var s = mins(d + ' ' + t.i), e = mins(addDay(d, t.d ? 1 : 0) + ' ' + t.o); if (e <= s) e += 1440; return [s, e]; }
+  function hits(list, w) { return list.some(function (b) { return mins(b[0]) < w[1] && mins(b[1]) > w[0]; }); }
+  function tk(k) { var t = types().filter(function (x) { return x.k === k; })[0]; return t || DEF_T.filter(function (x) { return x.k === k; })[0]; }
+  // the app's calendar rule: the Day Tour window of a date is its day half, the Overnight window starting that date its night half
+  function dayInfo(list, d) {
+    var aw = win(d, tk('day')), pw = win(d, tk('overnight')), prevPm = win(addDay(d, -1), tk('overnight')), s = mins(d + ' 00:00'), e = s + 1440;
+    var am = hits(list, aw), pm = hits(list, pw);
+    list.forEach(function (b) {                         // hours outside both windows shade the half they fall in
+      var a = Math.max(s, mins(b[0])), z = Math.min(e, mins(b[1])); if (z <= a) return;
+      var bw = [mins(b[0]), mins(b[1])];
+      if (bw[0] < aw[1] && bw[1] > aw[0] || bw[0] < pw[1] && bw[1] > pw[0] || bw[0] < prevPm[1] && bw[1] > prevPm[0]) return;
+      if (a - s < 720) am = true; else pm = true;
+    });
+    var on = types().filter(function (t) { return t.on !== false; }), open = [], shut = [];
+    on.forEach(function (t) { (hits(list, win(d, t)) ? shut : open).push(t); });
+    var st = on.length ? (!open.length ? 'bk' : (am || pm || shut.length ? 'pt' : 'av')) : (am && pm ? 'bk' : (am || pm ? 'pt' : 'av'));
+    return { st: st, am: am, pm: pm, open: open, shut: shut };
+  }
+  function span(t) { var z0 = mins('2000-01-01 00:00'), w = win('2000-01-01', t), a = w[0] - z0, z = w[1] - z0; return t12(a % 1440) + ' to ' + t12(z % 1440) + (z > 1440 ? ' (next day)' : ''); }
+  function clearSel() { sel = ''; $('sheet').hidden = true; $('contactCard').hidden = false; [].forEach.call(document.querySelectorAll('.d.sel'), function (b) { b.classList.remove('sel'); }); }
+  function draw(c, r) {
+    var lead = new Date(c.y, c.m, 1).getDay(), n = new Date(c.y, c.m + 1, 0).getDate(), hol = {}, h = '';
+    (r.holidays || []).forEach(function (x) { hol[x.d] = x.n; });
+    for (var i = 0; i < lead; i++) h += '<div></div>';
+    for (var d = 1; d <= n; d++) {
+      var key = ymd(c.y, c.m, d), past = key < today, inf = dayInfo(r.list || [], key);
+      var cls = 'd ' + (past ? 'ps' : inf.st) + (hol[key] ? ' hol' : '') + (key === today ? ' td' : '') + (key === sel ? ' sel' : '');
+      var lab = MN[c.m] + ' ' + d + ', ' + (past ? 'past' : { av: 'available', pt: 'partly booked' + (inf.am && !inf.pm ? ', daytime taken' : (inf.pm && !inf.am ? ', night taken' : '')), bk: 'fully booked' }[inf.st]) + (hol[key] ? ', ' + hol[key] : '');
+      var hv = past || inf.st === 'bk' ? '' : (inf.am ? '<i class="h am"></i>' : '') + (inf.pm ? '<i class="h pm"></i>' : '');
+      h += '<button type="button" class="' + cls + '" data-d="' + key + '" aria-label="' + esc(lab) + '"' + (key === sel ? ' aria-pressed="true"' : '') + (past ? ' disabled' : '') + '>' + hv + '<span>' + d + '</span></button>';
+    }
+    $('days').innerHTML = h;
+    [].forEach.call($('days').querySelectorAll('button[data-d]'), function (b) {
+      b.onclick = function () { var k = b.getAttribute('data-d'); if (k === sel) { clearSel(); return; } sel = k; draw(c, r); details(sel, r, hol[sel]); };
+    });
+  }
+  function nice(d) { var t = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)); return WDL[t.getDay()] + ', ' + MN[t.getMonth()] + ' ' + t.getDate(); }
+  // every mobile number of the resort: the phone field (it may hold several) and the extra numbers, without repeats
+  function phones(ct) {
+    var seen = {}, out = [];
+    String(ct.phone || '').split(/[\/,;]| or /i).concat(Array.isArray(ct.xph) ? ct.xph : []).forEach(function (s) {
+      s = String(s || '').trim(); var tel = s.replace(/[^\d+]/g, ''), key = tel.replace(/\D/g, '').replace(/^(63|0)/, '');
+      if (tel.replace(/\D/g, '').length < 5 || seen[key] || out.length >= 6) return;
+      seen[key] = 1; out.push({ tel: tel, show: s.replace(/\s+/g, ' ') });
+    });
+    return out;
+  }
+  function firstNo(v) { return String(v || '').split(/[\/,;]| or /i)[0].replace(/[^\d+]/g, ''); }
+  function intl(n) {                                    // 0917... (Philippines) or +63... -> 63917..., for WhatsApp and Viber
+    var d = String(n || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (/^0\d{10}$/.test(d)) d = '63' + d.slice(1);
+    else if (/^9\d{9}$/.test(d)) d = '63' + d;
+    return d.length >= 10 && d.length <= 15 ? d : '';
+  }
+  function contactsHTML(resort, day) {
+    var ct = (INFO && INFO.contacts) || {}, b = [], q = day ? 'Hi! Is ' + resort + ' available on ' + nice(day) + '?' : 'Hi! I would like to ask about booking ' + resort + '.';
+    var nums = phones(ct), lines = '';
+    if (nums.length === 1) {
+      b.push('<a class="ct" href="tel:' + esc(nums[0].tel) + '">' + ICON.call + 'Call</a>');
+      b.push('<a class="ct" href="sms:' + esc(nums[0].tel) + '?&body=' + encodeURIComponent(q) + '">' + ICON.text + 'Text</a>');
+    } else if (nums.length > 1) {      // update 67: one line per number, each with Call and Text
+      lines = '<ul class="nums">' + nums.map(function (n) {
+        return '<li><span class="nn">' + ICON.call + '<span>' + esc(n.show) + '</span></span><a class="nb2" href="tel:' + esc(n.tel) + '" aria-label="Call ' + esc(n.show) + '">Call</a>' +
+          '<a class="nb2" href="sms:' + esc(n.tel) + '?&body=' + encodeURIComponent(q) + '" aria-label="Text ' + esc(n.show) + '">Text</a></li>';
+      }).join('') + '</ul>';
+    }
+    var wa = intl(firstNo(ct.wa)), vb = intl(firstNo(ct.vb));
+    if (wa) b.push('<a class="ct" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(q) + '" target="_blank" rel="noopener">' + ICON.wa + 'WhatsApp</a>');
+    if (vb) b.push('<a class="ct" href="viber://chat?number=%2B' + vb + '">' + ICON.vb + 'Viber</a>');
+    if (ct.msgr) b.push('<a class="ct" href="' + esc(ct.msgr) + '" target="_blank" rel="noopener">' + ICON.msgr + (/facebook\.com|fb\.com/i.test(ct.msgr) ? 'Facebook' : 'Messenger') + '</a>');
+    if (ct.email) b.push('<a class="ct" href="mailto:' + esc(ct.email) + '?subject=' + encodeURIComponent('Booking inquiry: ' + resort + (day ? ', ' + nice(day) : '')) + '&body=' + encodeURIComponent(q) + '">' + ICON.mail + 'Email</a>');
+    var out = lines + (b.length ? '<div class="cts">' + b.join('') + '</div>' : '');
+    if (ct.addr) out += '<div class="addr">' + ICON.pin + '<span>' + esc(ct.addr) + '</span><a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ct.addr) + '" target="_blank" rel="noopener">Map</a></div>';
+    return out;
+  }
+  function details(d, r, holName) {
+    var inf = dayInfo(r.list || [], d), pill = { av: '<span class="pill av">Available</span>', pt: '<span class="pill pt">Partly booked</span>', bk: '<span class="pill bk">Fully Booked</span>' }[inf.st];
+    var li = function (t, ok) { return '<li class="tp ' + (ok ? 'ok' : 'no') + '"><span class="ic2" aria-hidden="true">' + (ok ? '&#10003;' : '&#10005;') + '</span><span><b>' + esc(t.n) + '</b><small>' + esc(span(t)) + '</small></span>' + (ok ? '' : '<span class="tg">Booked</span>') + '</li>'; };
+    var h = '<div class="row1"><div><h2>' + esc(nice(d)) + '</h2><div style="margin-top:6px">' + pill + '</div></div><button class="x" type="button" id="selX" aria-label="Close and show the resort\'s contacts">&#10005;</button></div>' + (holName ? '<p class="note holn">Holiday: ' + esc(holName) + '</p>' : '');
+    if (inf.open.length) h += '<p class="sub2">Open for booking</p><ul class="tps">' + inf.open.map(function (t) { return li(t, true); }).join('') + '</ul>';
+    else h += '<p class="note">' + (inf.st === 'bk' ? 'This date is fully booked. Message the resort to ask about other dates.' : 'Contact the resort to ask about this date.') + '</p>';
+    if (inf.open.length && inf.shut.length) h += '<p class="sub2">Already taken</p><ul class="tps">' + inf.shut.map(function (t) { return li(t, false); }).join('') + '</ul>';
+    var c = contactsHTML(r.resort, d);
+    h += '<p class="sub2">' + (inf.open.length ? 'Book this date' : 'Ask the resort') + '</p>' + (c || '<p class="note">The resort has not added contact details yet.</p>');
+    $('sheet').innerHTML = h; $('sheet').hidden = false; $('contactCard').hidden = true;
+    $('selX').onclick = clearSel;
+    if (window.innerWidth < 700) $('sheet').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  $('prev').onclick = function () { if (!cur) return; show(cur.m === 0 ? { y: cur.y - 1, m: 11 } : { y: cur.y, m: cur.m - 1 }); };
+  $('next').onclick = function () { if (!cur) return; show(cur.m === 11 ? { y: cur.y + 1, m: 0 } : { y: cur.y, m: cur.m + 1 }); };
+  $('mSel').onchange = function () { show({ y: cur.y, m: +this.value }); };
+  $('ySel').onchange = function () { var y = +this.value, m = cur.m, k = (y * 12 + m) - (first.y * 12 + first.m); if (k < 0) m = first.m; else if (k > SPAN) m = fromIdx(SPAN).m; show({ y: y, m: m }); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sel) clearSel(); });
+  var now = new Date(); first = { y: now.getFullYear(), m: now.getMonth() }; today = ymd(first.y, first.m, now.getDate());
+  show(first);
+})();
+</script>
+</body>
+</html>
