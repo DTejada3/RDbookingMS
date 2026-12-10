@@ -1,4 +1,4 @@
-/* Resort Marketer portal (Booking App update 51). Sign in: activateLicense(key) then verifyPin(pin, key).
+/* Resort Marketer portal (Booking App update 51; drag to reorder photos and 3 uploads at once since 2026-12-11). Sign in: activateLicense(key) then verifyPin(pin, key).
  * Calls: mkGet, mkCheckSlug, mkSaveProfile, mkUpload, mkSaveResort, mkDeleteResort, mkOrder, mkPhotos. */
 (function () {
   'use strict';
@@ -89,33 +89,53 @@
   }
   function fillImgs(box) { Array.prototype.forEach.call(box.querySelectorAll('img[data-id]'), function (i) { want(i.getAttribute('data-id'), function (d) { i.src = d; }); }); }
   function img(id) { return '<img alt="" data-id="' + esc(id) + '" src="' + (PICS[id] || BLANK) + '">'; }
-  // a picture from the device: a full copy (2048 px) and a small one (640 px), both JPEG, made here (sharper since 2026-12-11)
-  function shrink(file, max, q) {
+  // a picture from the device: a full copy (2048 px) and a small one (640 px), made here (sharper since 2026-12-11).
+  // WebP where the browser can make it (Chrome, Edge, Android: smaller files at the same sharpness), else JPEG (Safari).
+  var WEBP = (function () { try { var c = document.createElement('canvas'); c.width = c.height = 1; return c.toDataURL('image/webp', 0.8).indexOf('data:image/webp') === 0; } catch (e) { return false; } })();
+  var FULL_MAX = 5900000;      // the server takes up to 6,000,000 base64 characters (MK_FULL_MAX)
+  function decode(file) {      // read the picture once for both copies
     return new Promise(function (ok, no) {
       var u = URL.createObjectURL(file), im = new Image();
-      im.onload = function () {
-        var s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s));
-        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', q));
-      };
+      im.onload = function () { URL.revokeObjectURL(u); ok(im); };
       im.onerror = function () { URL.revokeObjectURL(u); no(new Error('"' + file.name + '" could not be read as a picture.')); };
       im.src = u;
     });
   }
-  function upload(file) {
-    var full;
-    return shrink(file, 2048, 0.88).then(function (f) { full = f; return shrink(file, 640, 0.8); })
-      .then(function (t) { return api('mkUpload', [TOKEN, full, t]).then(function (r) { if (!r.ok) throw new Error(r.message); PICS[r.t] = t; return { f: r.f, t: r.t }; }); });
+  function shrink(im, max, q, type) {
+    var s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * s)); c.height = Math.max(1, Math.round(im.naturalHeight * s));
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    var d = c.toDataURL(type, q);
+    if (d.indexOf('data:' + type) !== 0) d = c.toDataURL('image/jpeg', q);      // the browser could not make that type
+    return d;
   }
+  // jpeg = true for the profile photo: it is also the link-preview picture, and every app shows JPEG
+  function upload(file, jpeg) {
+    var type = WEBP && !jpeg ? 'image/webp' : 'image/jpeg';
+    return decode(file).then(function (im) {
+      var full = shrink(im, 2048, 0.88, type);
+      if (full.length > FULL_MAX) full = shrink(im, 2048, 0.75, type);
+      if (full.length > FULL_MAX) full = shrink(im, 1600, 0.75, type);
+      var t = shrink(im, 640, 0.8, type);
+      return api('mkUpload', [TOKEN, full, t]).then(function (r) { if (!r.ok) throw new Error(r.message); PICS[r.t] = t; return { f: r.f, t: r.t }; });
+    });
+  }
+  // several photos: 3 upload at the same time; they are added in the order they were picked
+  var UP_AT_ONCE = 3;
   function uploadMany(files, room, each) {
-    files = Array.prototype.slice.call(files || [], 0, room); var i = 0, errs = [];
-    function next() {
-      if (i >= files.length) { busy(''); return Promise.resolve(errs); }
-      var f = files[i++]; busy('Uploading photo ' + i + ' of ' + files.length + '...');
-      return upload(f).then(each, function (e) { errs.push(e.message); }).then(next);
+    files = Array.prototype.slice.call(files || [], 0, room);
+    var n = files.length, next = 0, done = 0, out = new Array(n), errs = [];
+    if (!n) return Promise.resolve(errs);
+    function show() { busy('Uploading ' + (done + 1 > n ? n : done + 1) + ' of ' + n + ' photo' + (n === 1 ? '' : 's') + '...'); }
+    function worker() {
+      if (next >= n) return Promise.resolve();
+      var i = next++;
+      return upload(files[i]).then(function (p) { out[i] = p; }, function (e) { errs.push(e.message); })
+        .then(function () { done++; show(); return worker(); });
     }
-    return next();
+    show();
+    var w = []; for (var k = 0; k < Math.min(UP_AT_ONCE, n); k++) w.push(worker());
+    return Promise.all(w).then(function () { busy(''); out.forEach(function (p) { if (p) each(p); }); return errs; });
   }
 
   /* ---------- load + profile ---------- */
@@ -180,7 +200,7 @@
   $('pPhotoIn').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
     busy('Uploading your photo...');
-    upload(f).then(function (p) { busy(''); PHOTO = p; avatar($('pPhoto'), p, $('pName').value); $('pPhotoX').hidden = false; msg('pMsg', 'Photo ready. Press Save profile to keep it.', 'ok'); },
+    upload(f, true).then(function (p) { busy(''); PHOTO = p; avatar($('pPhoto'), p, $('pName').value); $('pPhotoX').hidden = false; msg('pMsg', 'Photo ready. Press Save profile to keep it.', 'ok'); },
       function (e) { busy(''); msg('pMsg', e.message, 'err'); });
   });
   $('pPhotoX').onclick = function () { PHOTO = null; avatar($('pPhoto'), null, $('pName').value); this.hidden = true; msg('pMsg', 'Press Save profile to remove the photo.'); };
@@ -324,11 +344,7 @@
     $('eSecs').innerHTML = ED.sec.map(function (s, si) {
       return '<div class="sec"><div class="sec-h"><input type="text" maxlength="40" value="' + esc(s.n) + '" data-sn="' + si + '" aria-label="Section name">' +
         '<span>' + s.p.length + ' / ' + LIM.photos + '</span><button class="xbtn" type="button" data-sx="' + si + '" aria-label="Remove section ' + esc(s.n) + '">&times;</button></div>' +
-        '<div class="thumbs">' + s.p.map(function (p, pi) {
-          return '<div class="th">' + img(p.t) + '<button class="tx" type="button" data-px="' + si + ':' + pi + '" aria-label="Remove photo">&times;</button>' +
-            '<div class="tm">' + (pi ? '<button type="button" data-pm="' + si + ':' + pi + ':-1" aria-label="Move left">&lsaquo;</button>' : '') +
-            (pi < s.p.length - 1 ? '<button type="button" data-pm="' + si + ':' + pi + ':1" aria-label="Move right">&rsaquo;</button>' : '') + '</div></div>';
-        }).join('') + (s.p.length < LIM.photos ? '<label class="addph"><input type="file" accept="image/*" multiple data-pa="' + si + '">+ Add photos</label>' : '') + '</div></div>';
+        '<div class="thumbs" data-ts="' + si + '">' + thumbsHtml(si) + '</div></div>';
     }).join('') || '<div class="empty">No photo sections yet.</div>';
     fillImgs($('eSecs'));
     var used = ED.sec.map(function (s) { return String(s.n).toLowerCase(); });
@@ -338,10 +354,100 @@
   $('eSecs').addEventListener('input', function (e) { var i = e.target.getAttribute('data-sn'); if (i !== null) { ED.sec[+i].n = e.target.value; DIRTY = true; } });
   $('eSecs').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    var sx = b.getAttribute('data-sx'), px = b.getAttribute('data-px'), pm = b.getAttribute('data-pm');
+    var sx = b.getAttribute('data-sx'), px = b.getAttribute('data-px');
     if (sx !== null) { var s = ED.sec[+sx]; if (s.p.length && !confirm('Remove the section "' + s.n + '" and its ' + s.p.length + ' photos?')) return; ED.sec.splice(+sx, 1); DIRTY = true; edSecs(); }
     else if (px !== null) { var a = px.split(':'); ED.sec[+a[0]].p.splice(+a[1], 1); DIRTY = true; edSecs(); }
-    else if (pm !== null) { var m = pm.split(':').map(Number), L = ED.sec[m[0]].p, t = L[m[1]]; L[m[1]] = L[m[1] + m[2]]; L[m[1] + m[2]] = t; DIRTY = true; edSecs(); }
+  });
+
+  /* ---------- 2026-12-11: drag photos to change their order ----------
+   * Computer: drag a photo. Phone: drag the grip, or press and hold a photo (a quick swipe still scrolls).
+   * Keyboard: focus a photo, then the left / right arrows. The order is saved with Save resort (mkSaveResort keeps it). */
+  var GRIP = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="3" r="1.5"/><circle cx="11" cy="3" r="1.5"/><circle cx="5" cy="8" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="13" r="1.5"/><circle cx="11" cy="13" r="1.5"/></svg>';
+  function thumbsHtml(si) {
+    var s = ED.sec[si];
+    return s.p.map(function (p, pi) {
+      return '<div class="th' + (pi ? '' : ' first') + '" tabindex="0" data-th="' + si + ':' + pi + '" data-k="' + esc(p.t) + '" aria-label="Photo ' + (pi + 1) + ' of ' + s.p.length +
+        (pi ? '' : ', cover') + '. Drag, or press the left and right arrows, to move it.">' + img(p.t) +
+        '<span class="grip">' + GRIP + '</span><span class="num" aria-hidden="true">' + (pi + 1) + '</span>' +
+        '<button class="tx" type="button" data-px="' + si + ':' + pi + '" aria-label="Remove photo ' + (pi + 1) + '">&times;</button></div>';
+    }).join('') + (s.p.length < LIM.photos ? '<label class="addph"><input type="file" accept="image/*" multiple data-pa="' + si + '">+ Add photos</label>' : '');
+  }
+  // redraws one section's photos; the others slide to their new places (FLIP)
+  function thumbsRedraw(si, ghostAt, focusAt) {
+    var box = $('eSecs').querySelector('[data-ts="' + si + '"]'); if (!box) return;
+    var before = {};
+    Array.prototype.forEach.call(box.querySelectorAll('.th'), function (el) { before[el.getAttribute('data-k')] = el.getBoundingClientRect(); });
+    box.innerHTML = thumbsHtml(si); fillImgs(box);
+    var list = box.querySelectorAll('.th');
+    Array.prototype.forEach.call(list, function (el, i) {
+      if (i === ghostAt) el.classList.add('ghost');
+      var b = before[el.getAttribute('data-k')], a = el.getBoundingClientRect();
+      if (!b || (b.left === a.left && b.top === a.top)) return;
+      el.style.transition = 'none'; el.style.transform = 'translate(' + (b.left - a.left) + 'px,' + (b.top - a.top) + 'px)';
+      requestAnimationFrame(function () { requestAnimationFrame(function () { el.style.transition = ''; el.style.transform = ''; }); });
+    });
+    if (focusAt != null && list[focusAt]) list[focusAt].focus();
+  }
+  function movePhoto(si, from, to) {
+    var L = ED.sec[si].p; if (to < 0 || to >= L.length || to === from) return false;
+    L.splice(to, 0, L.splice(from, 1)[0]); DIRTY = true; return true;
+  }
+  var DR = null;
+  function dragStart(x, y) {
+    var th = DR.th, r = th.getBoundingClientRect(), f = document.createElement('div');
+    f.className = 'drag-float'; f.style.width = r.width + 'px'; f.style.height = r.height + 'px';
+    var im = th.querySelector('img'); if (im) f.innerHTML = '<img alt="" src="' + im.src + '">';
+    document.body.appendChild(f); document.body.classList.add('dragging');
+    DR.float = f; DR.dx = x - r.left; DR.dy = y - r.top; DR.on = true; th.classList.add('ghost');
+    if (DR.touch && navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+    dragMove(x, y);
+  }
+  function dragMove(x, y) {
+    DR.float.style.left = (x - DR.dx) + 'px'; DR.float.style.top = (y - DR.dy) + 'px';
+    var box = $('eSecs').querySelector('[data-ts="' + DR.si + '"]'), best = -1, bd = 1e9;
+    Array.prototype.forEach.call(box.querySelectorAll('.th'), function (el, i) {
+      var r = el.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best >= 0 && best !== DR.i && bd < 160 && movePhoto(DR.si, DR.i, best)) { DR.i = best; thumbsRedraw(DR.si, best); }
+    // near the top or bottom of the editor: scroll it
+    var sc = $('edBg').querySelector('.ed-b'), sr = sc.getBoundingClientRect();
+    DR.scroll = y < sr.top + 50 ? -1 : y > sr.bottom - 50 ? 1 : 0;
+    if (DR.scroll && !DR.sT) DR.sT = setInterval(function () { if (!DR || !DR.scroll) { clearInterval(DR && DR.sT); if (DR) DR.sT = null; return; } sc.scrollTop += DR.scroll * 10; }, 16);
+  }
+  function dragEnd() {
+    if (!DR) return;
+    var d = DR; DR = null; clearTimeout(d.t); clearInterval(d.sT);
+    if (!d.on) return;
+    d.float.remove(); document.body.classList.remove('dragging');
+    thumbsRedraw(d.si, -1); msg('eMsg', 'New photo order. Press Save resort to keep it.', 'ok');
+  }
+  $('eSecs').addEventListener('pointerdown', function (e) {
+    var th = e.target.closest('.th'); if (!th || e.target.closest('.tx') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    var a = th.getAttribute('data-th').split(':').map(Number), grip = !!e.target.closest('.grip');
+    DR = { th: th, si: a[0], i: a[1], x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
+    if (grip) { e.preventDefault(); dragStart(e.clientX, e.clientY); }
+    else if (DR.touch) DR.t = setTimeout(function () { if (DR && !DR.on) { th.classList.add('hold'); dragStart(DR.x, DR.y); } }, 320);      // press and hold
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!DR) return;
+    if (!DR.on) {
+      var d = Math.hypot(e.clientX - DR.x, e.clientY - DR.y);
+      if (DR.touch) { if (d > 8) { clearTimeout(DR.t); DR = null; } return; }      // moved before the hold: normal scrolling
+      if (d < 5) return;
+      dragStart(e.clientX, e.clientY); return;
+    }
+    e.preventDefault(); dragMove(e.clientX, e.clientY);
+  }, { passive: false });
+  document.addEventListener('touchmove', function (e) { if (DR && DR.on) e.preventDefault(); }, { passive: false });
+  document.addEventListener('pointerup', dragEnd); document.addEventListener('pointercancel', dragEnd);
+  $('eSecs').addEventListener('contextmenu', function (e) { if (e.target.closest('.th')) e.preventDefault(); });      // no long-press menu on phones
+  $('eSecs').addEventListener('keydown', function (e) {
+    var th = e.target.classList && e.target.classList.contains('th') ? e.target : null; if (!th) return;
+    var d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (!d) return;
+    e.preventDefault();
+    var a = th.getAttribute('data-th').split(':').map(Number);
+    if (movePhoto(a[0], a[1], a[1] + d)) { thumbsRedraw(a[0], -1, a[1] + d); msg('eMsg', 'New photo order. Press Save resort to keep it.', 'ok'); }
   });
   $('eSecs').addEventListener('change', function (e) {
     var si = e.target.getAttribute('data-pa'); if (si === null) return;

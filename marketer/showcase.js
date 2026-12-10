@@ -1,4 +1,4 @@
-/* Resort Marketer showcase: rdbookingms.com/<marketer name>/resorts (Booking App update 51). Loaded by 404.html,
+/* Resort Marketer showcase: rdbookingms.com/<marketer name>/resorts (Booking App update 51; logo tiles and all photos of an opened resort at once since 2026-12-11). Loaded by 404.html,
  * which sets window.RD_MK (the marketer name) and has #mk. Calls getMarketerPage and getMarketerPhotos; no sign-in. */
 (function () {
   'use strict';
@@ -32,7 +32,7 @@
   }
   function pump() {
     tmr = null;
-    while (busy < 2 && QUEUE.length) {
+    while (busy < 3 && QUEUE.length) {
       var ids = QUEUE.splice(0, 10); busy++;
       api('getMarketerPhotos', [SLUG, ids]).then(function (r) { return r; }, function () { return { pics: {} }; }).then((function (ids) { return function (r) {
         busy--; var pics = (r && r.pics) || {};
@@ -56,6 +56,9 @@
     want(id, function (d) { if (!img.getAttribute('data-sharp')) img.src = d; img.classList.remove('mk-sk'); if (full) want(full, function (f) { img.src = f; img.setAttribute('data-sharp', '1'); }); });
   }
   function lazy(box) { Array.prototype.forEach.call(box.querySelectorAll('img[data-id]'), function (i) { if (IO) IO.observe(i); else fill(i); }); }
+  // an opened resort: every photo is asked for at once (small copies first, in page order, then the sharp ones), so slides
+  // off to the side are ready before they are swiped to. Pictures already here are kept for the visit (PICS).
+  function eager(box) { Array.prototype.forEach.call(box.querySelectorAll('img[data-id]'), fill); }
   function imgTag(id, alt, cls, full) { return '<img class="mk-sk' + (cls ? ' ' + cls : '') + '" data-id="' + esc(id) + '"' + (full ? ' data-full="' + esc(full) + '"' : '') + ' alt="' + esc(alt || '') + '" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">'; }
 
   /* ---------- page ---------- */
@@ -79,13 +82,15 @@
       '<nav class="mk-ct" aria-label="Contact ' + esc(D.name) + '">' + contacts(D.contacts || {}) + '</nav></div></header>';
   }
   function count(r) { var n = 0; (r.sec || []).forEach(function (s) { n += s.p.length; }); return n; }
-  function cover(r) { var s = (r.sec || [])[0]; return s && s.p[0] ? s.p[0][0] : ''; }
+  // first uploaded photo of the resort (the first section that has one)
+  function firstPhoto(r) { var L = r.sec || []; for (var i = 0; i < L.length; i++) if (L[i].p && L[i].p[0]) return L[i].p[0][0]; return ''; }
   function gridHTML() {
     if (!D.resorts.length) return '<div class="mk-empty">No resorts are listed yet. Please check back soon.</div>';
     return '<h2 class="mk-h2">' + D.resorts.length + ' resort' + (D.resorts.length === 1 ? '' : 's') + '</h2><div class="mk-grid">' + D.resorts.map(function (r) {
-      var cv = cover(r), n = count(r);
-      return '<button class="mk-card" type="button" data-r="' + esc(r.id) + '"><div class="mk-cover">' + (cv ? imgTag(cv, '') : '') +
-        '<div class="mk-logo">' + (r.logo ? imgTag(r.logo, '') : esc(initials(r.name))) + '</div></div>' +
+      // the tile shows the resort's logo; with no logo, its first photo; with neither, its initials
+      var cv = r.logo || firstPhoto(r), n = count(r);
+      return '<button class="mk-card" type="button" data-r="' + esc(r.id) + '"><div class="mk-cover' + (r.logo ? ' is-logo' : '') + '">' +
+        (cv ? imgTag(cv, '') : '<span class="mk-ini" aria-hidden="true">' + esc(initials(r.name)) + '</span>') + '</div>' +
         '<div class="mk-card-b"><b>' + esc(r.name) + '</b>' + (r.loc ? '<span>' + ICON.pin + ' ' + esc(r.loc) + '</span>' : '') + '<span>' + n + ' photo' + (n === 1 ? '' : 's') + '</span></div></button>';
     }).join('') + '</div>';
   }
@@ -106,7 +111,7 @@
     var main = root.querySelector('.mk-main');
     main.innerHTML = r ? resortHTML(r) : gridHTML();
     document.title = (r ? r.name + ' - ' : '') + D.name + ' · Resorts';
-    lazy(main);
+    if (r) eager(main); else lazy(main);
     if (r) Array.prototype.forEach.call(main.querySelectorAll('.mk-track'), dots);
     window.scrollTo(0, 0);
     CUR = r || null;

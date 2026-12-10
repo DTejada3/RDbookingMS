@@ -97,8 +97,22 @@
   .th { position:relative; aspect-ratio:4/3; border-radius:10px; overflow:hidden; background:var(--pl); }
   .th img { width:100%; height:100%; object-fit:cover; display:block; }
   .th .tx { position:absolute; top:4px; right:4px; width:28px; height:28px; border-radius:50%; border:0; background:rgba(15,23,42,.75); color:#fff; cursor:pointer; font-size:16px; line-height:1; }
-  .th .tm { position:absolute; bottom:4px; display:flex; gap:4px; left:4px; }
-  .th .tm button { width:26px; height:26px; border-radius:8px; border:0; background:rgba(15,23,42,.7); color:#fff; cursor:pointer; font-size:14px; }
+  /* 2026-12-11: drag to reorder (grip, or press and hold on phones; arrow keys) */
+  .th { cursor:grab; touch-action:pan-y; -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; transition:transform .18s ease; }
+  .th img { pointer-events:none; -webkit-user-drag:none; }
+  .th:focus-visible { outline:3px solid var(--p); outline-offset:2px; }
+  .th .grip { position:absolute; left:4px; bottom:4px; width:30px; height:30px; border-radius:8px; background:rgba(15,23,42,.72); display:flex; align-items:center; justify-content:center; touch-action:none; cursor:grab; }
+  .th .grip svg { width:16px; height:16px; fill:#fff; }
+  .th .num { position:absolute; right:6px; bottom:5px; font-size:11px; font-weight:700; line-height:1; color:#fff; background:rgba(15,23,42,.6); padding:3px 6px; border-radius:6px; }
+  .th.first::after { content:'Cover'; position:absolute; left:39px; bottom:9px; font-size:10px; font-weight:700; line-height:1; letter-spacing:.04em; text-transform:uppercase; color:#fff; background:var(--p); padding:3px 6px; border-radius:6px; }
+  html.dark .th.first::after { color:#042F2E; }
+  .th.ghost { opacity:.25; outline:2px dashed var(--p); outline-offset:-2px; }
+  .th.hold { animation:thHold .25s; }
+  @keyframes thHold { 50% { transform:scale(.94); } }
+  .drag-float { position:fixed; z-index:200; pointer-events:none; border-radius:10px; overflow:hidden; box-shadow:0 14px 30px rgba(15,23,42,.35); transform:scale(1.06) rotate(-2deg); opacity:.95; background:var(--pl); }
+  .drag-float img { width:100%; height:100%; object-fit:cover; display:block; }
+  body.dragging, body.dragging * { cursor:grabbing !important; }
+  @media (prefers-reduced-motion: reduce) { .th, .th.hold { transition:none; animation:none; } }
   .addph { aspect-ratio:4/3; border:1.5px dashed var(--p); border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--p); font-weight:600; font-size:13px; cursor:pointer; background:transparent; }
   .addph input { display:none; }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
@@ -184,6 +198,7 @@
       <label for="eLoc">Location (optional)</label><input type="text" id="eLoc" maxlength="120" placeholder="Laiya, San Juan, Batangas">
       <label for="eDesc">Description</label><textarea id="eDesc" maxlength="1500" placeholder="What guests get: rooms, pool, rates to ask about, rules..."></textarea>
       <h3 style="margin:18px 0 0;font-size:16px">Photo sections <span class="hint" id="eSecN"></span></h3>
+      <p class="hint" style="margin:4px 0 0">Drag photos to change their order (on a phone, hold a photo or use its grip). The first photo is the cover.</p>
       <div id="eSecs"></div>
       <div class="chips" id="eChips"></div>
       <div class="msg" id="eMsg" role="status" aria-live="polite"></div>
