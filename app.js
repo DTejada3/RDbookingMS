@@ -805,6 +805,7 @@
     fillResortSelects(); buildAgentOptions(); applyBusinessText(); buildModeOptions(); buildTypeOptions();
     if ($('resort').value) { applyResortUI(); mountReceipt($('receipt'), $('resort').value); }
     CFG_READY = true;
+    calPubSync_();      // update 66
     renderUpcomingSummary(); renderBanner(); renderClientReferral(LIC && LIC.referral);
     loadPendingImages_(cfg);
   }
@@ -2108,6 +2109,7 @@
     return types.length > 1 ? 'repeating-linear-gradient(45deg,' + TYPE_COLORS[types[0]] + ' 0 6px,' + TYPE_COLORS[types[1]] + ' 6px 12px)' : TYPE_COLORS[types[0]];
   }
   function renderCalendar(list) {
+    calPubSync_();      // update 66
     calModel = buildCalModel(list);
     $('calGrid').innerHTML = calendarHtml(calModel);
   }
@@ -3377,7 +3379,7 @@
     $('resList').innerHTML = CFG.resorts.map(function(r){
       return '<div class="res-row"><div class="res-logo">' + logoHTML(r) + '</div>' +
         '<div class="res-info"><b>' + esc(r.name) + '</b> <span class="chip">' + esc(rcName_(r.style)) + '</span> ' +
-        '<span class="badge ' + (r.active ? 'paid' : 'canceled') + '">' + (r.active ? 'Active' : 'Inactive') + '</span>' +
+        '<span class="badge ' + (r.active ? 'paid' : 'canceled') + '">' + (r.active ? 'Active' : 'Inactive') + '</span>' + pubChip_(r.name) +
         '<div class="dt">' + esc([r.contactPerson, r.phone].filter(Boolean).join(' / ') || 'No contact set') + '</div><div class="dt">' + esc(r.address || '') + '</div>' +
         '<div class="dt">' + esc(ownershipText(r)) + '</div></div>' +
         '<div class="res-btns"><button type="button" class="btn-edit" data-edit="' + esc(r.name).replace(/"/g, '&quot;') + '">Edit</button>' +
@@ -3795,6 +3797,40 @@
       .withFailureHandler(fail)
       .saveResort(TOKEN, ADMIN_TOKEN, resEd.orig, o);
   }
+  // ----- update 66: the "Public Link" chip on the resort list and the calendar -----
+  // The page names come from the settings (server update 48: CFG.pubPages = {resort: page}, only pages that are on);
+  // with an older server, from Admin Settings (admData.pubPages). Nothing is shown when the page is off or the resort inactive.
+  var PUB_GLOBE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+  function pubLink_(resort) {
+    var r = typeof RESORTS === 'object' && RESORTS ? RESORTS[resort] : null, p = '';
+    if (!resort || !r || r.active === false) return '';
+    if (CFG && CFG.pubPages) p = CFG.pubPages[resort] || '';
+    else if (admData && admData.pubPages) { var c = admData.pubPages[resort]; p = c && c.on && c.page ? c.page : ''; }
+    if (!p) return '';
+    var b = (CFG && CFG.pubBase) || (admData && admData.pubBase) || 'https://rdbookingms.com/';
+    return (/\/$/.test(b) ? b : b + '/') + p;
+  }
+  function pubChip_(resort) {
+    var u = pubLink_(resort); if (!u) return '';
+    return '<span class="pub-link"><a href="' + attr(u) + '" target="_blank" rel="noopener" title="Open ' + attr(u.replace(/^https?:\/\//, '')) + '">' + PUB_GLOBE + '<span>Public Link</span></a>' +
+      '<button type="button" data-pub-share="' + attr(u) + '" data-pub-name="' + attr(resort) + '" aria-label="' + (navigator.share ? 'Share' : 'Copy') + ' the public link of ' + attr(resort) + '">' + (navigator.share ? 'Share' : 'Copy') + '</button></span>';
+  }
+  function calPubSync_() {
+    var el = $('calPub'), sel = $('calResort'); if (!el || !sel) return;
+    var u = pubLink_(sel.value);
+    el.innerHTML = u ? pubChip_(sel.value) + '<span class="cal-pub-u">' + esc(u.replace(/^https?:\/\//, '')) + '</span>' : '';
+    el.hidden = !u;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-pub-share]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var u = b.getAttribute('data-pub-share'), n = b.getAttribute('data-pub-name') || '';
+    if (navigator.share) { navigator.share({ title: n + ' - open dates', text: n + ': see the open dates and contact us', url: u }).catch(function () {}); return; }
+    var done = function () { notify('Link copied: ' + u); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function () { window.prompt('Copy this link:', u); });
+    else window.prompt('Copy this link:', u);
+  }, true);
+  $('calResort').addEventListener('change', calPubSync_);
   // ----- update 65: the resort's public page (rdbookingms.com/<page name>) -----
   var PUB = { orig: '', saved: '', savedOn: false, chk: 0, chk2: 0, timer: null };
   function pubBase_() { var b = (admData && admData.pubBase) || 'https://rdbookingms.com/'; return /\/$/.test(b) ? b : b + '/'; }

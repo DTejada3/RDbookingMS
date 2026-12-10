@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=00191d90e4">
+<link rel="stylesheet" href="app.css?v=86bb90ce6a">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -932,6 +932,7 @@
       <button class="ghost" id="calNext" type="button">&rsaquo;</button>
       <button class="ghost" id="calToday" type="button">Today</button>
     </div>
+    <div class="cal-pub" id="calPub" hidden></div>
     <div class="cal-msg" id="calMsg"></div>
     <div class="list" style="padding:0 0 4px"><div class="cal-grid" id="calGrid"></div></div>
     <div class="cal-legend">
@@ -1518,7 +1519,7 @@
   </div>
 </div>
 
-<script src="app.js?v=f665e83d2a"></script>
+<script src="app.js?v=c4829740c0"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

@@ -1334,6 +1334,36 @@
   html.dark .pub-url span, html.dark .pub-msg, html.dark .pub-state { color:#cbd5e1 !important; }
   html.dark .pub-msg.ok, html.dark .pub-state b.ok { color:#86efac !important; } html.dark .pub-msg.err { color:#fca5a5 !important; } html.dark .pub-state b.wait { color:#fcd34d !important; }
   @media (max-width:560px) { .pub-ct { grid-template-columns:1fr; } .pub-ct label { margin-top:6px !important; } }
+  /* ===== UPDATE 66: Settings on phones, and the "Public Link" chip (both looks, dark mode) ===== */
+  .pub-box label.rd { display:flex; align-items:center; gap:10px; margin:0 0 12px !important; font-size:14px; font-weight:700; cursor:pointer; }
+  .pub-box input[type=checkbox], .field-options input[type=checkbox], .custom-field-setting input[type=checkbox] { width:20px !important; height:20px !important; min-width:20px; min-height:0 !important; margin:0 !important; padding:0 !important; flex:none; accent-color:#0f9aa8; }
+  .pub-ct label { justify-content:flex-start; text-align:left; font-weight:600; }
+  .custom-field-setting > label { display:flex; align-items:center; gap:8px; font-weight:600; }
+  #resEdBg p.hint, p.adm-hint { margin:4px 0 12px; font-size:13px; color:var(--muted); line-height:1.45; }
+  .dl-cur { word-break:normal; overflow-wrap:anywhere; }
+  .pub-link { display:inline-flex; align-items:stretch; max-width:100%; border:1px solid #99d5dc; border-radius:999px; background:#ecfeff; vertical-align:middle; font-size:12.5px; font-weight:700; line-height:1.2; }
+  .pub-link a { display:inline-flex; align-items:center; gap:5px; padding:6px 10px; color:#0b6d79 !important; text-decoration:none !important; min-width:0; }
+  .pub-link a svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .pub-link button { border:0 !important; border-left:1px solid #99d5dc !important; border-radius:0 !important; background:transparent !important; color:#0b6d79 !important; padding:0 11px !important; margin:0 !important; min-height:0 !important; height:auto !important; width:auto !important; font-size:12.5px !important; font-weight:700; box-shadow:none !important; cursor:pointer; }
+  .res-info .pub-link { margin-top:6px; }
+  .cal-pub { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0; padding:8px 18px 2px; font-size:12.5px; color:var(--muted); }
+  .cal-pub[hidden] { display:none !important; }
+  .cal-pub .cal-pub-u { overflow-wrap:anywhere; }
+  html.dark .pub-link { background:#0f2a30 !important; border-color:#1f5f69 !important; }
+  html.dark .pub-link a, html.dark .pub-link button { color:#5eead4 !important; }
+  html.dark .pub-link button { border-left-color:#1f5f69 !important; }
+  html.dark .cal-pub { color:#94a3b8 !important; }
+  @media (max-width:640px) {
+    .pub-ct { grid-template-columns:1fr !important; gap:4px; }
+    .pub-ct label { margin-top:10px !important; white-space:normal; }
+    .bl-row { display:grid; grid-template-columns:minmax(0,1fr) 128px; gap:10px; align-items:center; }
+    .bl-row select { min-width:0; width:100%; }
+    .adm-sec .radios { flex-direction:column; align-items:stretch; gap:0; }
+    #admTimes td.tt-na { display:block; padding:4px 0 2px; }
+    .field-options { column-gap:12px; }
+    .field-options label { align-items:flex-start; line-height:1.35; padding:5px 0; }
+    .field-options label input[type=checkbox] { margin-top:-1px !important; }
+  }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================
