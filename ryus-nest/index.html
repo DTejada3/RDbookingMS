@@ -119,6 +119,29 @@
   html.dark .nums svg { stroke:#5eead4; }
   .nb2 { flex:0 0 auto; display:flex; align-items:center; justify-content:center; min-width:58px; min-height:44px; padding:0 10px; border-radius:10px; border:1px solid var(--line);
          color:var(--teal); font-weight:700; font-size:14px; text-decoration:none; background:var(--card); }
+  /* number picker (several mobile numbers) */
+  .ct small { font-size:11.5px; font-weight:600; color:var(--muted); margin-top:-3px; }
+  button.ct { font:inherit; font-size:13.5px; font-weight:600; cursor:pointer; width:100%; }
+  .pk-bg { position:fixed; inset:0; z-index:50; background:rgba(15,23,42,.55); display:flex; align-items:flex-end; justify-content:center; }
+  .pk-bg[hidden] { display:none; }
+  .pk { width:100%; max-width:440px; background:var(--card); color:var(--ink); border-radius:20px 20px 0 0; padding:8px 16px calc(16px + env(safe-area-inset-bottom));
+        box-shadow:0 -10px 40px rgba(0,0,0,.25); animation:pkUp .2s ease-out; }
+  @keyframes pkUp { from { transform:translateY(30px); opacity:.4; } to { transform:none; opacity:1; } }
+  @media (min-width:600px) { .pk-bg { align-items:center; } .pk { border-radius:18px; } }
+  .pk-grab { width:40px; height:4px; border-radius:4px; background:var(--line); margin:4px auto 10px; }
+  .pk-h { display:flex; align-items:center; gap:10px; }
+  .pk-h h3 { margin:0; font-size:17px; flex:1 1 auto; }
+  .pk-x { width:44px; height:44px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:20px; cursor:pointer; }
+  .pk-sub { margin:2px 0 12px; font-size:13.5px; color:var(--muted); }
+  .pk-l { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+  .pk-n { display:flex; align-items:center; gap:12px; min-height:58px; padding:8px 12px; border:1px solid var(--line); border-radius:14px; text-decoration:none; color:var(--ink); background:var(--card); }
+  .pk-n:active { background:var(--tint); }
+  .pk-i { width:40px; height:40px; border-radius:50%; background:var(--p); display:flex; align-items:center; justify-content:center; flex:0 0 auto; }
+  .pk-i svg { width:20px; height:20px; stroke:#fff; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .pk-t { flex:1 1 auto; min-width:0; }
+  .pk-t b { display:block; font-size:16px; letter-spacing:.2px; overflow-wrap:anywhere; }
+  .pk-t span { font-size:12.5px; color:var(--muted); }
+  .pk-go { font-size:14px; font-weight:700; color:var(--teal); flex:0 0 auto; }
   .addr { display:flex; gap:8px; align-items:flex-start; margin-top:12px; font-size:14px; color:var(--muted); }
   .addr a { margin-left:auto; color:var(--teal); font-weight:700; text-decoration:none; padding:0 4px; white-space:nowrap; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
@@ -163,6 +186,27 @@
   <p class="foot">Dates update as bookings are made. Prices and bookings are arranged with the resort.<br>
     Calendar by <a href="/">RD Booking</a> &middot; <a href="/privacy.html">Privacy</a></p>
 </div>
+
+<div class="pk-bg" id="pk" hidden><div class="pk" role="dialog" aria-modal="true" aria-labelledby="pkH">
+  <div class="pk-grab"></div>
+  <div class="pk-h"><h3 id="pkH">Call the resort</h3><button class="pk-x" id="pkX" type="button" aria-label="Close">&times;</button></div>
+  <p class="pk-sub" id="pkSub">Choose a number. Your phone app opens with it.</p>
+  <ul class="pk-l" id="pkL"></ul>
+</div></div>
+
+<!-- Resort Marketer showcase (Booking App update 51): /<marketer name>/resorts loads /marketer/showcase.js -->
+<div id="mk" class="mk" hidden></div>
+<script>
+(function () {
+  var m = /^\/([a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9]))\/resorts\/?$/.exec(location.pathname.toLowerCase());
+  if (!m) return;
+  window.RD_MK = m[1];
+  document.getElementById('nf').hidden = true; document.getElementById('mk').hidden = false;
+  document.title = 'Resorts';
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/marketer/showcase.css'; document.head.appendChild(l);
+  var sc = document.createElement('script'); sc.src = '/marketer/showcase.js'; sc.defer = true; document.body.appendChild(sc);
+})();
+</script>
 
 <script>
 (function () {
@@ -315,13 +359,14 @@
   // every mobile number of the resort: the phone field (it may hold several) and the extra numbers, without repeats
   function phones(ct) {
     var seen = {}, out = [];
-    String(ct.phone || '').split(/[\/,;]| or /i).concat(Array.isArray(ct.xph) ? ct.xph : []).forEach(function (s) {
-      s = String(s || '').trim(); var tel = s.replace(/[^\d+]/g, ''), key = tel.replace(/\D/g, '').replace(/^(63|0)/, '');
+    String(ct.phone || '').split(/[\/,;\n]| or /i).concat(Array.isArray(ct.xph) ? ct.xph : []).forEach(function (s) {
+      s = String(s || '').trim(); var tel = dial(s), key = tel.replace(/\D/g, '').replace(/^(63|0)/, '');
       if (tel.replace(/\D/g, '').length < 5 || seen[key] || out.length >= 6) return;
       seen[key] = 1; out.push({ tel: tel, show: s.replace(/\s+/g, ' ') });
     });
     return out;
   }
+  function dial(v) { v = String(v || '').trim(); return (v.charAt(0) === '+' ? '+' : '') + v.replace(/\D/g, ''); }      // tel: value
   function firstNo(v) { return String(v || '').split(/[\/,;]| or /i)[0].replace(/[^\d+]/g, ''); }
   function intl(n) {                                    // 0917... (Philippines) or +63... -> 63917..., for WhatsApp and Viber
     var d = String(n || '').replace(/\D/g, '');
@@ -333,14 +378,13 @@
   function contactsHTML(resort, day) {
     var ct = (INFO && INFO.contacts) || {}, b = [], q = day ? 'Hi! Is ' + resort + ' available on ' + nice(day) + '?' : 'Hi! I would like to ask about booking ' + resort + '.';
     var nums = phones(ct), lines = '';
-    if (nums.length === 1) {
-      b.push('<a class="ct" href="tel:' + esc(nums[0].tel) + '">' + ICON.call + 'Call</a>');
-      b.push('<a class="ct" href="sms:' + esc(nums[0].tel) + '?&body=' + encodeURIComponent(q) + '">' + ICON.text + 'Text</a>');
-    } else if (nums.length > 1) {      // update 67: one line per number, each with Call and Text
-      lines = '<ul class="nums">' + nums.map(function (n) {
-        return '<li><span class="nn">' + ICON.call + '<span>' + esc(n.show) + '</span></span><a class="nb2" href="tel:' + esc(n.tel) + '" aria-label="Call ' + esc(n.show) + '">Call</a>' +
-          '<a class="nb2" href="sms:' + esc(n.tel) + '?&body=' + encodeURIComponent(q) + '" aria-label="Text ' + esc(n.show) + '">Text</a></li>';
-      }).join('') + '</ul>';
+    PK = { nums: nums, q: q };
+    if (nums.length === 1) {           // one number: straight to the phone app
+      b.push('<a class="ct" href="tel:' + esc(nums[0].tel) + '" target="_top" data-tel>' + ICON.call + 'Call</a>');
+      b.push('<a class="ct" href="' + esc(smsHref(nums[0].tel, q)) + '" target="_top" data-tel>' + ICON.text + 'Text</a>');
+    } else if (nums.length > 1) {      // several: Call / Text open the number picker
+      b.push('<button class="ct" type="button" data-pick="call">' + ICON.call + 'Call<small>' + nums.length + ' numbers</small></button>');
+      b.push('<button class="ct" type="button" data-pick="text">' + ICON.text + 'Text<small>' + nums.length + ' numbers</small></button>');
     }
     var wa = intl(firstNo(ct.wa)), vb = intl(firstNo(ct.vb));
     if (wa) b.push('<a class="ct" href="https://wa.me/' + wa + '?text=' + encodeURIComponent(q) + '" target="_blank" rel="noopener">' + ICON.wa + 'WhatsApp</a>');
@@ -368,7 +412,34 @@
   $('next').onclick = function () { if (!cur) return; show(cur.m === 11 ? { y: cur.y + 1, m: 0 } : { y: cur.y, m: cur.m + 1 }); };
   $('mSel').onchange = function () { show({ y: cur.y, m: +this.value }); };
   $('ySel').onchange = function () { var y = +this.value, m = cur.m, k = (y * 12 + m) - (first.y * 12 + first.m); if (k < 0) m = first.m; else if (k > SPAN) m = fromIdx(SPAN).m; show({ y: y, m: m }); };
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sel) clearSel(); });
+  var PK = { nums: [], q: '' };
+  function smsHref(tel, q) { return 'sms:' + tel + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(q); }
+  function openTel(href) {                       // a page shown inside a frame opens the phone app from the top window
+    try { if (window.top !== window.self) { window.top.location.href = href; return true; } } catch (e) {}
+    return false;
+  }
+  function pickOpen(mode) {
+    var call = mode !== 'text';
+    $('pkH').textContent = call ? 'Call the resort' : 'Text the resort';
+    $('pkSub').textContent = call ? 'Choose a number. Your phone app opens with it.' : 'Choose a number. Your messages app opens with a ready message.';
+    $('pkL').innerHTML = PK.nums.map(function (n, i) {
+      var href = call ? 'tel:' + n.tel : smsHref(n.tel, PK.q);
+      return '<li><a class="pk-n" href="' + esc(href) + '" target="_top" data-tel><span class="pk-i">' + (call ? ICON.call : ICON.text) + '</span>' +
+        '<span class="pk-t"><b>' + esc(n.show) + '</b><span>' + (i === 0 ? 'Main number' : 'Mobile ' + (i + 1)) + '</span></span><span class="pk-go">' + (call ? 'Call' : 'Text') + '</span></a></li>';
+    }).join('');
+    $('pk').hidden = false; document.body.style.overflow = 'hidden';
+    var f = $('pkL').querySelector('a'); if (f) f.focus();
+  }
+  function pickClose() { if ($('pk').hidden) return; $('pk').hidden = true; document.body.style.overflow = ''; }
+  $('pkX').onclick = pickClose;
+  $('pk').onclick = function (e) { if (e.target === this) pickClose(); };
+  document.addEventListener('click', function (e) {
+    var p = e.target.closest && e.target.closest('[data-pick]');
+    if (p) { e.preventDefault(); pickOpen(p.getAttribute('data-pick')); return; }
+    var t = e.target.closest && e.target.closest('a[data-tel]');
+    if (t) { if (openTel(t.getAttribute('href'))) e.preventDefault(); setTimeout(pickClose, 300); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('pk').hidden) { pickClose(); return; } if (sel) clearSel(); });
   var now = new Date(); first = { y: now.getFullYear(), m: now.getMonth() }; today = ymd(first.y, first.m, now.getDate());
   show(first);
 })();
