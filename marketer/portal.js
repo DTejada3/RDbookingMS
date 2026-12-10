@@ -122,7 +122,7 @@
   function load() {
     busy('Opening your page...');
     return api('mkGet', [TOKEN]).then(function (r) {
-      busy(''); D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM;
+      busy(''); D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM; INFO = r;
       $('siScreen').hidden = true; $('app').hidden = false;
       plan(r); fillProfile(); renderResorts();
     }, function (e) { busy(''); if (TOKEN) msg('siMsg', 'Could not open your page: ' + e.message, 'err'); });
@@ -220,10 +220,41 @@
 
   /* ---------- resorts list ---------- */
   function count(r) { var n = 0; (r.sec || []).forEach(function (s) { n += (s.p || []).length; }); return n; }
+  /* update 52: the plan's resort limit, Ask for 1 more resort and the plans */
+  var INFO = {}, SHOWPLANS = false;
+  function limitBox(n) {
+    var b = $('rLimit'), rs = INFO.resorts, at = n >= LIM.resorts;
+    b.hidden = !at; if (!at) return;
+    var tier = INFO.tier || 'Your', plans = (INFO.pricing && INFO.pricing.plans) || [];
+    var h = '<b>Your ' + esc(tier === 'Your' ? '' : tier + ' ') + 'plan lets you show ' + LIM.resorts + ' resort' + (LIM.resorts === 1 ? '' : 's') + '.</b> ';
+    if (!rs) h += 'Please contact us to show more.';
+    else if (rs.requested) h += 'Your request for ' + rs.requested + ' more resort' + (rs.requested === 1 ? ' is' : 's is') + ' waiting for approval.';
+    else if (INFO.tier === 'Demo') h += 'Choose a plan to show more resorts.';
+    else h += (rs.feeText ? 'Extra resorts cost ' + esc(rs.feeText) + '. ' : '') + 'Ask for more and the extra resorts are added after payment.';
+    h += '<div class="acts">' + (rs && !rs.requested && INFO.tier !== 'Demo' && LIM.resorts < 50 ? '<button class="btn sm" type="button" id="rAsk">Ask for 1 more resort</button>' : '') +
+         (plans.length ? '<button class="btn sm" type="button" id="rPlans" aria-expanded="' + SHOWPLANS + '">' + (SHOWPLANS ? 'Hide plans' : 'See plans') + '</button>' : '') + '</div>';
+    if (SHOWPLANS && plans.length) h += '<div class="plans">' + plans.map(function (p) {
+      return '<div class="pl"><b>' + esc(p.tier) + ' · ' + esc(p.text) + '</b>' + esc(p.period || '') + (p.resorts ? '<br>' + p.resorts + ' resort' + (p.resorts === 1 ? '' : 's') + ' included' : '') +
+             (p.extraText ? '<br>+' + esc(p.extraText) : '') + '</div>';
+    }).join('') + '</div>' + renewHtml(INFO.renewal, true);
+    b.innerHTML = h;
+  }
+  $('rLimit').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'rPlans') { SHOWPLANS = !SHOWPLANS; limitBox(D.resorts.length); return; }
+    if (b.id !== 'rAsk') return;
+    busy('Sending your request...');
+    api('mkRequestResort', [TOKEN]).then(function (x) {
+      busy(''); if (x.limit) LIM.resorts = x.limit; if (x.resorts) INFO.resorts = x.resorts;
+      if (x.allowed) { renderResorts(); toast('You can add another resort'); return; }
+      renderResorts(); toast(x.already ? 'Your request is already waiting' : 'Request sent. We will let you know by email.');
+    }, function (e2) { busy(''); msg('rMsg', e2.message, 'err'); });
+  });
   function renderResorts() {
     var L = D.resorts;
     $('rCount').textContent = L.length + ' of ' + LIM.resorts;
     $('rAdd').hidden = L.length >= LIM.resorts;
+    limitBox(L.length);
     if (!L.length) { $('rList').innerHTML = '<div class="empty">No resorts yet. Add the first resort you promote, with its logo and photos.</div>'; return; }
     $('rList').innerHTML = L.map(function (r, i) {
       var cv = r.sec && r.sec[0] && r.sec[0].p[0] ? r.sec[0].p[0].t : r.logo ? r.logo.t : '', n = count(r), ns = (r.sec || []).length;

@@ -20,7 +20,8 @@
 <base target="_top">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>License Admin</title>
-<!-- License Admin page, update 7: Resort Owner / Resort Marketer accounts (badges, Owners and Marketers filter, account type, Marketer plan prices; License Admin Code update 14) -->
+<!-- License Admin page, update 8: Resort Marketer plans table: on/off, resorts included and extra resort cost per tier (License Admin Code update 15) -->
+<!-- update 7: Resort Owner / Resort Marketer accounts (badges, Owners and Marketers filter, account type, Marketer plan prices; License Admin Code update 14) -->
 <!-- update 6: grouped, mobile-first Admin Panel (Clients & Plans, Billing & Promos, System & Holidays, Tools & Diagnostics), dark mode -->
 <script>(function () { try { var v = localStorage.getItem('rdla_dark'); if (v === '1' || (v === null && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark'); } catch (e) {} })();</script>
 <style>
@@ -271,6 +272,23 @@
   .reqbox { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
   .offer { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:400; margin:6px 0 0; color:var(--muted); }
   .offer input { width:auto; }
+  /* update 8: Resort Marketer plans table */
+  .mkt { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 64px minmax(0,.9fr) minmax(0,1.1fr); gap:8px 12px; align-items:center; margin:6px 0 4px; }
+  .mkt .h { font-size:12px; color:var(--muted); font-weight:600; }
+  .mkt .tn b { display:block; font-size:14px; } .mkt .tn span { font-size:12px; color:var(--muted); }
+  .mkt input[type=text], .mkt input[type=number] { margin:0; }
+  .mkt .na { font-size:12px; color:var(--muted); }
+  .mkt .off { opacity:.45; }
+  .tsw { position:relative; display:inline-block; width:42px; height:24px; } .tsw input { position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; z-index:1; }
+  .tsw i { position:absolute; inset:0; border-radius:12px; background:#CBD5E1; transition:background .15s; }
+  .tsw i::after { content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
+  .tsw input:checked + i { background:#0F766E; } .tsw input:checked + i::after { left:21px; } .tsw input:focus-visible + i { outline:2px solid #0F766E; outline-offset:2px; }
+  #mkPriceCard.v14 .mk15 { display:none; }
+  @media (max-width:640px) {
+    .mkt { grid-template-columns:1fr 1fr; } .mkt .h, .mkt .sw-d { display:none; }
+    .mkt .tn { grid-column:1 / -1; border-top:1px solid var(--line); padding-top:8px; display:flex; justify-content:space-between; align-items:center; }
+    .mkt .cell::before { content:attr(data-l); display:block; font-size:12px; color:var(--muted); margin-bottom:2px; }
+  }
   .warnbox { background:var(--warn-bg); color:var(--warn); border-radius:8px; padding:9px 12px; font-size:13px; font-weight:700; margin:8px 0; display:none; }
   #tText { min-height:420px; font-family:Consolas,Menlo,monospace; font-size:12.5px; line-height:1.45; }
   a.btnlink { display:inline-block; font-weight:700; border-radius:10px; padding:10px 16px; background:var(--teal); color:var(--on-teal); text-decoration:none; }
@@ -408,15 +426,37 @@
     </div>
     <div class="card" id="mkPriceCard">
       <h2>Resort Marketer plans</h2>
-      <p class="sub">Resort Marketers keep a profile and a photo showcase of the resorts they promote (rdbookingms.com/&lt;name&gt;/resorts). They sign in at rdbookingms.com/marketer and have their own prices. The tiers that are switched on above are the ones on offer; there is no extra resort fee. Renewals, expiry, promo codes and PIN resets work as for owners.</p>
-      <div class="grid5">
-        <div><label for="mDemo">Demo (7 days)</label><input id="mDemo" inputmode="decimal"></div>
-        <div><label for="mMonthly">Monthly</label><input id="mMonthly" inputmode="decimal"></div>
-        <div><label for="mQuarterly">Quarterly</label><input id="mQuarterly" inputmode="decimal"></div>
-        <div><label for="mYearly">Yearly</label><input id="mYearly" inputmode="decimal"></div>
-        <div><label for="mLifetime">Lifetime (one-time)</label><input id="mLifetime" inputmode="decimal"></div>
+      <p class="sub">Separate from Resort Owner plans. Resort Marketers keep a profile and a photo showcase of the resorts they promote (rdbookingms.com/&lt;name&gt;/resorts) and sign in at rdbookingms.com/marketer. A tier switched off is hidden from new sign-ups and upgrades; marketers already on it keep it and you can still renew them on it. Switching the Demo off closes Marketer sign-ups.</p>
+      <div class="mkt" id="mkTable">
+        <div class="h">Plan</div><div class="h">Price</div><div class="h mk15">Offered</div><div class="h mk15">Resorts included</div><div class="h mk15">Extra resort cost</div>
+        <div class="tn"><span><b>Demo</b><span>7 days</span></span><label class="tsw mk15" title="Offer Demo"><input id="moDemo" type="checkbox" aria-label="Offer the Marketer Demo plan"><i></i></label></div>
+        <div class="cell mkp" data-l="Price"><input id="mDemo" inputmode="decimal" aria-label="Marketer Demo price"></div>
+        <div class="cell mk15 sw-d" data-l="Offered"></div>
+        <div class="cell mk15 mkp" data-l="Resorts included"><input id="miDemo" type="number" min="1" max="50" step="1" aria-label="Resorts included in the Marketer Demo plan"></div>
+        <div class="cell mk15 mkp" data-l="Extra resort cost"><span class="na">Not available on the Demo</span></div>
+        <div class="tn"><span><b>Monthly</b><span>1 month</span></span><label class="tsw mk15" title="Offer Monthly"><input id="moMonthly" type="checkbox" aria-label="Offer the Marketer Monthly plan"><i></i></label></div>
+        <div class="cell mkp" data-l="Price"><input id="mMonthly" inputmode="decimal" aria-label="Marketer Monthly price"></div>
+        <div class="cell mk15 sw-d" data-l="Offered"></div>
+        <div class="cell mk15 mkp" data-l="Resorts included"><input id="miMonthly" type="number" min="1" max="50" step="1" aria-label="Resorts included in the Marketer Monthly plan"></div>
+        <div class="cell mk15 mkp" data-l="Extra resort cost"><input id="mxMonthly" inputmode="decimal" aria-label="Extra resort cost on the Marketer Monthly plan"></div>
+        <div class="tn"><span><b>Quarterly</b><span>3 months</span></span><label class="tsw mk15" title="Offer Quarterly"><input id="moQuarterly" type="checkbox" aria-label="Offer the Marketer Quarterly plan"><i></i></label></div>
+        <div class="cell mkp" data-l="Price"><input id="mQuarterly" inputmode="decimal" aria-label="Marketer Quarterly price"></div>
+        <div class="cell mk15 sw-d" data-l="Offered"></div>
+        <div class="cell mk15 mkp" data-l="Resorts included"><input id="miQuarterly" type="number" min="1" max="50" step="1" aria-label="Resorts included in the Marketer Quarterly plan"></div>
+        <div class="cell mk15 mkp" data-l="Extra resort cost"><input id="mxQuarterly" inputmode="decimal" aria-label="Extra resort cost on the Marketer Quarterly plan"></div>
+        <div class="tn"><span><b>Yearly</b><span>1 year</span></span><label class="tsw mk15" title="Offer Yearly"><input id="moYearly" type="checkbox" aria-label="Offer the Marketer Yearly plan"><i></i></label></div>
+        <div class="cell mkp" data-l="Price"><input id="mYearly" inputmode="decimal" aria-label="Marketer Yearly price"></div>
+        <div class="cell mk15 sw-d" data-l="Offered"></div>
+        <div class="cell mk15 mkp" data-l="Resorts included"><input id="miYearly" type="number" min="1" max="50" step="1" aria-label="Resorts included in the Marketer Yearly plan"></div>
+        <div class="cell mk15 mkp" data-l="Extra resort cost"><input id="mxYearly" inputmode="decimal" aria-label="Extra resort cost on the Marketer Yearly plan"></div>
+        <div class="tn"><span><b>Lifetime</b><span>one time</span></span><label class="tsw mk15" title="Offer Lifetime"><input id="moLifetime" type="checkbox" aria-label="Offer the Marketer Lifetime plan"><i></i></label></div>
+        <div class="cell mkp" data-l="Price"><input id="mLifetime" inputmode="decimal" aria-label="Marketer Lifetime price"></div>
+        <div class="cell mk15 sw-d" data-l="Offered"></div>
+        <div class="cell mk15 mkp" data-l="Resorts included"><input id="miLifetime" type="number" min="1" max="50" step="1" aria-label="Resorts included in the Marketer Lifetime plan"></div>
+        <div class="cell mk15 mkp" data-l="Extra resort cost"><input id="mxLifetime" inputmode="decimal" aria-label="Extra resort cost on the Marketer Lifetime plan"></div>
       </div>
-      <label class="offer"><input id="mOn" type="checkbox"> Offer Resort Marketer accounts on the sign-up page</label>
+      <label class="offer" id="mOnWrap" hidden><input id="mOn" type="checkbox"> Offer Resort Marketer accounts on the sign-up page</label>
+      <div class="hint mk15">Resorts included = how many resorts a marketer on that plan can show. Extra resort cost is charged per extra resort for the plan's period: once a month on Monthly, once per 3 months on Quarterly, once a year on Yearly, one time on Lifetime. Extra resorts need your approval (the client shows "Wants +1 resort").</div>
       <div class="hint">Existing Marketers pay the new prices from their next renewal.</div>
     </div>
     <div class="card">
@@ -1173,7 +1213,18 @@
     if (fs === 'disabled') return c.status === 'disabled';
     return true;
   }
-  function resortLimit(c) { return c.freeResorts ? null : (Number(S.config.includedResorts) || 2) + (c.extraResorts || 0); }
+  function incOf(c) { return c && isMk(c) && S.config.mInc ? (Number(S.config.mInc[c.tier]) || 10) : (Number(S.config.includedResorts) || 2); }      // update 8
+  function resortLimit(c) { return c.freeResorts ? null : incOf(c) + (c.extraResorts || 0); }
+  /** update 8: the switches of the Marketer plans table dim the row that is off; the switch goes to the Offered column on computers. */
+  function mkTableSync() {
+    ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) {
+      var on = $('mo' + t).checked, sw = $('mo' + t).parentNode, row = sw.__row || (sw.__row = sw.parentNode), cells = [], n = row.nextElementSibling;
+      for (var i = 0; i < 4 && n; i++, n = n.nextElementSibling) cells.push(n);
+      var dest = window.matchMedia('(max-width:640px)').matches ? row : cells[1];
+      if (sw.parentNode !== dest) dest.appendChild(sw);
+      [cells[0], cells[2], cells[3]].forEach(function (x) { x.classList.toggle('off', !on); });
+    });
+  }
   function chev() { return '<span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>'; }
   function tierBadge(c) { return roleBadge(c) + '<span class="badge ' + (c.tier === 'Demo' ? 'b-demo' : c.tier === 'Lifetime' ? 'b-life' : 'b-tier') + '">' + esc(c.tier) + '</span>'; }
   function isMk(c) { return c.role === 'Marketer'; }      // update 7
@@ -1192,9 +1243,9 @@
       (c.cancelled ? '<span class="badge b-cancel" title="Cancelled on ' + esc(c.cancelledOn) + ': no renewal notices, access until expiry">Cancelled</span>' : '') +
       (isSelf(c) ? '<span class="badge b-self">Self-registered</span>' : '') + (c.legacy ? '<span class="badge b-warn" title="Keeps their own rates when the price list changes">Legacy Pricing</span>' : '') +
       (c.resortRequest ? '<span class="reqbox"><span class="badge b-req">Wants +' + c.resortRequest + ' resort' + (c.resortRequest === 1 ? '' : 's') + '</span><button class="btn sm pri" data-rq="1" data-k="' + k + '" type="button">Approve</button><button class="btn sm" data-rq="0" data-k="' + k + '" type="button">Decline</button></span>' : '');
-    var xr = c.extraResorts || 0, inc = Number(S.config.includedResorts) || 2;
+    var xr = c.extraResorts || 0, inc = incOf(c);      // update 8: a Marketer's plan has its own resort count
     var resorts = (lim === null ? names.length + ' (unlimited, no extra charge)' : names.length ? names.length + ' of ' + lim : 'Limit ' + lim) +
-      (xr && lim !== null ? ' <span class="em">(' + inc + ' + ' + xr + ' extra' + (extraOf(c, c.tier) ? ': +' + esc(money(extraOf(c, c.tier))) : (c.tier === 'Lifetime' && extraFee() ? ': +' + esc(money(extraFee() * xr)) + ' per month' : '')) + ')</span>' : '') +
+      (xr && lim !== null ? ' <span class="em">(' + inc + ' + ' + xr + ' extra' + (isMk(c) ? (c.extraPerPeriod ? ': +' + esc(money(c.extraPerPeriod)) + ' ' + PERIOD[c.tier] : '') : extraOf(c, c.tier) ? ': +' + esc(money(extraOf(c, c.tier))) : (c.tier === 'Lifetime' && extraFee() ? ': +' + esc(money(extraFee() * xr)) + ' per month' : '')) + ')</span>' : '') +
       (names.length ? '<div class="em">' + names.map(esc).join(', ') + '</div>' : '<div class="em">Names arrive with the next direct sign-in.</div>');
     var act = c.activity || null, actCls = act && act.status === 'active' ? 'b-ok' : act && act.status === 'risk' ? 'b-bad' : act && act.status === 'rare' ? 'b-warn' : 'b-off';
     var price = c.tier === 'Demo' && !pr ? 'Free' : pr ? esc(money(pr)) + ' ' + PERIOD[c.tier] : 'No price set';
@@ -1340,7 +1391,8 @@
   function show(id, on) { $(id).style.display = on ? 'flex' : 'none'; }
   function fillTiers(sel, cur, withPrice, keep, client) {
     sel.innerHTML = S.tiers.map(function (t) {
-      var pr = client ? totalOf(client, t) : priceOf(t), off = !offered(t);
+      var role = client ? client.role : sel.id === 'eTier' && $('eRole') ? $('eRole').value : 'Owner';      // update 8
+      var pr = client ? totalOf(client, t) : priceOf(t), off = role === 'Marketer' && S.config.mOffered ? S.config.mOffered[t] === false : !offered(t);
       if (off && t !== keep) return '';                    // switched off in the Pricing tab
       return '<option value="' + esc(t) + '"' + (t === cur ? ' selected' : '') + '>' + esc(t) + (withPrice && pr ? ' - ' + esc(money(pr)) : '') + (off ? ' (switched off)' : '') + '</option>';
     }).join('');
@@ -1364,7 +1416,9 @@
     $('eXr').value = c ? (c.extraResorts || 0) : 0;
     $('eFreeResorts').checked = !!(c && c.freeResorts);
     $('eXr').disabled = $('eFreeResorts').checked;
-    $('eXrHint').textContent = 'Every plan includes ' + (S.config.includedResorts || 2) + ' resorts. Each extra one adds ' + money(cFee(c)) + ' per month to this client\'s subscription total.' +
+    var mkx = c && isMk(c) && S.config.mExtra ? Number(S.config.mExtra[c.tier]) || 0 : null;      // update 8
+    $('eXrHint').textContent = (mkx !== null ? 'The Marketer ' + c.tier + ' plan includes ' + incOf(c) + ' resorts.' + (c.tier === 'Demo' ? ' Extra resorts need a paid plan.' : ' Each extra one adds ' + money(mkx) + ' ' + PERIOD[c.tier] + ' to this client\'s subscription total.')
+                                          : 'Every plan includes ' + (S.config.includedResorts || 2) + ' resorts. Each extra one adds ' + money(cFee(c)) + ' per month to this client\'s subscription total.') +
       (c && c.resortRequest ? ' This client is asking for ' + c.resortRequest + ' more.' : '') + (c && c.terms ? ' Terms accepted: ' + c.terms + '.' : '');
     if ($('eFreeResorts').checked) $('eXrHint').textContent = 'Unlimited resorts at no extra charge. Previous approved counts are retained for use if this exemption is removed.';
     $('eStart').value = c ? (c.start || S.today) : S.today;
@@ -1394,7 +1448,12 @@
     $('eLegacyHint').textContent = !on ? 'Off: this client pays the current price list at their next renewal.' :
       'On: quotes, renewal reminders and the prices in their app use these rates. Current list price for ' + (paid ? tier + ': ' + money(priceOf(tier)) : 'paid tiers') + ', extra resort ' + money(extraFee()) + ' per month.';
   }
-  function roleSync() { $('eNameLbl').textContent = $('eRole').value === 'Marketer' ? 'Marketer name' : 'Business name'; }
+  function roleSync() {
+    $('eNameLbl').textContent = $('eRole').value === 'Marketer' ? 'Marketer name' : 'Business name';
+    if ($('eTier').options.length) fillTiers($('eTier'), $('eTier').value, false, editing ? editing.tier : '');      // update 8: that account type's tiers
+  }
+  ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { $('mo' + t).addEventListener('change', mkTableSync); });
+  window.addEventListener('resize', function () { if (!$('mkPriceCard').hidden) mkTableSync(); });
   $('eRole').addEventListener('change', roleSync);
   function saveClient() {
     $('edMsg').textContent = '';
@@ -1553,6 +1612,12 @@
     ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { $('p' + t).value = pr[t] ? String(pr[t]) : '0'; });
     var mp = c.mPrices || {}; ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { $('m' + t).value = mp[t] ? String(mp[t]) : '0'; });      // update 7
     $('mOn').checked = c.marketerOn !== false; $('mkPriceCard').hidden = !c.mPrices;      // hidden with an older License Admin
+    var v15 = !!c.mOffered; $('mkPriceCard').classList.toggle('v14', !v15); $('mOnWrap').hidden = v15;      // update 8
+    if (v15) ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) {
+      $('mo' + t).checked = c.mOffered[t] !== false; $('mi' + t).value = String((c.mInc || {})[t] || 10);
+      if ($('mx' + t)) $('mx' + t).value = String((c.mExtra || {})[t] || 0);
+    });
+    mkTableSync();
     $('cAlertEmail').value = c.alertEmail || ''; $('cAlertDays').value = (c.alertDays || []).join(', '); $('cClients').checked = !!c.emailClients;
     var sender = c.sender || {}; fillSenderAccounts(sender.email); $('cSenderName').value = sender.name || ''; $('cSenderReply').value = sender.replyTo || '';
     $('cSelf').checked = c.selfRegister !== false; $('cPendAl').checked = c.pendingAlerts !== false;
@@ -1586,6 +1651,8 @@
     var offer = {}; ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { offer[t] = $('o' + t).checked; });
     var prices = {}; ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { prices[t] = $('p' + t).value; });
     var mPrices = {}; ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { mPrices[t] = $('m' + t).value; });      // update 7
+    var v15 = !!(S.config && S.config.mOffered), mOffered = {}, mInc = {}, mExtra = {};      // update 8
+    ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { mOffered[t] = $('mo' + t).checked; mInc[t] = $('mi' + t).value; if ($('mx' + t)) mExtra[t] = $('mx' + t).value; });
     call('adminSaveConfig', [{
       renewalNote: $('cNote').value, renewalUrl: $('cUrl').value, renewalPhone: $('cPhone').value, renewalEmail: $('cEmail').value,
       productName: $('cProduct').value, alertEmail: $('cAlertEmail').value, alertDays: $('cAlertDays').value,
@@ -1598,7 +1665,8 @@
       referral: { on: $('rfOn').checked, clientPct: $('rfPct').value, clientMax: $('rfMax').value, partnerPct: $('rfShare').value, partnerMonths: $('rfPeriod').value === 'lifetime' ? 'Lifetime' : $('rfMonths').value,
                   partnerSignup: $('rfSignup').checked, banner: $('rfBanner').value },
       priceScope: scope || '',
-      mPrices: S.config && S.config.mPrices ? mPrices : undefined, marketerOn: S.config && S.config.mPrices ? $('mOn').checked : undefined      // update 7
+      mPrices: S.config && S.config.mPrices ? mPrices : undefined, marketerOn: S.config && S.config.mPrices ? (v15 ? mOffered.Demo : $('mOn').checked) : undefined,      // update 7
+      mOffered: v15 ? mOffered : undefined, mInc: v15 ? mInc : undefined, mExtra: v15 ? mExtra : undefined      // update 8
     }], function (v) {
       toast(okText + (v && v.legacyTagged ? ' ' + plural(v.legacyTagged, 'existing client') + ' tagged Legacy Pricing (current rates locked in).' : '') +
             (v && v.priceChanged && scope === 'all' ? ' Existing clients pay the new prices from their next renewal.' : ''));
