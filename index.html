@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=86bb90ce6a">
+<link rel="stylesheet" href="app.css?v=7a6845e7c6">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -1190,7 +1190,10 @@
         <label for="re_pubDesc">Short description (optional)</label><input id="re_pubDesc" maxlength="80" placeholder="Private pool resort, Batangas">
         <label style="margin-top:10px">Contact buttons on the page</label>
         <div class="pub-ct">
-          <label><input type="checkbox" id="re_pubSp"> Phone (Call, Text)</label><input type="text" id="re_pubPhone" maxlength="40" inputmode="tel" placeholder="0917 123 4567" aria-label="Phone number for the public page">
+          <label><input type="checkbox" id="re_pubSp"> Mobile / phone (Call, Text)</label><input type="text" id="re_pubPhone" maxlength="40" inputmode="tel" placeholder="0917 123 4567" aria-label="Phone number for the public page">
+          <div class="pub-xph"><div id="re_pubXph"></div><button type="button" class="ghost sm pub-addph" id="re_pubAddPh">+ Add another mobile number</button></div>
+          <label><input type="checkbox" id="re_pubSw"> WhatsApp</label><input type="text" id="re_pubWa" maxlength="40" inputmode="tel" placeholder="0917 123 4567" aria-label="WhatsApp number">
+          <label><input type="checkbox" id="re_pubSv"> Viber</label><input type="text" id="re_pubVb" maxlength="40" inputmode="tel" placeholder="0917 123 4567" aria-label="Viber number">
           <label><input type="checkbox" id="re_pubSm"> Messenger</label><input type="text" id="re_pubMsgr" maxlength="160" placeholder="m.me/yourpage" aria-label="Messenger link">
           <label><input type="checkbox" id="re_pubSe"> Email</label><input type="email" id="re_pubEmail" maxlength="120" placeholder="bookings@example.com" aria-label="Email for guests">
           <label><input type="checkbox" id="re_pubSa"> Address and map</label><input type="text" id="re_pubAddr" maxlength="200" aria-label="Address for the map">
@@ -1201,7 +1204,7 @@
           <button type="button" class="ghost sm" id="re_pubOpen">Open page</button>
         </div>
         <div class="pub-state" id="re_pubState"></div>
-        <p class="hint" style="margin:6px 0 0">Saved with Save resort. The link works as soon as it is saved; Google and link previews follow within an hour.</p>
+        <p class="hint" style="margin:6px 0 0">Only filled-in contacts with a tick show on the page. Saved with Save resort. The link works as soon as it is saved; Google and link previews follow within an hour.</p>
       </div>
       </div>
 
@@ -1519,7 +1522,7 @@
   </div>
 </div>
 
-<script src="app.js?v=c4829740c0"></script>
+<script src="app.js?v=7fa0b594fb"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

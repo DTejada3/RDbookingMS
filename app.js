@@ -3840,6 +3840,8 @@
     $('re_pubWrap').style.display = has ? '' : 'none';      // an older server has no public pages
     var msgr = /facebook\.com|fb\.com|m\.me|messenger\.com/i.test(d.web || '') ? d.web : '';
     var v = c || { page: '', on: false, desc: '', phone: d.phone || '', msgr: msgr, email: '', addr: d.address || '', sp: true, sm: true, se: true, sa: true };
+    $('re_pubWa').value = v.wa || ''; $('re_pubVb').value = v.vb || ''; $('re_pubSw').checked = v.sw !== false; $('re_pubSv').checked = v.sv !== false;      // update 67
+    pubXphRows_(Array.isArray(v.xph) ? v.xph : []);
     $('re_pubBase').textContent = pubBase_().replace(/^https?:\/\//, '');
     $('re_pubOn').checked = !!v.on; $('re_pubName').value = v.page || ''; $('re_pubDesc').value = v.desc || '';
     $('re_pubPhone').value = v.phone || ''; $('re_pubMsgr').value = v.msgr || ''; $('re_pubEmail').value = v.email || ''; $('re_pubAddr').value = v.addr || '';
@@ -3850,8 +3852,31 @@
   function pubCollect_() {
     return { page: pubSlug_($('re_pubName').value).replace(/-+$/, ''), on: $('re_pubOn').checked, desc: $('re_pubDesc').value.trim(),
              phone: $('re_pubPhone').value.trim(), msgr: $('re_pubMsgr').value.trim(), email: $('re_pubEmail').value.trim(), addr: $('re_pubAddr').value.trim(),
-             sp: $('re_pubSp').checked, sm: $('re_pubSm').checked, se: $('re_pubSe').checked, sa: $('re_pubSa').checked };
+             sp: $('re_pubSp').checked, sm: $('re_pubSm').checked, se: $('re_pubSe').checked, sa: $('re_pubSa').checked,
+             xph: [].map.call(document.querySelectorAll('#re_pubXph .pub-xin'), function(i){ return i.value.trim(); }).filter(Boolean),      // update 67
+             wa: $('re_pubWa').value.trim(), vb: $('re_pubVb').value.trim(), sw: $('re_pubSw').checked, sv: $('re_pubSv').checked };
   }
+  // update 67: up to 3 more mobile numbers (some resorts have several)
+  var PUB_XPH_MAX = 3;
+  function pubXphBtn_() {
+    var rows = $('re_pubXph').children;
+    $('re_pubAddPh').style.display = rows.length >= PUB_XPH_MAX ? 'none' : '';
+    [].forEach.call(rows, function(r, i){ r.firstChild.setAttribute('aria-label', 'Mobile number ' + (i + 2)); });
+  }
+  function pubXphAdd_(v) {
+    var box = $('re_pubXph'); if (box.children.length >= PUB_XPH_MAX) return null;
+    var d = document.createElement('div'); d.className = 'pub-xrow';
+    d.innerHTML = '<input type="text" class="pub-xin" maxlength="40" inputmode="tel" placeholder="0918 765 4321"><button type="button" class="ghost sm pub-xdel" aria-label="Remove this number">&#10005;</button>';
+    d.firstChild.value = typeof v === 'string' ? v : '';
+    box.appendChild(d); pubXphBtn_();
+    return d.firstChild;
+  }
+  function pubXphRows_(list) { $('re_pubXph').innerHTML = ''; list.slice(0, PUB_XPH_MAX).forEach(function(x){ pubXphAdd_(String(x || '')); }); pubXphBtn_(); }
+  $('re_pubAddPh').addEventListener('click', function(){ var i = pubXphAdd_(''); if (i) i.focus(); });
+  $('re_pubXph').addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('.pub-xdel'); if (!b) return;
+    b.parentNode.parentNode.removeChild(b.parentNode); pubXphBtn_(); $('re_pubAddPh').focus();
+  });
   function pubChanged_() { return $('re_pubWrap').style.display !== 'none' && JSON.stringify(pubCollect_()) !== PUB.orig; }
   function pubMsg_(t, cls) { var e = $('re_pubMsg'); e.textContent = t || ''; e.className = 'pub-msg' + (cls ? ' ' + cls : ''); }
   function pubUrl_(p) { return pubBase_() + p; }

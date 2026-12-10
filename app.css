@@ -1364,6 +1364,16 @@
     .field-options label { align-items:flex-start; line-height:1.35; padding:5px 0; }
     .field-options label input[type=checkbox] { margin-top:-1px !important; }
   }
+  /* ===== UPDATE 67: more numbers on the resort's public page (both looks, dark mode) ===== */
+  .pub-xph { grid-column:2; display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+  .pub-xph:empty { display:none; }
+  #re_pubXph { display:flex; flex-direction:column; gap:6px; width:100%; }
+  #re_pubXph:empty { display:none; }
+  .pub-xrow { display:flex; gap:6px; align-items:center; width:100%; }
+  .pub-xrow input { flex:1 1 auto; width:0 !important; min-width:0; margin:0 !important; }
+  .pub-xrow .pub-xdel { flex:none !important; width:44px !important; min-width:44px !important; height:44px; min-height:44px; padding:0 !important; margin:0 !important; font-size:15px; line-height:1; }
+  .pub-addph { margin:0 !important; }
+  @media (max-width:640px) { .pub-xph { grid-column:1 !important; } }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================
