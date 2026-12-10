@@ -89,7 +89,7 @@
   }
   function fillImgs(box) { Array.prototype.forEach.call(box.querySelectorAll('img[data-id]'), function (i) { want(i.getAttribute('data-id'), function (d) { i.src = d; }); }); }
   function img(id) { return '<img alt="" data-id="' + esc(id) + '" src="' + (PICS[id] || BLANK) + '">'; }
-  // a picture from the device: a full copy (1600 px) and a small one (480 px), both JPEG, made here
+  // a picture from the device: a full copy (2048 px) and a small one (640 px), both JPEG, made here (sharper since 2026-12-11)
   function shrink(file, max, q) {
     return new Promise(function (ok, no) {
       var u = URL.createObjectURL(file), im = new Image();
@@ -105,7 +105,7 @@
   }
   function upload(file) {
     var full;
-    return shrink(file, 1600, 0.82).then(function (f) { full = f; return shrink(file, 480, 0.74); })
+    return shrink(file, 2048, 0.88).then(function (f) { full = f; return shrink(file, 640, 0.8); })
       .then(function (t) { return api('mkUpload', [TOKEN, full, t]).then(function (r) { if (!r.ok) throw new Error(r.message); PICS[r.t] = t; return { f: r.f, t: r.t }; }); });
   }
   function uploadMany(files, room, each) {

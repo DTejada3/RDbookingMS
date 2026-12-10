@@ -1395,6 +1395,12 @@
   @media (max-width:640px) { .pub-xph { grid-column:1 !important; } }
   /* ===== UPDATE 68: the "Public Link" on the PIN page calendar (both looks, dark mode) ===== */
   #pinCalendar .cal-pub { padding:2px 0 6px; }
+  /* ===== UPDATE 70: the sign-up / license screen starts at the top when the card is taller than the screen (both looks).
+     A centred flex child overflowed upward and its top (logo, title, Resort Owner / Marketer) could not be scrolled to.
+     margin:auto still centres a short card; the safe-area padding keeps it below a notch (also in the Android app). ===== */
+  html #licScreen { align-items:flex-start; justify-content:flex-start; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+    padding-top:max(16px, env(safe-area-inset-top, 0px)); padding-bottom:max(24px, env(safe-area-inset-bottom, 0px)); }
+  html #licScreen > .pin-card { margin:auto; flex:none; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

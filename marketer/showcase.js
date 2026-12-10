@@ -22,7 +22,7 @@
   }
 
   /* ---------- pictures: asked for 10 at a time, kept for the visit ---------- */
-  var PICS = {}, WAIT = {}, QUEUE = [], busy = 0, tmr = null;
+  var PICS = {}, WAIT = {}, QUEUE = [], busy = 0, tmr = null, TRIES = {};
   function want(id, cb) {
     if (!id) return;
     if (PICS[id]) { cb(PICS[id]); return; }
@@ -36,7 +36,13 @@
       var ids = QUEUE.splice(0, 10); busy++;
       api('getMarketerPhotos', [SLUG, ids]).then(function (r) { return r; }, function () { return { pics: {} }; }).then((function (ids) { return function (r) {
         busy--; var pics = (r && r.pics) || {};
-        ids.forEach(function (id) { var d = pics[id]; if (d) PICS[id] = d; var w = WAIT[id] || []; delete WAIT[id]; if (d) w.forEach(function (f) { f(d); }); });
+        var got = Object.keys(pics).length;
+        ids.forEach(function (id) {
+          var d = pics[id];
+          // large photos: the server stops at about 4.5 MB per answer, so ask again for the ones it left out
+          if (!d && got && WAIT[id] && (TRIES[id] = (TRIES[id] || 0) + 1) < 4) { QUEUE.push(id); return; }
+          if (d) PICS[id] = d; var w = WAIT[id] || []; delete WAIT[id]; if (d) w.forEach(function (f) { f(d); });
+        });
         if (QUEUE.length) pump();
       }; })(ids));
     }
@@ -44,9 +50,13 @@
   var IO = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
     es.forEach(function (e) { if (e.isIntersecting) { IO.unobserve(e.target); fill(e.target); } });
   }, { rootMargin: '300px 0px' }) : null;
-  function fill(img) { var id = img.getAttribute('data-id'); want(id, function (d) { img.src = d; img.classList.remove('mk-sk'); }); }
+  function fill(img) {
+    var id = img.getAttribute('data-id'), full = img.getAttribute('data-full');
+    // carousel slides: the small copy shows at once, then the full copy (up to 2048 px) replaces it, so photos are sharp
+    want(id, function (d) { if (!img.getAttribute('data-sharp')) img.src = d; img.classList.remove('mk-sk'); if (full) want(full, function (f) { img.src = f; img.setAttribute('data-sharp', '1'); }); });
+  }
   function lazy(box) { Array.prototype.forEach.call(box.querySelectorAll('img[data-id]'), function (i) { if (IO) IO.observe(i); else fill(i); }); }
-  function imgTag(id, alt, cls) { return '<img class="mk-sk' + (cls ? ' ' + cls : '') + '" data-id="' + esc(id) + '" alt="' + esc(alt || '') + '" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">'; }
+  function imgTag(id, alt, cls, full) { return '<img class="mk-sk' + (cls ? ' ' + cls : '') + '" data-id="' + esc(id) + '"' + (full ? ' data-full="' + esc(full) + '"' : '') + ' alt="' + esc(alt || '') + '" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">'; }
 
   /* ---------- page ---------- */
   var D = null;
@@ -85,7 +95,7 @@
       (r.desc ? '<div class="mk-desc">' + esc(r.desc) + '</div>' : '') +
       ((r.sec || []).length ? r.sec.map(function (s, si) {
         return '<section class="mk-sec"><h3>' + esc(s.n) + ' <small>' + s.p.length + ' photo' + (s.p.length === 1 ? '' : 's') + '</small></h3><div class="mk-car">' +
-          '<div class="mk-track" data-s="' + si + '">' + s.p.map(function (p, pi) { return '<button class="mk-slide" type="button" data-s="' + si + '" data-i="' + pi + '" aria-label="' + esc(s.n) + ', photo ' + (pi + 1) + ' of ' + s.p.length + '">' + imgTag(p[0], '') + '</button>'; }).join('') + '</div>' +
+          '<div class="mk-track" data-s="' + si + '">' + s.p.map(function (p, pi) { return '<button class="mk-slide" type="button" data-s="' + si + '" data-i="' + pi + '" aria-label="' + esc(s.n) + ', photo ' + (pi + 1) + ' of ' + s.p.length + '">' + imgTag(p[0], '', '', p[1]) + '</button>'; }).join('') + '</div>' +
           (s.p.length > 1 ? '<button class="mk-arr l" type="button" data-arr="-1" aria-label="Previous">&lsaquo;</button><button class="mk-arr r" type="button" data-arr="1" aria-label="Next">&rsaquo;</button>' : '') +
           '</div>' + (s.p.length > 1 ? '<div class="mk-dots">' + s.p.map(function (x, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') + '</section>';
       }).join('') : '<div class="mk-empty">Photos are coming soon.</div>');
