@@ -5207,6 +5207,9 @@
     $('regNameLbl').textContent = mk ? 'Marketer name' : 'Business name';
     $('regName').setAttribute('autocomplete', mk ? 'name' : 'organization');
     $('regRoleNote').hidden = !mk;
+    // update 71: the referral program is for Resort Owners only, so a Marketer sign-up has no referral code
+    var rfOn = !!(SIGNUP && SIGNUP.referral && SIGNUP.referral.on);
+    $('regReferralBanner').hidden = $('regReferralBox').hidden = mk || !rfOn;
   }
   function mkPortal_() { return '/marketer/'; }
   // promo code on the registration form: checked when "Apply" is pressed (and again by the server on submit)
@@ -5274,7 +5277,7 @@
         licMsg(res.message);
       })
       .withFailureHandler(function(e){ setBusy($('btnLicReg'), false); licMsg('Could not start the demo: ' + e.message); })
-      .registerDemo(n, $('regPhone').value.trim(), em, pin, $('regTerms').checked, $('regReferral').value.trim(), promo, { hp: $('regWebsite').value, ms: Date.now() - (regOpenedAt || 0) }, role);   // update 47: anti-spam checks (the server decides); update 69: role
+      .registerDemo(n, $('regPhone').value.trim(), em, pin, $('regTerms').checked, role === 'Marketer' ? '' : $('regReferral').value.trim(), promo, { hp: $('regWebsite').value, ms: Date.now() - (regOpenedAt || 0) }, role);   // update 47: anti-spam checks (the server decides); update 69: role
   }
   // the PIN is typed twice; returns it, or '' after showing what is wrong
   function pinPair(a, b) {

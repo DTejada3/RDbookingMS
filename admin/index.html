@@ -118,6 +118,20 @@
   .cc.open .cb { display:block; }
   .dl { display:grid; grid-template-columns:120px minmax(0,1fr); gap:6px 12px; margin:0 0 12px; font-size:13px; }
   .dl dt { color:var(--muted); } .dl dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+  /* update 10: marketer reviews on the card, Marketer reports fold */
+  .mr-list { display:flex; flex-direction:column; gap:6px; }
+  .mr-it { border:1px solid var(--line); border-radius:10px; padding:7px 9px; font-size:12.5px; }
+  .mr-it.hid { opacity:.6; background:var(--sl); }
+  .mr-it .st { color:#F59E0B; letter-spacing:1px; }
+  .mr-it .mr-h { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; } .mr-it .mr-h .btn { margin-left:auto; }
+  .mr-it p { margin:4px 0 0; white-space:pre-line; overflow-wrap:anywhere; }
+  .rp-card { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin:0 0 10px; }
+  .rp-card.open { border-left:4px solid #DC2626; }
+  .rp-h { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; } .rp-h b { font-size:14px; }
+  .rp-card p { margin:6px 0; white-space:pre-line; overflow-wrap:anywhere; font-size:13px; }
+  .rp-act { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; } .rp-act input { flex:1 1 160px; min-width:0; height:34px; padding:0 8px; }
+  .rp-pill { font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:var(--sl); }
+  .rp-pill.Open { background:#FEE2E2; color:#991B1B; } .rp-pill.Action { background:#FEF3C7; color:#92400E; }
   .mlrow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; } .mlrow input { flex:1 1 130px; min-width:0; height:34px; padding:0 8px; }
   .mlpre { color:var(--muted); font-size:13px; } .mlmsg { min-height:16px; margin-top:4px; }
   .hist { background:var(--sl); border-radius:10px; padding:8px 10px; margin:0 0 12px; font-size:12.5px; }
@@ -389,6 +403,14 @@
       <div style="margin-top:10px"><button class="btn sm" id="btnMoreClear" type="button">Clear these filters</button></div>
     </div>
     <div id="list"></div>
+    <details class="fold" id="f_mkreports" data-fold="f_mkreports" style="margin-top:14px">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4h13l-2 4 2 4H4"/></svg></span><span>Marketer reports <span class="cnt" id="rpCount"></span></span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
+        <p class="sub">Visitors of a marketer's public page (rdbookingms.com/&lt;name&gt;/resorts) can report the marketer after signing in with Google. Reports come here and by email; the marketer is never told who sent them. To hide a review, open the marketer's card &gt; Reviews.</p>
+        <div class="bar"><select id="rpFilter" aria-label="Show reports"><option value="Open">Open</option><option value="">All</option></select><button class="btn sm" id="rpReload" type="button">Reload</button></div>
+        <div id="rpList"><span class="em">Open this section to load the reports.</span></div>
+      </div>
+    </details>
   </section>
 
   <!-- ============ BILLING & PROMOS ============ -->
@@ -1165,6 +1187,7 @@
   // update 5: the payment QR picture is kept on this device (it is not secret: clients see it when they renew)
   function qrMem() { try { return JSON.parse(localStorage.getItem('rdla_qr') || 'null') || {}; } catch (e) { return {}; } }
   function load(v) {
+    if (!RP && TOKEN && $('f_mkreports').open) setTimeout(rpLoad, 0);      // update 10: the reports fold was left open
     var cq = v && v.config;
     if (cq) {
       if (cq.qrKept) { var m = qrMem(); cq.qr = m.id === cq.qrFileId ? m.d : ''; }
@@ -1255,6 +1278,60 @@
     if (!confirm('Change the public link of ' + (c.name || 'this marketer') + ' to rdbookingms.com/' + v + '/resorts?' + (ML[key] && ML[key].slug ? '\n\nThe old link (' + ML[key].slug + ') stops working at once.' : ''))) return;
     call('adminBookingTool', ['mkSlugSet', key, v], function (r) { ML[key] = { slug: r.slug, url: r.url }; mlPaint(key); toast(r.message || 'Public link saved.'); }, 'mlm_' + key);
   }
+  /* update 10: a marketer's reviews (kept by the Booking App), hide / show one */
+  var MR = {};
+  function mrStars(n) { return '\u2605\u2605\u2605\u2605\u2605'.slice(0, n) + '<span style="color:#CBD5E1">' + '\u2605\u2605\u2605\u2605\u2605'.slice(n) + '</span>'; }
+  function mrHtml(c) {
+    var k = esc(c.key), st = MR[c.key];
+    if (!c.sheetId) return '<span class="em">Not set up yet.</span>';
+    if (!st) return '<button class="btn sm" data-mrload="' + k + '" type="button">Show reviews</button>';
+    if (st.loading) return '<span class="em">Loading...</span>';
+    if (!st.list.length) return '<span class="em">No reviews yet.</span>';
+    var n = 0, sum = 0; st.list.forEach(function (x) { if (!x.h) { n++; sum += x.s; } });
+    return '<div class="em" style="margin-bottom:6px">' + n + ' shown' + (n ? ', average ' + (Math.round(sum / n * 10) / 10) + ' \u2605' : '') + (st.list.length > n ? ' \u00b7 ' + (st.list.length - n) + ' hidden' : '') + '</div><div class="mr-list">' +
+      st.list.map(function (x) {
+        return '<div class="mr-it' + (x.h ? ' hid' : '') + '"><div class="mr-h"><span class="st">' + mrStars(x.s) + '</span><b>' + esc(x.n) + '</b><span class="em">' + esc(x.e) + ' \u00b7 ' + esc(x.at) + (x.h ? ' \u00b7 hidden' : '') + '</span>' +
+          '<button class="btn sm" type="button" data-mrhide="' + k + '" data-mrid="' + esc(x.i) + '">' + (x.h ? 'Show again' : 'Hide') + '</button></div>' + (x.t ? '<p>' + esc(x.t) + '</p>' : '') + '</div>';
+      }).join('') + '</div>';
+  }
+  function mrPaint(key) { var c = byKey(key), el = document.querySelector('[data-mr="' + key + '"]'); if (c && el) el.innerHTML = mrHtml(c); }
+  function mrLoad(key) {
+    MR[key] = { loading: true }; mrPaint(key);
+    quiet('adminBookingTool', ['mkRevList', key], function (v) { MR[key] = { list: v.list || [] }; mrPaint(key); },
+      function (m) { delete MR[key]; mrPaint(key); toast(m, true); });
+  }
+  function mrHide(key, id) {
+    var c = byKey(key), x = MR[key] && MR[key].list.filter(function (r) { return r.i === id; })[0]; if (!c || !x) return;
+    if (!x.h && !confirm('Hide this review by ' + x.n + ' from the public page of ' + (c.name || 'this marketer') + '?\n\nThe reviewer can no longer edit it. You can show it again later.')) return;
+    call('adminBookingTool', ['mkRevHide', key, id], function (r) { MR[key] = { list: r.list || [] }; mrPaint(key); toast(r.message || 'Saved.'); });
+  }
+  /* update 10: reports about marketers */
+  var RP = null;
+  function rpPaint() {
+    var el = $('rpList'); if (!RP) return;
+    var f = $('rpFilter').value, list = RP.filter(function (r) { return !f || r.status === f; }), open = RP.filter(function (r) { return r.status === 'Open'; }).length;
+    $('rpCount').textContent = open ? '(' + open + ' open)' : '';
+    if (!list.length) { el.innerHTML = '<span class="em">' + (f ? 'No open reports.' : 'No reports yet.') + '</span>'; return; }
+    el.innerHTML = list.map(function (r) {
+      var id = esc(r.id);
+      return '<div class="rp-card' + (r.status === 'Open' ? ' open' : '') + '"><div class="rp-h"><b>' + esc(r.name) + '</b>' + (r.slug ? '<a class="em" href="https://rdbookingms.com/' + encodeURIComponent(r.slug) + '/resorts" target="_blank" rel="noopener noreferrer">/' + esc(r.slug) + '/resorts</a>' : '') +
+        '<span class="rp-pill ' + esc(String(r.status).split(' ')[0]) + '">' + esc(r.status) + '</span><span class="em">' + esc(r.id) + ' \u00b7 ' + esc(r.at) + '</span></div>' +
+        '<p><b>' + esc(r.reason) + '</b>' + (r.text ? '\n' + esc(r.text) : '') + '</p>' +
+        '<div class="em">From ' + esc(r.by) + ' &lt;<a href="mailto:' + esc(r.email) + '">' + esc(r.email) + '</a>&gt; (signed in with Google)' + (r.handled ? ' \u00b7 handled ' + esc(r.handled) : '') + '</div>' +
+        '<div class="rp-act"><input type="text" id="rpn_' + id + '" maxlength="300" placeholder="Your note (optional)" value="' + esc(r.note) + '" aria-label="Your note">' +
+        ['Reviewed', 'Action taken', 'Dismissed', 'Open'].filter(function (s) { return s !== r.status; }).map(function (s) { return '<button class="btn sm' + (s === 'Action taken' ? ' pri' : '') + '" type="button" data-rpset="' + id + '" data-rpst="' + s + '">' + (s === 'Open' ? 'Reopen' : s) + '</button>'; }).join('') +
+        '</div></div>';
+    }).join('');
+  }
+  function rpLoad() { $('rpList').innerHTML = '<span class="em">Loading...</span>'; quiet('adminMkReports', [], function (v) { RP = v.reports || []; rpPaint(); }, function (m) { $('rpList').innerHTML = '<span class="em">' + esc(m) + '</span>'; }); }
+  $('f_mkreports').addEventListener('toggle', function () { if (this.open && !RP && TOKEN) rpLoad(); });
+  $('rpReload').addEventListener('click', rpLoad);
+  $('rpFilter').addEventListener('change', rpPaint);
+  $('rpList').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-rpset]') : null; if (!b) return;
+    var id = b.getAttribute('data-rpset'), n = $('rpn_' + id);
+    call('adminMkReportSet', [id, b.getAttribute('data-rpst'), n ? n.value : ''], function (r) { RP = r.reports || []; rpPaint(); toast(r.message || 'Saved.'); });
+  });
   function roleBadge(c) { return c.role ? '<span class="badge ' + (isMk(c) ? 'b-mk' : 'b-own') + '" title="Account type">' + (isMk(c) ? 'Marketer' : 'Owner') + '</span> ' : ''; }
   function histHTML(c) {
     var list = (S.payments || []).filter(function (p) { return p.key === c.key; }).slice(0, 5);
@@ -1285,6 +1362,7 @@
         '<dt>Plan</dt><dd>' + esc(c.tier) + ' &middot; ' + price + (c.discountText ? '<div style="margin-top:3px">' + discLine(c) + '</div>' : '') + '</dd>' +
         '<dt>Resorts</dt><dd>' + resorts + '</dd>' +
         (isMk(c) ? '<dt>Public link</dt><dd data-ml="' + k + '">' + mlHtml(c) + '</dd>' : '') +      // update 9
+        (isMk(c) ? '<dt>Reviews</dt><dd data-mr="' + k + '">' + mrHtml(c) + '</dd>' : '') +      // update 10
         '<dt>Referral code</dt><dd>' + (refLine(c) || '<span class="em">None</span>') + '</dd>' +
         '<dt>Last sign-in</dt><dd>' + (c.directLogin ? esc(c.directLogin) : '<span class="em">Not recorded yet</span>') + (act ? ' <span class="badge ' + actCls + '">' + esc(act.label) + '</span>' : '') + '</dd>' +
         '<dt>License key</dt><dd><span class="badge b-code" data-copy="' + k + '" title="Click to copy">' + k + '</span></dd>' +
@@ -2164,6 +2242,8 @@
     }
     if (b.hasAttribute('data-mlload')) { mlLoad(b.getAttribute('data-mlload')); return; }      // update 9
     if (b.hasAttribute('data-mlsave')) { mlSave(b.getAttribute('data-mlsave')); return; }
+    if (b.hasAttribute('data-mrload')) { mrLoad(b.getAttribute('data-mrload')); return; }      // update 10
+    if (b.hasAttribute('data-mrhide')) { mrHide(b.getAttribute('data-mrhide'), b.getAttribute('data-mrid')); return; }
     if (b.hasAttribute('data-pinreset')) { var pc = byKey(b.getAttribute('data-pinreset')); if (pc) openPinReset(pc); return; }
     var k = b.getAttribute('data-pay') || b.getAttribute('data-key') || b.getAttribute('data-edit') || b.getAttribute('data-dash') || b.getAttribute('data-loginlink') || b.getAttribute('data-k') || b.getAttribute('data-uncancel'), c = byKey(k);
     if (!c) return;

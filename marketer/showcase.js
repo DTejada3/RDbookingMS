@@ -5,6 +5,7 @@
  *   resort cards (first photo cover, highlight pill, round logo badge, guests / bedrooms / amenities); a footer kept at the
  *   bottom of the screen. The optional resort fields hi, guests, beds, amen and the profile's area come from Code update 55;
  *   with an older server they are simply left out. No calendar or dates on this page.
+ * update 56: ratings badge in the header, a Reviews section under the list, Rate Marketer / Report with Sign in with Google.
  * 2026-12-11 (update 4): resort details: Back to All Resorts, a resort card with Inquire About This Resort (a sheet with the
  *   contact choices, or the only one straight away), Things to Know + Amenities & Features cards, photo section tabs, and
  *   slides with a 1/4 badge and a Tap to enlarge cue. */
@@ -27,6 +28,8 @@
     photo: '<svg' + SV + '><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg>',
     zoom: '<svg' + SV + '><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"/></svg>',
     search: '<svg' + SV + '><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    flag: '<svg' + SV + '><path d="M5 21V4h12l-2 4 2 4H5"/></svg>',      // update 56
+    g: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>',
     badge: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5l2.6 2 3.2-.3 1 3.1 2.7 1.8-1 3.1 1 3.1-2.7 1.8-1 3.1-3.2-.3-2.6 2-2.6-2-3.2.3-1-3.1L2.5 14.3l1-3.1-1-3.1 2.7-1.8 1-3.1 3.2.3z"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -137,7 +140,7 @@
     return '<header class="mk-top"><div class="mk-top-in">' +
       '<div class="mk-id"><div class="mk-av">' + (D.photo ? imgTag(D.photo, D.name) : esc(initials(D.name))) + '</div>' +
       '<div class="mk-who"><div class="mk-badges"><span class="mk-ver">' + ICON.badge + 'Verified</span><span class="mk-tag">Resort Marketer</span></div>' +
-      '<h1>' + esc(D.name) + '</h1><p class="mk-meta">' + (area ? '<span>' + ICON.pin + esc(area) + '</span>' : '') + '<span>' + plural(n, 'resort') + '</span></p></div></div>' +
+      '<h1>' + esc(D.name) + '</h1><p class="mk-meta">' + (area ? '<span>' + ICON.pin + esc(area) + '</span>' : '') + '<span>' + plural(n, 'resort') + '</span><span id="mkRate"></span></p></div></div>' +      // update 56: rating badge
       '<div class="mk-acts"><nav class="mk-ct" aria-label="Contact ' + esc(D.name) + '">' + contacts(D.contacts || {}) + '</nav>' +
       '<button class="mk-share" type="button" data-share aria-label="Share this page">' + ICON.share + '</button></div>' +
       '</div></header>';
@@ -148,7 +151,8 @@
       (n > 1 ? '<div class="mk-tools"><label class="mk-search">' + ICON.search + '<input id="mkQ" type="search" placeholder="Search resorts..." aria-label="Search resorts" autocomplete="off" value="' + esc(Q) + '"></label>' +
         '<div class="mk-pills" role="group" aria-label="Filter resorts"><button type="button" data-tag=""' + (TAG ? '' : ' class="on" aria-pressed="true"') + '>All (' + n + ')</button>' +
         p.map(function (x) { return '<button type="button" data-tag="' + esc(x[0]) + '"' + (TAG === x[0] ? ' class="on" aria-pressed="true"' : '') + '>' + esc(tagLabel(x[0])) + ' (' + x[1] + ')</button>'; }).join('') + '</div></div>' : '') +
-      '<div class="mk-head"><h2 id="mkCount"></h2><p>Select a resort below to view photo galleries, amenities, and property details.</p></div><div id="mkList"></div>';
+      '<div class="mk-head"><h2 id="mkCount"></h2><p>Select a resort below to view photo galleries, amenities, and property details.</p></div><div id="mkList"></div>' +
+      '<section class="mk-revs" id="mkRevs" aria-label="Reviews" hidden></section>';      // update 56
   }
   function matches(r) {
     if (TAG && tagsOf(r).indexOf(TAG) < 0) return false;
@@ -244,7 +248,7 @@
     if (!was && r) LIST_Y = window.scrollY;
     main.innerHTML = r ? resortHTML(r) : tools();
     document.title = (r ? r.name + ' - ' : '') + D.name + ' · Resorts';
-    if (r) { eager(main); Array.prototype.forEach.call(main.querySelectorAll('.mk-track'), dots); } else list();
+    if (r) { eager(main); Array.prototype.forEach.call(main.querySelectorAll('.mk-track'), dots); } else { list(); rvSection(); }
     window.scrollTo(0, r ? 0 : (was ? LIST_Y : 0));
     CUR = r || null;
   }
@@ -276,6 +280,10 @@
     var t = e.target.closest ? e.target : null; if (!t) return;
     if (t.closest('[data-share]')) { share(); return; }
     if (t.closest('[data-inq]')) { inquire(); return; }
+    if (t.closest('[data-rate]')) { rvStart('rate'); return; }      // update 56
+    if (t.closest('[data-report]')) { rvStart('report'); return; }
+    if (t.closest('[data-rvall]')) { RV_ALL = true; rvSection(); return; }
+    if (t.closest('[data-revs]')) { var go = function () { var el = document.getElementById('mkRevs'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; if (CUR) { location.hash = ''; setTimeout(go, 60); } else go(); return; }
     var jb = t.closest('[data-jump]'); if (jb) { jump(+jb.getAttribute('data-jump')); return; }
     var p = t.closest('[data-tag]'); if (p) { TAG = p.getAttribute('data-tag'); Array.prototype.forEach.call(root.querySelectorAll('[data-tag]'), function (b) { var on = b === p; b.classList.toggle('on', on); if (on) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed'); }); list(); return; }
     if (t.closest('[data-clear]')) { Q = ''; TAG = ''; route(); return; }
@@ -285,8 +293,8 @@
     var s = t.closest('.mk-slide'); if (s && CUR) lbOpen(CUR.sec[+s.getAttribute('data-s')], +s.getAttribute('data-i'));
   });
   root.addEventListener('input', function (e) { if (e.target && e.target.id === 'mkQ') { Q = e.target.value.trim(); list(); } });
-  window.addEventListener('hashchange', function () { if (D) { lbClose(); shClose(); route(); } });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && LB.hidden) shClose(); });
+  window.addEventListener('hashchange', function () { if (D) { lbClose(); shClose(); rvClose(); route(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && LB.hidden) { shClose(); rvClose(); } });
 
   /* ---------- full-screen photo with pinch-to-zoom ---------- */
   var LB = document.createElement('div'), SEC = null, IDX = 0, Z = { s: 1, x: 0, y: 0 };
@@ -362,6 +370,168 @@
   STAGE.addEventListener('wheel', function (e) { e.preventDefault(); zoomAt(Z.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
 
   /* ---------- start ---------- */
+  /* ---------- update 56: ratings and reports (Sign in with Google) ----------
+   * getMarketerReviews(slug) -> {n, avg, counts [5..1], list [{i, n, p, s, t, at, ed}], gcid}; an older server has none (no section).
+   * After Google sign-in (Google Identity Services, popup) the ID token goes with mkReviewMine / mkReviewSave / mkReportSend,
+   * and the server checks it with Google. Kept for this tab only (sessionStorage rd_mk_gid) until it expires. */
+  var RV = null, GT = '', ME = null, MINE = null, RV_ALL = false, RVM = null, RV_MODE = '';
+  var STAR = '★', REASONS = [['fake', 'Fake or misleading resort listings'], ['scam', 'Asked for payment, then stopped replying'], ['unauth', 'Not authorized to market these resorts'],
+    ['imperson', 'Pretending to be someone else'], ['abuse', 'Rude or abusive behaviour'], ['other', 'Something else']];
+  var LBL = ['Tap a star', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
+  function stars(n) { n = Math.max(0, Math.min(5, Math.round(n))); return '<span class="mk-st" aria-label="' + n + ' out of 5 stars">' + STAR.repeat(n) + '<i>' + STAR.repeat(5 - n) + '</i></span>'; }
+  function gExp(t) { try { var p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return (Number(p.exp) || 0) * 1000; } catch (e) { return 0; } }
+  function gLoad() { try { var t = sessionStorage.getItem('rd_mk_gid') || ''; if (t && gExp(t) > Date.now() + 60000) GT = t; else sessionStorage.removeItem('rd_mk_gid'); } catch (e) {} }
+  function gSave(t) { GT = t || ''; try { if (GT) sessionStorage.setItem('rd_mk_gid', GT); else sessionStorage.removeItem('rd_mk_gid'); } catch (e) {} }
+  function rvAvatar(x, cls) { return x.p ? '<img class="' + cls + '" src="' + esc(x.p) + '" alt="" referrerpolicy="no-referrer">' : '<span class="' + cls + ' mk-ga">' + esc(initials(x.n)) + '</span>'; }
+  function rvBadge() {
+    var el = document.getElementById('mkRate'); if (!el) return;
+    el.innerHTML = !RV ? '' : RV.n ? '<button type="button" class="mk-rate" data-revs>' + '<b>' + STAR + '</b> ' + RV.avg.toFixed(1) + ' <span>(' + plural(RV.n, 'review') + ')</span></button>'
+      : '<button type="button" class="mk-rate none" data-revs>' + STAR + ' No reviews yet</button>';
+  }
+  function rvSection() {
+    var el = document.getElementById('mkRevs'); if (!el) return;
+    if (!RV) { el.hidden = true; return; }
+    el.hidden = false;
+    var mineId = MINE ? MINE.i : '', L = RV.list.slice(), shown = RV_ALL ? L : L.slice(0, 6);
+    var bars = RV.counts.map(function (c, i) { return '<div><span>' + (5 - i) + ' ' + STAR + '</span><i><b style="width:' + (RV.n ? c / RV.n * 100 : 0) + '%"></b></i><span>' + c + '</span></div>'; }).join('');
+    el.innerHTML = '<div class="mk-rv-top"><div class="mk-rv-big">' + (RV.n ? '<b>' + RV.avg.toFixed(1) + '</b>' + stars(RV.avg) + '<small>' + plural(RV.n, 'review') + '</small>' : '<b>&ndash;</b><small>No reviews yet</small>') + '</div>' +
+      '<div class="mk-rv-bars">' + bars + '</div>' +
+      '<div class="mk-rv-btns"><button type="button" class="mk-rv-rate" data-rate>' + (mineId ? '&#9998; Edit your review' : STAR + ' Rate Marketer') + '</button><button type="button" class="mk-rv-rep" data-report>' + ICON.flag + ' Report</button></div></div>' +
+      '<h2 class="mk-rv-h">Reviews of ' + esc(D.name) + '</h2>' +
+      (L.length ? '<div class="mk-rv-list">' + shown.map(function (x) {
+        var me = x.i === mineId;
+        return '<article class="mk-rv' + (me ? ' mine' : '') + '"><div class="mk-rv-who">' + rvAvatar(x, 'mk-rv-av') + '<div><b>' + esc(x.n) + (me ? ' (you)' : '') + '</b><small>' + esc(x.at) + (x.ed ? ' · edited' : '') + '</small></div><span class="mk-rv-g">' + ICON.g + 'Google</span></div>' +
+          stars(x.s) + (x.t ? '<p>' + esc(x.t) + '</p>' : '') + (me ? '<button type="button" class="mk-rv-ed" data-rate>Edit or delete</button>' : '') + '</article>';
+      }).join('') + '</div>' + (L.length > shown.length ? '<button type="button" class="mk-clear" data-rvall>Show all ' + L.length + ' reviews</button>' : '')
+        : '<p class="mk-empty" style="margin:0">Worked with ' + esc(D.name) + '? Be the first to rate them.</p>') +
+      '<p class="mk-rv-note">Reviews are from people who signed in with Google. RD Booking removes fake or abusive reviews.</p>';
+  }
+  function rvPaint() { rvBadge(); rvSection(); }
+  function rvLoad() {
+    api('getMarketerReviews', [SLUG]).then(function (r) { if (r && r.found) { RV = r; rvPaint(); } }, function () {});
+  }
+  /* the pop-up */
+  function rvOpen(mode) {
+    if (!RV) return;
+    RV_MODE = mode;
+    if (!RVM) {
+      RVM = document.createElement('div'); RVM.className = 'mk-sheet-bg mk-rv-bg'; RVM.hidden = true;
+      RVM.innerHTML = '<div class="mk-sheet mk-rv-sheet" role="dialog" aria-modal="true" aria-labelledby="mkRvT"><div class="mk-grab" aria-hidden="true"></div>' +
+        '<div class="mk-sh-h"><h3 id="mkRvT"></h3><button type="button" class="mk-sh-x" aria-label="Close">&times;</button></div><div id="mkRvB"></div></div>';
+      root.appendChild(RVM);
+      RVM.addEventListener('click', rvClick);
+      RVM.addEventListener('input', function (e) { if (e.target.id === 'mkRvTx') document.getElementById('mkRvC').textContent = e.target.value.length; });
+      RVM.addEventListener('change', function (e) { if (e.target.name === 'mkRr') document.getElementById('mkRpGo').disabled = false; });
+    }
+    RVM.hidden = false; document.body.style.overflow = 'hidden';
+    rvBody('');
+  }
+  function rvClose() { if (RVM && !RVM.hidden) { RVM.hidden = true; document.body.style.overflow = ''; } }
+  function rvTitle(t) { document.getElementById('mkRvT').textContent = t; }
+  function rvMsg(t, bad) { var m = document.getElementById('mkRvM'); if (m) { m.textContent = t || ''; m.className = 'mk-rv-msg' + (bad ? ' bad' : ''); } }
+  function rvBody(note) {
+    var B = document.getElementById('mkRvB'), rate = RV_MODE === 'rate';
+    if (!GT || !ME) {      // sign in first
+      rvTitle(rate ? 'Rate ' + D.name : 'Report ' + D.name);
+      B.innerHTML = '<div class="mk-gwhy">To keep ' + (rate ? 'ratings' : 'reports') + ' honest, please sign in with Google first.<ul><li>One review per Google account (you can edit it later)</li><li>Your name and photo show with your review; your email stays private</li></ul></div>' +
+        '<div id="mkGbtn" class="mk-gbtn"><span class="mk-rv-msg">Loading Google sign-in...</span></div><div class="mk-rv-msg' + (note ? ' bad' : '') + '" id="mkRvM">' + esc(note || '') + '</div>' +
+        '<p class="mk-priv">We only receive your name, email and profile photo from Google.</p>';
+      gButton();
+      return;
+    }
+    var who = '<div class="mk-who-g">' + rvAvatar(ME, 'mk-rv-av') + '<div><b>' + esc(ME.n) + '</b><small>' + esc(ME.e) + ' · signed in with Google</small></div><button type="button" data-gout>Not you?</button></div>';
+    if (rate) {
+      var s = MINE ? MINE.s : 0;
+      rvTitle(MINE ? 'Edit your review' : 'Rate ' + D.name);
+      B.innerHTML = who + '<p class="mk-q">How was your experience with this marketer?</p><div class="mk-stars" role="radiogroup" aria-label="Stars">' +
+        [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" role="radio" data-s="' + i + '" aria-checked="' + (i === s) + '" aria-label="' + i + ' star' + (i > 1 ? 's' : '') + '">' + STAR + '</button>'; }).join('') +
+        '</div><div class="mk-slab" id="mkSlab"></div><label class="mk-lab" for="mkRvTx">Your review (optional)</label><textarea id="mkRvTx" maxlength="600" placeholder="What went well? Was the information accurate?">' + esc(MINE ? MINE.t : '') + '</textarea>' +
+        '<div class="mk-cnt"><span id="mkRvC">' + (MINE ? MINE.t.length : 0) + '</span>/600</div><div class="mk-rv-msg" id="mkRvM"></div>' +
+        '<button type="button" class="mk-btn" id="mkRvGo"' + (s ? '' : ' disabled') + ' data-s0="' + s + '">' + (MINE ? 'Save changes' : 'Post review') + '</button>' +
+        (MINE ? '<button type="button" class="mk-btn ghost" id="mkRvDel">Delete my review</button>' : '') + '<p class="mk-priv">Reviews show your Google name and photo. Fake or abusive reviews are removed.</p>';
+      paintStars(s);
+    } else {
+      rvTitle('Report ' + D.name);
+      B.innerHTML = who + '<p class="mk-q" style="text-align:left">What’s wrong? Reports go privately to the RD Booking team, not to the marketer.</p><div class="mk-reasons">' +
+        REASONS.map(function (r) { return '<label><input type="radio" name="mkRr" value="' + r[0] + '">' + esc(r[1]) + '</label>'; }).join('') + '</div>' +
+        '<label class="mk-lab" for="mkRpTx">Details</label><textarea id="mkRpTx" maxlength="1000" placeholder="What happened? Add dates, amounts or links that help us check."></textarea>' +
+        '<div class="mk-rv-msg" id="mkRvM"></div><button type="button" class="mk-btn red" id="mkRpGo" disabled>Send report</button><p class="mk-priv">False reports may lead to your account being blocked from reporting.</p>';
+    }
+  }
+  function paintStars(n) {
+    Array.prototype.forEach.call(RVM.querySelectorAll('[data-s]'), function (b) { b.classList.toggle('on', +b.getAttribute('data-s') <= n); });
+    var l = document.getElementById('mkSlab'); if (l) l.textContent = LBL[n] || LBL[0];
+  }
+  var GIS = null;
+  function gScript() {
+    if (GIS) return GIS;
+    GIS = new Promise(function (ok, bad) {
+      if (window.google && google.accounts && google.accounts.id) { ok(); return; }
+      var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = function () { ok(); }; s.onerror = function () { GIS = null; bad(new Error('Google sign-in could not load. Check your connection and try again.')); };
+      document.head.appendChild(s);
+    });
+    return GIS;
+  }
+  var G_INIT = false;
+  function gButton() {
+    gScript().then(function () {
+      var box = document.getElementById('mkGbtn'); if (!box) return;
+      if (!G_INIT) { google.accounts.id.initialize({ client_id: RV.gcid, callback: gDone, ux_mode: 'popup', auto_select: false, itp_support: true, context: 'signin' }); G_INIT = true; }
+      box.innerHTML = '';
+      google.accounts.id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', logo_alignment: 'left', width: Math.min(360, Math.max(220, box.clientWidth || 300)) });
+    }, function (e) { var box = document.getElementById('mkGbtn'); if (box) box.innerHTML = '<span class="mk-rv-msg bad">' + esc(e.message) + '</span>'; });
+  }
+  function gDone(resp) {
+    var t = resp && resp.credential; if (!t) return;
+    gSave(t); rvMsg('Confirming your sign-in...');
+    api('mkReviewMine', [SLUG, t]).then(function (r) {
+      if (!r.ok) { gSave(''); ME = null; rvBody(r.message || 'Sign-in failed. Please try again.'); return; }
+      ME = r.me; MINE = r.mine; rvSection();
+      if (r.hidden && RV_MODE === 'rate') { rvBody(''); rvMsg('Your earlier review was removed by RD Booking for breaking the rules.', true); return; }
+      rvBody('');
+    }, function (e) { gSave(''); rvBody('Sign-in could not be checked: ' + e.message); });
+  }
+  function signinLost(r) { gSave(''); ME = null; rvBody(r.message || 'Please sign in again.'); }
+  function rvClick(e) {
+    var t = e.target;
+    if (t === RVM || t.closest('.mk-sh-x')) { rvClose(); return; }
+    if (t.closest('[data-gout]')) { gSave(''); ME = null; MINE = null; try { google.accounts.id.disableAutoSelect(); } catch (x) {} rvSection(); rvBody(''); return; }
+    var sb = t.closest('[data-s]');
+    if (sb) { var n = +sb.getAttribute('data-s'), go = document.getElementById('mkRvGo'); go.setAttribute('data-s0', n); go.disabled = false; paintStars(n);
+      Array.prototype.forEach.call(RVM.querySelectorAll('[data-s]'), function (b) { b.setAttribute('aria-checked', b === sb); }); return; }
+    if (t.closest('#mkRvGo') || t.closest('#mkRvDel')) {
+      var del = !!t.closest('#mkRvDel'), s = del ? 0 : +document.getElementById('mkRvGo').getAttribute('data-s0');
+      if (del && !confirm('Delete your review of ' + D.name + '?')) return;
+      if (!del && !s) { rvMsg('Tap a star first.', true); return; }
+      var btns = RVM.querySelectorAll('.mk-btn'); Array.prototype.forEach.call(btns, function (b) { b.disabled = true; }); rvMsg('Saving...');
+      api('mkReviewSave', [SLUG, GT, s, del ? '' : document.getElementById('mkRvTx').value]).then(function (r) {
+        if (!r.ok) { if (r.code === 'signin') { signinLost(r); return; } Array.prototype.forEach.call(btns, function (b) { b.disabled = false; }); rvMsg(r.message, true); return; }
+        MINE = r.mine; RV = r; rvPaint();
+        document.getElementById('mkRvB').innerHTML = '<div class="mk-rv-ok"><b>' + (del ? 'Your review was deleted.' : 'Thanks! Your review is posted.') + '</b>' + (del ? '' : '<br>You can edit or delete it any time from this page.') + '</div><button type="button" class="mk-btn ghost" data-rvdone>Done</button>';
+      }, function (err) { Array.prototype.forEach.call(btns, function (b) { b.disabled = false; }); rvMsg('Could not save: ' + err.message, true); });
+      return;
+    }
+    if (t.closest('#mkRpGo')) {
+      var rr = RVM.querySelector('input[name=mkRr]:checked'), tx = document.getElementById('mkRpTx').value.trim(), go2 = document.getElementById('mkRpGo');
+      if (!rr) { rvMsg('Choose what is wrong.', true); return; }
+      if (rr.value === 'other' && tx.length < 10) { rvMsg('Please tell us what happened.', true); return; }
+      go2.disabled = true; rvMsg('Sending...');
+      api('mkReportSend', [SLUG, GT, rr.value, tx]).then(function (r) {
+        if (!r.ok) { if (r.code === 'signin') { signinLost(r); return; } go2.disabled = false; rvMsg(r.message, true); return; }
+        document.getElementById('mkRvB').innerHTML = '<div class="mk-rv-ok"><b>Report sent. Thank you.</b><br>The RD Booking team will look into it. The marketer is not told who sent it.</div><button type="button" class="mk-btn ghost" data-rvdone>Done</button>';
+      }, function (err) { go2.disabled = false; rvMsg('Could not send: ' + err.message, true); });
+      return;
+    }
+    if (t.closest('[data-rvdone]')) rvClose();
+  }
+  function rvStart(mode) {
+    if (!GT || ME) { rvOpen(mode); return; }
+    rvOpen(mode); rvMsg('Confirming your sign-in...');      // a sign-in from earlier in this tab: no need to tap Google again
+    api('mkReviewMine', [SLUG, GT]).then(function (r) { if (r.ok) { ME = r.me; MINE = r.mine; rvSection(); } else gSave(''); rvBody(''); }, function () { gSave(''); rvBody(''); });
+  }
+  gLoad();
+
   function notFound(msg) {
     root.innerHTML = '<div class="mk-main" style="text-align:center;padding-top:16vh"><div class="mk-empty"><b style="font-size:18px;color:var(--ink)">This page isn\'t available</b><p>' + esc(msg || 'The link may be mistyped, or the page was turned off.') + '</p><p><a href="/" style="color:var(--p)">RD Booking Management System</a></p></div></div>';
     document.title = 'Page not available';
@@ -375,6 +545,6 @@
     var md = document.querySelector('meta[name=description]');
     if (!md) { md = document.createElement('meta'); md.name = 'description'; document.head.appendChild(md); }
     md.content = (D.bio || ('Resorts promoted by ' + D.name)).slice(0, 160);
-    route();
+    route(); rvLoad();      // update 56
   }, function (e) { notFound('The page could not load (' + e.message + '). Please refresh.'); });
 })();

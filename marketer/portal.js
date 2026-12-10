@@ -50,7 +50,12 @@
       if (!a.ok) throw new Error(a.message || 'That key could not be checked.');
       var st = a.state || {};
       if (st.role !== 'Marketer') throw new Error(st.reason === 'invalid' ? BLOCK.invalid : 'This is a Resort Owner key. Sign in at rdbookingms.com instead.');
-      if (!st.allowed) { $(renewId).innerHTML = renewHtml(st.renewal); throw new Error(BLOCK[st.reason] || 'Your account is not ready yet. Please contact us.'); }
+      if (!st.allowed) {
+        var canPay = st.reason === 'expired' && /^\d{6}$/.test(String(pin || ''));      // update 56: renew by QR with the key and PIN just typed
+        if (canPay) RN.pinAuth = { k: k, pin: pin };
+        $(renewId).innerHTML = (canPay ? '<button class="btn pri" type="button" data-rnopen="pin" style="width:100%;margin-top:10px">Renew now \u2014 pay by QR</button>' : '') + renewHtml(st.renewal);
+        throw new Error(BLOCK[st.reason] || 'Your account is not ready yet. Please contact us.');
+      }
       return api('verifyPin', [pin, k]);
     }).then(function (v) {
       if (!v || !v.ok) { var e = new Error((v && v.message) || 'Wrong PIN.'); e.pin = true; throw e; }
@@ -222,10 +227,119 @@
     var c = $('planCard'), left = r.daysLeft;
     $('tPlan').textContent = r.lifetime ? 'Lifetime' : (r.tier || '') + (left != null ? ' · ' + (left <= 0 ? 'last day today' : left + ' day' + (left === 1 ? '' : 's') + ' left') : '');
     var soon = !r.lifetime && left != null && left <= 7;
-    c.hidden = !soon; c.className = 'card plan' + (soon ? (left <= 2 ? ' bad' : ' warn') : '');
-    if (soon) c.innerHTML = '<h2>' + (r.tier === 'Demo' ? 'Your free demo ends soon' : 'Your plan ends soon') + '</h2><p class="hint">' + (r.expiry ? 'Last day: ' + esc(r.expiry) + '. ' : '') +
-      'Your page is hidden when the plan ends. ' + (r.tierPrice ? 'Your plan: ' + esc(r.tierPrice) + '.' : '') + '</p>' + renewHtml(r.renewal, true);
+    c.hidden = false; c.className = 'card plan' + (soon ? (left <= 2 ? ' bad' : ' warn') : '');
+    var used = D && D.resorts ? D.resorts.length : 0, lim = r.limits && r.limits.resorts;
+    // update 56: Subscription & Renewal, always shown; pay by QR from here
+    c.innerHTML = '<div class="sub-row"><div class="sub-ic" aria-hidden="true">&#9733;</div><div class="sub-t"><h2 style="margin:0">' + (soon ? (r.tier === 'Demo' ? 'Your free demo ends soon' : 'Your plan ends soon') : 'Subscription') + '</h2>' +
+      '<p class="hint" style="margin:2px 0 0">' + esc(r.lifetime ? 'Lifetime plan' : (r.tier || '') + ' plan' + (r.expiry ? ' \u00b7 ends ' + r.expiry : '') + (left != null ? ' \u00b7 ' + (left <= 0 ? 'last day today' : left + ' day' + (left === 1 ? '' : 's') + ' left') : '')) +
+      (lim ? ' \u00b7 ' + used + ' of ' + lim + ' resorts used' : '') + '</p></div></div>' +
+      (soon ? '<p class="hint">Your page is hidden when the plan ends.</p>' : '') +
+      (r.lifetime ? '' : '<button class="btn pri" type="button" data-rnopen="tok" style="width:100%;margin-top:12px">' + (r.tier === 'Demo' ? 'Choose a plan \u2014 pay by QR' : 'Renew or upgrade \u2014 pay by QR') + '</button>') + renewHtml(r.renewal, true);
   }
+  /* ---------- update 56: Subscription & Renewal (pay by QR, like Resort Owners) ----------
+   * getPayInfo(key, auth) -> {qr, note, hours, contact, amount, pending, mk: {tier, extra, currency, plans [{tier, base, x, inc, period, xper}], used}}
+   * submitPaymentReceipt(key, auth, picture, amount, reference, note, {tier, extra}) -> the License Admin's Receipts queue.
+   * auth = {token} when signed in, {pin} from the sign-in form when the plan has ended (the portal can't open then). */
+  var RN = { auth: null, info: null, tier: '', extra: 0, file: '', sent: null };
+  function rnMoney(n) { var c = (RN.info && RN.info.mk && RN.info.mk.currency) || '₱'; n = Math.round((Number(n) || 0) * 100) / 100; var p = (n % 1 === 0 ? String(n) : n.toFixed(2)).split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); return c + p.join('.'); }
+  function rnPlan() { var m = RN.info && RN.info.mk; return m && m.plans ? m.plans.filter(function (p) { return p.tier === RN.tier; })[0] || null : null; }
+  function rnTotal() { var p = rnPlan(); return p ? p.base + RN.extra * p.x : 0; }
+  function rnOpen(auth) {
+    RN.auth = auth || { token: TOKEN }; RN.info = null; RN.file = ''; RN.sent = null;
+    $('rnBg').hidden = false; document.body.style.overflow = 'hidden';
+    $('rnBody').innerHTML = '<p class="hint" style="text-align:center;padding:24px 0">Loading the payment details...</p>';
+    api('getPayInfo', [KEY, RN.auth]).then(function (r) {
+      if (!r || !r.ok) { $('rnBody').innerHTML = '<div class="msg err">' + esc((r && r.message) || 'The payment details could not be loaded.') + '</div>'; return; }
+      RN.info = r; var m = r.mk || {}, plans = m.plans || [];
+      RN.tier = plans.some(function (p) { return p.tier === m.tier; }) ? m.tier : plans.length ? plans[0].tier : '';
+      var p = rnPlan(), need = p && m.used != null ? Math.max(0, m.used - p.inc) : 0;
+      RN.extra = Math.max(Number(m.extra) || 0, need);
+      rnDraw();
+    }, function (e) { $('rnBody').innerHTML = '<div class="msg err">Could not load the payment details: ' + esc(e.message) + '</div>'; });
+  }
+  function rnClose() { $('rnBg').hidden = true; document.body.style.overflow = ''; }
+  function rnDraw() {
+    var r = RN.info, m = r.mk || {}, plans = m.plans || [], h = '';
+    if (r.pending || RN.sent) {
+      var at = RN.sent ? RN.sent.at : r.pending.at;
+      $('rnBody').innerHTML = '<div class="rn-ok"><b>' + (RN.sent ? 'Receipt sent.' : 'Your receipt is being checked.') + '</b><br>' + (RN.sent ? esc(RN.sent.what) + '. ' : 'Sent ' + esc(at) + '. ') +
+        'It is checked within ' + esc(r.hours || 48) + ' hours, and your plan is extended as soon as the payment is confirmed. We’ll email you.</div><button class="btn pri" type="button" data-rnx style="width:100%;margin-top:14px">Done</button>';
+      return;
+    }
+    if (plans.length) {
+      h += '<p class="rn-st">1. Choose your Resort Marketer plan</p><div class="rn-plans">' + plans.map(function (p) {
+        return '<button type="button" class="rn-plan' + (p.tier === RN.tier ? ' on' : '') + '" data-rntier="' + esc(p.tier) + '" aria-pressed="' + (p.tier === RN.tier) + '">' + (p.tier === m.tier ? '<span class="rn-cur">CURRENT</span>' : '') +
+          '<b>' + esc(p.tier) + '</b><span class="rn-pr">' + rnMoney(p.base) + '</span><small>' + esc(p.period) + '</small><small>' + p.inc + ' resort' + (p.inc === 1 ? '' : 's') + ' included</small></button>';
+      }).join('') + '</div>';
+      var p = rnPlan();
+      if (p && p.x > 0) h += '<div class="rn-step"><div><b>Extra resorts</b><br><span>' + rnMoney(p.x) + ' each, ' + esc(p.xper) + (m.used != null ? ' · you have ' + m.used + ' resort' + (m.used === 1 ? '' : 's') : '') + '</span></div>' +
+        '<button type="button" class="rn-pm" data-rnx2="-1" aria-label="Fewer extra resorts">&minus;</button><output id="rnN">' + RN.extra + '</output><button type="button" class="rn-pm" data-rnx2="1" aria-label="More extra resorts">+</button></div>';
+      if (p) h += '<div class="rn-sum"><div><span>' + esc(p.tier) + ' plan (' + p.inc + ' resorts)</span><span>' + rnMoney(p.base) + '</span></div>' +
+        (RN.extra && p.x > 0 ? '<div><span>' + RN.extra + ' extra resort' + (RN.extra === 1 ? '' : 's') + ' &times; ' + rnMoney(p.x) + '</span><span>' + rnMoney(RN.extra * p.x) + '</span></div>' : '') +
+        '<div class="rn-tot"><span>Total to pay</span><span>' + rnMoney(rnTotal()) + '</span></div></div>' +
+        (p && m.used != null && m.used > p.inc + RN.extra ? '<p class="hint" style="color:var(--warn)">You show ' + m.used + ' resorts; this plan covers ' + (p.inc + RN.extra) + '. Add extra resorts or remove some later.</p>' : '');
+    } else if (r.amount) h += '<p class="hint" style="font-size:15px">Amount due: <b>' + esc(r.amount) + '</b></p>';
+    else h += '<p class="hint">Choose a plan with us, then pay and upload the receipt here.</p>';
+    h += '<p class="rn-st">' + (plans.length ? '2. ' : '') + 'Scan and pay</p>' + (r.qr ? '<img class="rn-qr" src="' + r.qr + '" alt="Payment QR code">' : '<p class="hint">No QR code has been set up yet. Pay using the contact details below, then upload your receipt here.</p>');
+    if (r.note) h += '<p class="hint" style="text-align:center">' + esc(r.note) + '</p>';
+    var c = r.contact || {}, cl = [];
+    if (c.phone) cl.push(esc(c.phone)); if (c.email) cl.push(esc(c.email));
+    if (cl.length) h += '<p class="hint" style="text-align:center">' + cl.join(' · ') + '</p>';
+    h += '<p class="rn-st">' + (plans.length ? '3. ' : '') + 'Upload your receipt</p><label class="rn-drop" for="rnFile">' + (RN.file ? '<img src="' + RN.file + '" alt="Your receipt"><span>Tap to change</span>' : '<b>Tap to add the receipt screenshot</b><span>JPG or PNG</span>') + '</label><input type="file" id="rnFile" accept="image/*" hidden>' +
+      '<div class="grid2"><div><label for="rnAmt">Amount paid</label><input type="text" id="rnAmt" inputmode="decimal" maxlength="20" value="' + (rnTotal() ? String(rnTotal()) : '') + '"></div>' +
+      '<div><label for="rnRef">Reference no.</label><input type="text" id="rnRef" maxlength="80" placeholder="e.g. 1029 384 7561"></div></div>' +
+      '<div class="msg" id="rnMsg" role="status" aria-live="polite"></div><button class="btn pri" type="button" id="rnSend" style="width:100%;margin-top:6px">Send for checking</button>' +
+      '<p class="hint" style="text-align:center">Receipts are checked within ' + esc(r.hours || 48) + ' hours. Your plan is extended as soon as it’s confirmed.</p>';
+    var keepRef = $('rnRef') ? $('rnRef').value : '';
+    $('rnBody').innerHTML = h; if (keepRef) $('rnRef').value = keepRef;
+  }
+  function rnShrink(f) {      // the receipt as a JPEG under about 1.4 MB
+    return new Promise(function (ok, bad) {
+      var u = URL.createObjectURL(f), im = new Image();
+      im.onload = function () {
+        URL.revokeObjectURL(u);
+        var s = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+        cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s);
+        var x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(im, 0, 0, cv.width, cv.height);
+        var q = .85, d = cv.toDataURL('image/jpeg', q); while (d.length > 1800000 && q > .4) { q -= .15; d = cv.toDataURL('image/jpeg', q); }
+        ok(d);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); bad(new Error('That file is not a picture.')); };
+      im.src = u;
+    });
+  }
+  function rnSend() {
+    if (!RN.file) { msg('rnMsg', 'Add a picture of your receipt first.', 'err'); return; }
+    var amt = $('rnAmt').value.replace(/[^\d.]/g, ''), ref = $('rnRef').value.trim(), p = rnPlan();
+    if (!amt) { msg('rnMsg', 'Enter the amount you paid.', 'err'); return; }
+    var b = $('rnSend'); b.disabled = true; msg('rnMsg', 'Sending...');
+    api('submitPaymentReceipt', [KEY, RN.auth, RN.file, amt, ref, '', p ? { tier: p.tier, extra: RN.extra } : null]).then(function (r) {
+      b.disabled = false;
+      if (!r.ok) { msg('rnMsg', r.message || 'The receipt could not be sent.', 'err'); if (r.pending) { RN.info.pending = r.pending; rnDraw(); } return; }
+      RN.info.hours = r.hours || RN.info.hours;
+      RN.sent = { at: r.at, what: (p ? p.tier + ' plan' + (RN.extra ? ' + ' + RN.extra + ' extra resort' + (RN.extra === 1 ? '' : 's') : '') + ', ' : '') + rnMoney(amt) };
+      rnDraw();
+    }, function (e) { b.disabled = false; msg('rnMsg', 'Could not send: ' + e.message, 'err'); });
+  }
+  $('rnBg').addEventListener('click', function (e) {
+    var t = e.target;
+    if (t === $('rnBg') || t.closest('[data-rnx]')) { rnClose(); return; }
+    var pb = t.closest('[data-rntier]');
+    if (pb) { RN.tier = pb.getAttribute('data-rntier'); var p = rnPlan(), m = RN.info.mk || {}; RN.extra = p && p.x ? Math.max(Number(m.extra) || 0, m.used != null ? m.used - p.inc : 0, 0) : 0; rnDraw(); return; }      // what this plan needs
+    var pm = t.closest('[data-rnx2]');
+    if (pm) { RN.extra = Math.min(50, Math.max(0, RN.extra + Number(pm.getAttribute('data-rnx2')))); rnDraw(); return; }
+    if (t.closest('#rnSend')) rnSend();
+  });
+  $('rnBg').addEventListener('change', function (e) {
+    if (e.target.id !== 'rnFile' || !e.target.files[0]) return;
+    rnShrink(e.target.files[0]).then(function (d) { RN.file = d; var a = $('rnAmt').value, r = $('rnRef').value; rnDraw(); $('rnAmt').value = a; $('rnRef').value = r; }, function (err) { msg('rnMsg', err.message, 'err'); });
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('rnBg').hidden) rnClose(); });
+  document.addEventListener('click', function (e) {      // "Renew" buttons on the plan card and on the sign-in screen
+    var b = e.target.closest ? e.target.closest('[data-rnopen]') : null; if (!b) return;
+    if (b.getAttribute('data-rnopen') === 'pin') { if (RN.pinAuth) { KEY = RN.pinAuth.k; rnOpen({ pin: RN.pinAuth.pin }); } }
+    else rnOpen({ token: TOKEN });
+  });
   function avatar(el, photo, name) { el.innerHTML = photo ? img(photo.t) : esc(initials(name)); fillImgs(el); }
   var PHOTO = null;      // the profile photo being edited ({f,t}; null = none)
   function fillProfile() {
