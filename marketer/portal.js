@@ -230,7 +230,7 @@
   var PHOTO = null;      // the profile photo being edited ({f,t}; null = none)
   function fillProfile() {
     var P = D.profile; PHOTO = P.photo || null;
-    $('pName').value = P.name || ''; $('pSlug').value = P.slug || ''; $('pBio').value = P.bio || ''; $('pFb').value = P.fb || '';
+    $('pName').value = P.name || ''; $('pSlug').value = P.slug || ''; $('pBio').value = P.bio || ''; $('pArea').value = P.area || ''; $('pFb').value = P.fb || '';
     $('pPhone').value = P.phone || ''; $('pEmail').value = P.email || ''; $('pOn').checked = P.on !== false;
     $('tName').textContent = P.name || 'Your marketer name';
     avatar($('tAv'), PHOTO, P.name); avatar($('pPhoto'), PHOTO, P.name);
@@ -285,7 +285,7 @@
   });
   $('pPhotoX').onclick = function () { PHOTO = null; avatar($('pPhoto'), null, $('pName').value); this.hidden = true; msg('pMsg', 'Press Save profile to remove the photo.'); };
   $('pSave').onclick = function () {
-    var p = { name: $('pName').value.trim(), slug: D && D.profile.slug ? D.profile.slug : slugify($('pSlug').value), bio: $('pBio').value.trim(), fb: $('pFb').value.trim(), phone: $('pPhone').value.trim(),
+    var p = { name: $('pName').value.trim(), slug: D && D.profile.slug ? D.profile.slug : slugify($('pSlug').value), bio: $('pBio').value.trim(), area: $('pArea').value.trim(), fb: $('pFb').value.trim(), phone: $('pPhone').value.trim(),
               email: $('pEmail').value.trim(), on: $('pOn').checked, photo: PHOTO };
     if (!p.name) { msg('pMsg', 'Please enter your marketer name.', 'err'); $('pName').focus(); return; }
     if (!p.slug) { msg('pMsg', 'Choose the public name of your page.', 'err'); $('pSlug').focus(); return; }
@@ -405,10 +405,12 @@
   /* ---------- resort editor ---------- */
   var ED = null, DIRTY = false;
   function edOpen(r) {
-    ED = r ? JSON.parse(JSON.stringify(r)) : { id: '', name: '', desc: '', loc: '', logo: null, sec: [{ n: 'Pool Area', p: [] }, { n: 'Bedrooms', p: [] }] };
+    ED = r ? JSON.parse(JSON.stringify(r)) : { id: '', name: '', desc: '', loc: '', hi: '', guests: 0, beds: 0, amen: [], logo: null, sec: [{ n: 'Pool Area', p: [] }, { n: 'Bedrooms', p: [] }] };
     DIRTY = false;
     $('edT').textContent = r ? 'Edit resort' : 'Add a resort';
     $('eName').value = ED.name; $('eLoc').value = ED.loc || ''; $('eDesc').value = ED.desc || ''; msg('eMsg', '');
+    $('eHi').value = ED.hi || ''; $('eGuests').value = ED.guests || ''; $('eBeds').value = ED.beds || ''; $('eAmIn').value = '';
+    ED.amen = Array.isArray(ED.amen) ? ED.amen.slice() : []; amRender();
     edLogo(); edSecs();
     $('edBg').hidden = false; document.body.style.overflow = 'hidden'; setTimeout(function () { $('eName').focus(); }, 50);
   }
@@ -416,7 +418,24 @@
     if (!force && DIRTY && !confirm('Leave without saving? Photos you added here are not kept.')) return;
     $('edBg').hidden = true; document.body.style.overflow = ''; ED = null;
   }
-  ['eName', 'eLoc', 'eDesc'].forEach(function (id) { $(id).addEventListener('input', function () { DIRTY = true; }); });
+  ['eName', 'eLoc', 'eDesc', 'eHi', 'eGuests', 'eBeds'].forEach(function (id) { $(id).addEventListener('input', function () { DIRTY = true; }); });
+  /* 2026-12-11: amenities as chips (at most 16, no repeats), with common ones to tap */
+  var AM_MAX = 16, AM_SUG = ['Swimming pool', 'Kiddie pool', 'Hot spring pool', 'Videoke', 'Billiards', 'Kitchen', 'Wi-Fi', 'Air-conditioned rooms', 'Grill area', 'Parking', 'Beach access', 'Function hall'];
+  function amHas(a) { a = a.toLowerCase(); return ED.amen.some(function (x) { return x.toLowerCase() === a; }); }
+  function amRender() {
+    $('eAm').innerHTML = ED.amen.map(function (a, i) { return '<span>' + esc(a) + '<button type="button" data-amx="' + i + '" aria-label="Remove ' + esc(a) + '">&times;</button></span>'; }).join('');
+    var full = ED.amen.length >= AM_MAX;
+    $('eAmSug').innerHTML = full ? '' : AM_SUG.filter(function (a) { return !amHas(a); }).map(function (a) { return '<button type="button" data-ams="' + esc(a) + '">+ ' + esc(a) + '</button>'; }).join('');
+    $('eAmIn').disabled = $('eAmAdd').disabled = full;
+  }
+  function amAdd(v) {
+    String(v || '').split(',').forEach(function (a) { a = a.replace(/\s+/g, ' ').trim().slice(0, 30); if (a && !amHas(a) && ED.amen.length < AM_MAX) ED.amen.push(a); });
+    DIRTY = true; amRender();
+  }
+  $('eAmAdd').onclick = function () { amAdd($('eAmIn').value); $('eAmIn').value = ''; $('eAmIn').focus(); };
+  $('eAmIn').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); $('eAmAdd').onclick(); } });
+  $('eAm').addEventListener('click', function (e) { var b = e.target.closest('[data-amx]'); if (b) { ED.amen.splice(+b.getAttribute('data-amx'), 1); DIRTY = true; amRender(); } });
+  $('eAmSug').addEventListener('click', function (e) { var b = e.target.closest('[data-ams]'); if (b) amAdd(b.getAttribute('data-ams')); });
   function edLogo() { $('eLogo').innerHTML = ED.logo ? img(ED.logo.t) : 'No logo'; fillImgs($('eLogo')); $('eLogoX').hidden = !ED.logo; }
   function edSecs() {
     var tot = 0; ED.sec.forEach(function (s) { tot += s.p.length; });
@@ -555,6 +574,8 @@
   });
   $('edSave').onclick = function () {
     ED.name = $('eName').value.trim(); ED.loc = $('eLoc').value.trim(); ED.desc = $('eDesc').value.trim();
+    if ($('eAmIn').value.trim()) { amAdd($('eAmIn').value); $('eAmIn').value = ''; }      // typed but not added yet
+    ED.hi = $('eHi').value.trim(); ED.guests = Math.max(0, Math.min(999, Math.floor(+$('eGuests').value || 0))); ED.beds = Math.max(0, Math.min(99, Math.floor(+$('eBeds').value || 0)));
     if (!ED.name) { msg('eMsg', 'Please enter the resort name.', 'err'); $('eName').focus(); return; }
     busy('Saving the resort...');
     api('mkSaveResort', [TOKEN, ED]).then(function (r) {

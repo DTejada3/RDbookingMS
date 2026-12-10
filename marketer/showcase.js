@@ -1,20 +1,34 @@
-/* Resort Marketer showcase: rdbookingms.com/<marketer name>/resorts (Booking App update 51; logo tiles and all photos of an opened resort at once since 2026-12-11). Loaded by 404.html,
- * which sets window.RD_MK (the marketer name) and has #mk. Calls getMarketerPage and getMarketerPhotos; no sign-in. */
+/* Resort Marketer showcase: rdbookingms.com/<marketer name>/resorts (Booking App update 51). Loaded by 404.html,
+ * which sets window.RD_MK (the marketer name) and has #mk. Calls getMarketerPage and getMarketerPhotos; no sign-in.
+ * 2026-12-11: logo tiles and all photos of an opened resort at once.
+ * 2026-12-11 (update 3): portfolio layout: sticky marketer header with Verified badge, contact row and Share; search and filter pills;
+ *   resort cards (first photo cover, highlight pill, round logo badge, guests / bedrooms / amenities); a footer kept at the
+ *   bottom of the screen. The optional resort fields hi, guests, beds, amen and the profile's area come from Code update 55;
+ *   with an older server they are simply left out. No calendar or dates on this page. */
 (function () {
   'use strict';
   var API = String(window.RD_API_URL || '').trim(), SLUG = String(window.RD_MK || ''), root = document.getElementById('mk');
   if (!root || !SLUG) return;
+  var SV = ' viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
   var ICON = {
-    call: '<svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
-    text: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
-    msgr: '<svg viewBox="0 0 24 24"><path d="M3 20l1.3-3.9A8.5 8 0 1 1 7.7 19z"/><path d="M8 13l3-3 2 2 3-3"/></svg>',
-    fb: '<svg viewBox="0 0 24 24"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></svg>',
-    mail: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
-    pin: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+    call: '<svg' + SV + '><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+    text: '<svg' + SV + '><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>',
+    msgr: '<svg' + SV + '><path d="M3 20l1.3-3.9A8.5 8 0 1 1 7.7 19z"/><path d="M8 13l3-3 2 2 3-3"/></svg>',
+    fb: '<svg' + SV + '><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></svg>',
+    mail: '<svg' + SV + '><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+    pin: '<svg' + SV + '><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+    share: '<svg' + SV + '><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>',
+    check: '<svg' + SV + ' stroke-width="3"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    users: '<svg' + SV + '><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>',
+    bed: '<svg' + SV + '><path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/></svg>',
+    photo: '<svg' + SV + '><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg>',
+    search: '<svg' + SV + '><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+    badge: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5l2.6 2 3.2-.3 1 3.1 2.7 1.8-1 3.1 1 3.1-2.7 1.8-1 3.1-3.2-.3-2.6 2-2.6-2-3.2.3-1-3.1L2.5 14.3l1-3.1-1-3.1 2.7-1.8 1-3.1 3.2.3z"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function initials(n) { return String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '?'; }
   function dial(v) { v = String(v || '').trim(); return (v.charAt(0) === '+' ? '+' : '') + v.replace(/\D/g, ''); }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
   function api(fn, args) {
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: fn, args: args }) })
       .then(function (r) { return r.json(); })
@@ -52,68 +66,142 @@
   }, { rootMargin: '300px 0px' }) : null;
   function fill(img) {
     var id = img.getAttribute('data-id'), full = img.getAttribute('data-full');
-    // carousel slides: the small copy shows at once, then the full copy (up to 2048 px) replaces it, so photos are sharp
+    // the small copy shows at once, then the full copy (up to 2048 px) replaces it, so photos are sharp
     want(id, function (d) { if (!img.getAttribute('data-sharp')) img.src = d; img.classList.remove('mk-sk'); if (full) want(full, function (f) { img.src = f; img.setAttribute('data-sharp', '1'); }); });
   }
   function lazy(box) { Array.prototype.forEach.call(box.querySelectorAll('img[data-id]'), function (i) { if (IO) IO.observe(i); else fill(i); }); }
   // an opened resort: every photo is asked for at once (small copies first, in page order, then the sharp ones), so slides
   // off to the side are ready before they are swiped to. Pictures already here are kept for the visit (PICS).
   function eager(box) { Array.prototype.forEach.call(box.querySelectorAll('img[data-id]'), fill); }
-  function imgTag(id, alt, cls, full) { return '<img class="mk-sk' + (cls ? ' ' + cls : '') + '" data-id="' + esc(id) + '"' + (full ? ' data-full="' + esc(full) + '"' : '') + ' alt="' + esc(alt || '') + '" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">'; }
+  function imgTag(id, alt, cls, full) { return '<img class="mk-sk' + (cls ? ' ' + cls : '') + '" data-id="' + esc(id) + '"' + (full ? ' data-full="' + esc(full) + '"' : '') + ' alt="' + esc(alt || '') + '" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">'; }
+
+  /* ---------- resort facts (the optional fields come from Code update 55) ---------- */
+  function count(r) { var n = 0; (r.sec || []).forEach(function (s) { n += s.p.length; }); return n; }
+  // first uploaded photo of the resort (the first section that has one): [small, full]
+  function firstPhoto(r) { var L = r.sec || []; for (var i = 0; i < L.length; i++) if (L[i].p && L[i].p[0]) return L[i].p[0]; return null; }
+  function place(loc) { return String(loc || '').split(',')[0].trim(); }                      // "Pansol, Calamba, Laguna" -> "Pansol"
+  function amen(r) { return (Array.isArray(r.amen) ? r.amen : []).map(function (a) { return String(a || '').trim(); }).filter(Boolean); }
+  function num(v) { v = Math.floor(Number(v) || 0); return v > 0 && v < 1000 ? v : 0; }
+  // the marketer's base: the profile's area (update 55), else the province most of the resorts are in
+  function baseArea() {
+    if (D.area) return D.area;
+    var c = {}, best = '', n = 0;
+    D.resorts.forEach(function (r) { var p = String(r.loc || '').split(',').pop().trim(); if (p) c[p] = (c[p] || 0) + 1; });
+    Object.keys(c).forEach(function (k) { if (c[k] > n) { n = c[k]; best = k; } });
+    return best;
+  }
+  // filter pills: places, highlights, guest sizes and amenities shared by some (not all) of the resorts
+  // tags are matched without regard to capitals ("Hot Spring Pool" = "Hot spring pool"); the first spelling seen is shown
+  var LABEL = {};
+  function tag(kind, v) { v = String(v || '').trim(); if (!v) return ''; var k = kind + ':' + v.toLowerCase(); if (!LABEL[k]) LABEL[k] = v; return k; }
+  function tagsOf(r) {
+    var t = [], g = num(r.guests);
+    t.push(tag('p', place(r.loc)), tag('f', r.hi));
+    if (g) [10, 20, 30, 50].forEach(function (x) { if (g >= x) t.push('g:' + x); });
+    amen(r).forEach(function (a) { t.push(tag('f', a)); });
+    return t.filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+  }
+  function tagLabel(k) { return k.charAt(0) === 'g' ? k.slice(2) + '+ guests' : LABEL[k] || k.slice(2); }
+  function pillList() {
+    var c = {}, total = D.resorts.length;
+    D.resorts.forEach(function (r) { tagsOf(r).forEach(function (k) { c[k] = (c[k] || 0) + 1; }); });
+    var keys = Object.keys(c).filter(function (k) { return c[k] < total; });
+    var rank = { p: 0, g: 1, f: 2 };
+    keys.sort(function (a, b) { return rank[a[0]] - rank[b[0]] || (a[0] === 'g' ? +a.slice(2) - +b.slice(2) : c[b] - c[a] || a.localeCompare(b)); });
+    var out = [], used = { p: 0, g: 0, f: 0 }, cap = { p: 4, g: 2, f: 4 };
+    keys.forEach(function (k) { if (used[k[0]] < cap[k[0]]) { used[k[0]]++; out.push([k, c[k]]); } });
+    return out;
+  }
 
   /* ---------- page ---------- */
-  var D = null;
-  root.innerHTML = '<div class="mk-top"><div class="mk-top-in"><div class="mk-av mk-sk"></div><div class="mk-who"><div class="mk-sk" style="height:18px;width:60%"></div></div></div></div>' +
-    '<main class="mk-main"><div class="mk-grid">' + [1, 2, 3].map(function () { return '<div class="mk-sk" style="aspect-ratio:4/3"></div>'; }).join('') + '</div></main>';
-  function contacts(c) {
+  var D = null, Q = '', TAG = '';
+  root.innerHTML = '<div class="mk-top"><div class="mk-top-in"><div class="mk-id"><div class="mk-av mk-sk"></div><div class="mk-who"><div class="mk-sk" style="height:18px;width:60%"></div></div></div></div></div>' +
+    '<main class="mk-main"><div class="mk-grid">' + [1, 2, 3].map(function () { return '<div class="mk-sk" style="aspect-ratio:4/5;border-radius:20px"></div>'; }).join('') + '</div></main>';
+  function contacts(c, resort) {
     var h = '', nums = String(c.phone || '').split(/\s*(?:\/|,|;|\bor\b)\s*/i).filter(function (x) { return dial(x).replace('+', '').length >= 5; });
-    if (c.fb) h += '<a class="pri" href="' + esc(c.fb) + '" target="_blank" rel="noopener">' + (/m\.me|messenger\.com/i.test(c.fb) ? ICON.msgr + 'Messenger' : ICON.fb + 'Facebook') + '</a>';
+    var q = 'Hi ' + D.name + ', I saw ' + (resort ? resort + ' on ' : '') + 'your resorts page and I would like to ask about it.';
+    if (c.fb) h += '<a class="pri" href="' + esc(c.fb) + '" target="_blank" rel="noopener">' + (/m\.me|messenger\.com/i.test(c.fb) ? ICON.msgr + '<span>Messenger</span>' : ICON.fb + '<span>Facebook</span>') + '</a>';
     if (nums.length) {
-      h += '<a href="tel:' + esc(dial(nums[0])) + '" target="_top">' + ICON.call + 'Call</a>';
-      h += '<a href="sms:' + esc(dial(nums[0])) + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent('Hi ' + D.name + ', I saw your resorts page and I would like to ask about a booking.') + '" target="_top">' + ICON.text + 'Text</a>';
+      h += '<a href="tel:' + esc(dial(nums[0])) + '" target="_top">' + ICON.call + '<span>Call</span></a>';
+      h += '<a href="sms:' + esc(dial(nums[0])) + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(q) + '" target="_top">' + ICON.text + '<span>Text</span></a>';
     }
-    if (c.email) h += '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Resort booking inquiry') + '">' + ICON.mail + 'Email</a>';
+    if (c.email) h += '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Resort inquiry' + (resort ? ': ' + resort : '')) + '&body=' + encodeURIComponent(q) + '">' + ICON.mail + '<span>Email</span></a>';
     return h;
   }
   function header() {
+    var n = D.resorts.length, area = baseArea();
     return '<header class="mk-top"><div class="mk-top-in">' +
-      '<div class="mk-av">' + (D.photo ? imgTag(D.photo, D.name) : esc(initials(D.name))) + '</div>' +
-      '<div class="mk-who"><span class="mk-tag">Resort Marketer</span><h1>' + esc(D.name) + '</h1>' + (D.bio ? '<p>' + esc(D.bio) + '</p>' : '') + '</div>' +
-      '<nav class="mk-ct" aria-label="Contact ' + esc(D.name) + '">' + contacts(D.contacts || {}) + '</nav></div></header>';
+      '<div class="mk-id"><div class="mk-av">' + (D.photo ? imgTag(D.photo, D.name) : esc(initials(D.name))) + '</div>' +
+      '<div class="mk-who"><div class="mk-badges"><span class="mk-ver">' + ICON.badge + 'Verified</span><span class="mk-tag">Resort Marketer</span></div>' +
+      '<h1>' + esc(D.name) + '</h1><p class="mk-meta">' + (area ? '<span>' + ICON.pin + esc(area) + '</span>' : '') + '<span>' + plural(n, 'resort') + '</span></p></div></div>' +
+      '<div class="mk-acts"><nav class="mk-ct" aria-label="Contact ' + esc(D.name) + '">' + contacts(D.contacts || {}) + '</nav>' +
+      '<button class="mk-share" type="button" data-share aria-label="Share this page">' + ICON.share + '</button></div>' +
+      '</div></header>';
   }
-  function count(r) { var n = 0; (r.sec || []).forEach(function (s) { n += s.p.length; }); return n; }
-  // first uploaded photo of the resort (the first section that has one)
-  function firstPhoto(r) { var L = r.sec || []; for (var i = 0; i < L.length; i++) if (L[i].p && L[i].p[0]) return L[i].p[0][0]; return ''; }
-  function gridHTML() {
-    if (!D.resorts.length) return '<div class="mk-empty">No resorts are listed yet. Please check back soon.</div>';
-    return '<h2 class="mk-h2">' + D.resorts.length + ' resort' + (D.resorts.length === 1 ? '' : 's') + '</h2><div class="mk-grid">' + D.resorts.map(function (r) {
-      // the tile shows the resort's logo; with no logo, its first photo; with neither, its initials
-      var cv = r.logo || firstPhoto(r), n = count(r);
-      return '<button class="mk-card" type="button" data-r="' + esc(r.id) + '"><div class="mk-cover' + (r.logo ? ' is-logo' : '') + '">' +
-        (cv ? imgTag(cv, '') : '<span class="mk-ini" aria-hidden="true">' + esc(initials(r.name)) + '</span>') + '</div>' +
-        '<div class="mk-card-b"><b>' + esc(r.name) + '</b>' + (r.loc ? '<span>' + ICON.pin + ' ' + esc(r.loc) + '</span>' : '') + '<span>' + n + ' photo' + (n === 1 ? '' : 's') + '</span></div></button>';
-    }).join('') + '</div>';
+  function tools() {
+    var p = pillList(), n = D.resorts.length;
+    return (D.bio ? '<p class="mk-bio">' + esc(D.bio) + '</p>' : '') +
+      (n > 1 ? '<div class="mk-tools"><label class="mk-search">' + ICON.search + '<input id="mkQ" type="search" placeholder="Search resorts..." aria-label="Search resorts" autocomplete="off" value="' + esc(Q) + '"></label>' +
+        '<div class="mk-pills" role="group" aria-label="Filter resorts"><button type="button" data-tag=""' + (TAG ? '' : ' class="on" aria-pressed="true"') + '>All (' + n + ')</button>' +
+        p.map(function (x) { return '<button type="button" data-tag="' + esc(x[0]) + '"' + (TAG === x[0] ? ' class="on" aria-pressed="true"' : '') + '>' + esc(tagLabel(x[0])) + ' (' + x[1] + ')</button>'; }).join('') + '</div></div>' : '') +
+      '<div class="mk-head"><h2 id="mkCount"></h2><p>Select a resort below to view photo galleries, amenities, and property details.</p></div><div id="mkList"></div>';
+  }
+  function matches(r) {
+    if (TAG && tagsOf(r).indexOf(TAG) < 0) return false;
+    if (!Q) return true;
+    var hay = [r.name, r.loc, r.desc, r.hi].concat(amen(r), (r.sec || []).map(function (s) { return s.n; })).join(' ').toLowerCase();
+    return Q.toLowerCase().split(/\s+/).filter(Boolean).every(function (w) { return hay.indexOf(w) >= 0; });
+  }
+  function card(r) {
+    var f = firstPhoto(r), n = count(r), g = num(r.guests), b = num(r.beds), am = amen(r), pill = [r.hi, place(r.loc)].filter(Boolean).join(' • ');
+    var checks = (n ? [plural(n, 'photo')] : []).concat(am.slice(0, 2), b ? [plural(b, 'bedroom')] : []);
+    return '<a class="mk-card" href="#' + esc(encodeURIComponent(r.id)) + '" data-r="' + esc(r.id) + '">' +
+      '<div class="mk-cover' + (f ? '' : ' none') + '">' + (f ? imgTag(f[0], "", '', f[1]) : '<span class="mk-ini" aria-hidden="true">' + esc(initials(r.name)) + '</span><span class="mk-soon">Photos coming soon</span>') +
+        (pill ? '<span class="mk-hi">' + esc(pill) + '</span>' : '') +
+        '<span class="mk-logo">' + (r.logo ? imgTag(r.logo, '') : esc(initials(r.name))) + '</span></div>' +
+      '<div class="mk-card-b"><h3>' + esc(r.name) + '</h3>' +
+        '<p class="mk-meta">' + (r.loc ? '<span>' + ICON.pin + esc(r.loc) + '</span>' : '') + (g ? '<span>' + ICON.users + 'Up to ' + g + ' guests</span>' : '') + '</p>' +
+        '<ul class="mk-checks">' + checks.map(function (c) { return '<li>' + ICON.check + esc(c) + '</li>'; }).join('') + '</ul>' +
+        '<span class="mk-go">View Details &amp; Photos <b aria-hidden="true">&rarr;</b></span></div></a>';
+  }
+  function list() {
+    var box = document.getElementById('mkList'); if (!box) return;
+    var L = D.resorts.filter(matches);
+    document.getElementById('mkCount').textContent = L.length + ' resort' + (L.length === 1 ? '' : 's') + ' available';
+    box.innerHTML = !D.resorts.length ? '<div class="mk-empty">No resorts are listed yet. Please check back soon.</div>' :
+      !L.length ? '<div class="mk-empty">No resorts match your search.<br><button type="button" class="mk-clear" data-clear>Show all resorts</button></div>' :
+      '<div class="mk-grid">' + L.map(card).join('') + '</div>';
+    lazy(box);
   }
   function resortHTML(r) {
-    return '<button class="mk-back" type="button" data-back>&lsaquo; All resorts</button>' +
-      '<div class="mk-rhead"><div class="mk-logo">' + (r.logo ? imgTag(r.logo, '') : esc(initials(r.name))) + '</div><div><h2>' + esc(r.name) + '</h2>' + (r.loc ? '<p>' + ICON.pin + ' ' + esc(r.loc) + '</p>' : '') + '</div></div>' +
-      (r.desc ? '<div class="mk-desc">' + esc(r.desc) + '</div>' : '') +
+    var g = num(r.guests), b = num(r.beds), n = count(r), am = amen(r), f = firstPhoto(r);
+    var facts = [g ? ICON.users + 'Up to ' + g + ' guests' : '', b ? ICON.bed + plural(b, 'bedroom') : '', n ? ICON.photo + plural(n, 'photo') : '', r.hi ? ICON.check + esc(r.hi) : ''].filter(Boolean);
+    return '<a class="mk-back" href="#" data-back>&lsaquo; All resorts</a>' +
+      '<div class="mk-hero' + (f ? '' : ' none') + '">' + (f ? imgTag(f[0], "", '', f[1]) : '') + '<span class="mk-logo">' + (r.logo ? imgTag(r.logo, '') : esc(initials(r.name))) + '</span></div>' +
+      '<div class="mk-rhead"><h2>' + esc(r.name) + '</h2>' + (r.loc ? '<p>' + ICON.pin + esc(r.loc) + '</p>' : '') + '</div>' +
+      '<div class="mk-facts">' + facts.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
+      (r.desc ? '<div class="mk-box"><h3>About this resort</h3><div class="mk-desc">' + esc(r.desc) + '</div></div>' : '') +
+      (am.length ? '<div class="mk-box"><h3>Amenities</h3><ul class="mk-amen">' + am.map(function (a) { return '<li>' + ICON.check + esc(a) + '</li>'; }).join('') + '</ul></div>' : '') +
       ((r.sec || []).length ? r.sec.map(function (s, si) {
-        return '<section class="mk-sec"><h3>' + esc(s.n) + ' <small>' + s.p.length + ' photo' + (s.p.length === 1 ? '' : 's') + '</small></h3><div class="mk-car">' +
+        return '<section class="mk-sec"><h3>' + esc(s.n) + ' <small>' + plural(s.p.length, 'photo') + '</small></h3><div class="mk-car">' +
           '<div class="mk-track" data-s="' + si + '">' + s.p.map(function (p, pi) { return '<button class="mk-slide" type="button" data-s="' + si + '" data-i="' + pi + '" aria-label="' + esc(s.n) + ', photo ' + (pi + 1) + ' of ' + s.p.length + '">' + imgTag(p[0], '', '', p[1]) + '</button>'; }).join('') + '</div>' +
           (s.p.length > 1 ? '<button class="mk-arr l" type="button" data-arr="-1" aria-label="Previous">&lsaquo;</button><button class="mk-arr r" type="button" data-arr="1" aria-label="Next">&rsaquo;</button>' : '') +
           '</div>' + (s.p.length > 1 ? '<div class="mk-dots">' + s.p.map(function (x, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') + '</section>';
-      }).join('') : '<div class="mk-empty">Photos are coming soon.</div>');
+      }).join('') : '<div class="mk-empty">Photos are coming soon.</div>') +
+      '<div class="mk-ask"><div><b>Interested in ' + esc(r.name) + '?</b><span>Message ' + esc(D.name) + ' for rates and details.</span></div><nav class="mk-ct">' + contacts(D.contacts || {}, r.name) + '</nav></div>';
   }
-  function foot() { return '<div class="mk-foot">Page by ' + esc(D.name) + ' &middot; made with <a href="/">RD Booking Management System</a></div>'; }
+  function foot() {
+    return '<footer class="mk-foot">Page by ' + esc(D.name) + ' <i>&bull;</i> Verified Resort Marketer <i>&bull;</i> Powered by <a href="/">RD Booking Management System</a></footer>';
+  }
+  var LIST_Y = 0;
   function route() {
     var id = decodeURIComponent((location.hash || '').replace(/^#/, '')), r = D.resorts.filter(function (x) { return x.id === id; })[0];
-    var main = root.querySelector('.mk-main');
-    main.innerHTML = r ? resortHTML(r) : gridHTML();
+    var main = root.querySelector('.mk-main'), was = CUR;
+    if (!was && r) LIST_Y = window.scrollY;
+    main.innerHTML = r ? resortHTML(r) : tools();
     document.title = (r ? r.name + ' - ' : '') + D.name + ' · Resorts';
-    if (r) eager(main); else lazy(main);
-    if (r) Array.prototype.forEach.call(main.querySelectorAll('.mk-track'), dots);
-    window.scrollTo(0, 0);
+    if (r) { eager(main); Array.prototype.forEach.call(main.querySelectorAll('.mk-track'), dots); } else list();
+    window.scrollTo(0, r ? 0 : (was ? LIST_Y : 0));
     CUR = r || null;
   }
   function dots(tr) {
@@ -126,15 +214,31 @@
     }
     tr.addEventListener('scroll', sync, { passive: true }); sync();
   }
+  var toastT = 0;
+  function toast(t) {
+    var el = document.getElementById('mkToast');
+    if (!el) { el = document.createElement('div'); el.id = 'mkToast'; el.className = 'mk-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2200);
+  }
+  function share() {
+    var url = location.origin + '/' + SLUG + '/resorts' + (CUR ? '#' + encodeURIComponent(CUR.id) : ''), title = (CUR ? CUR.name + ' - ' : '') + D.name + ' · Resorts';
+    if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
+    function done() { toast('Link copied'); }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
+    else window.prompt('Copy this link:', url);
+  }
   var CUR = null;
   root.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target : null; if (!t) return;
-    var c = t.closest('[data-r]'); if (c) { location.hash = encodeURIComponent(c.getAttribute('data-r')); return; }
-    if (t.closest('[data-back]')) { if (history.length > 1 && location.hash) history.back(); else location.hash = ''; return; }
+    if (t.closest('[data-share]')) { share(); return; }
+    var p = t.closest('[data-tag]'); if (p) { TAG = p.getAttribute('data-tag'); Array.prototype.forEach.call(root.querySelectorAll('[data-tag]'), function (b) { var on = b === p; b.classList.toggle('on', on); if (on) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed'); }); list(); return; }
+    if (t.closest('[data-clear]')) { Q = ''; TAG = ''; route(); return; }
+    if (t.closest('[data-back]')) { e.preventDefault(); if (history.length > 1 && location.hash) history.back(); else location.hash = ''; return; }
     var a = t.closest('[data-arr]');
     if (a) { var tr = a.parentNode.querySelector('.mk-track'), w = tr.firstElementChild.getBoundingClientRect().width + 10; tr.scrollBy({ left: w * Number(a.getAttribute('data-arr')), behavior: 'smooth' }); return; }
     var s = t.closest('.mk-slide'); if (s && CUR) lbOpen(CUR.sec[+s.getAttribute('data-s')], +s.getAttribute('data-i'));
   });
+  root.addEventListener('input', function (e) { if (e.target && e.target.id === 'mkQ') { Q = e.target.value.trim(); list(); } });
   window.addEventListener('hashchange', function () { if (D) { lbClose(); route(); } });
 
   /* ---------- full-screen photo with pinch-to-zoom ---------- */
@@ -150,7 +254,7 @@
   function lbShow() {
     var p = SEC.p[IDX]; reset();
     $('mkLbN').textContent = SEC.n + ' · ' + (IDX + 1) + ' / ' + SEC.p.length;
-    IMG.src = PICS[p[0]] || 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+    IMG.src = PICS[p[0]] || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     want(p[0], function (d) { if (SEC && SEC.p[IDX] === p && !PICS[p[1]]) IMG.src = d; });
     want(p[1], function (d) { if (SEC && SEC.p[IDX] === p) IMG.src = d; });
     var n = SEC.p[IDX + 1]; if (n) want(n[1], function () {});
