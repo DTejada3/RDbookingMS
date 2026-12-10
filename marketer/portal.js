@@ -1,4 +1,5 @@
-/* Resort Marketer portal (Booking App update 51; drag to reorder photos and 3 uploads at once since 2026-12-11). Sign in: activateLicense(key) then verifyPin(pin, key).
+/* Resort Marketer portal (Booking App update 51; drag to reorder photos, 3 uploads at once, photo crop, quick sign-in with
+ * biometrics + PIN keypad, and the RD Marketer app since 2026-12-11). Sign in: activateLicense(key) then verifyPin(pin, key).
  * Calls: mkGet, mkCheckSlug, mkSaveProfile, mkUpload, mkSaveResort, mkDeleteResort, mkOrder, mkPhotos. */
 (function () {
   'use strict';
@@ -41,32 +42,101 @@
   var BLOCK = { expired: 'Your plan has ended. Your page is hidden until you renew.', disabled: 'Access has been turned off. Please contact us.', invalid: 'That license key is not recognised.',
                 unreachable: 'The subscription server could not be reached. Try again in a few minutes.', nosheet: 'Your account could not be opened. Please contact us.' };
   $('siKey').value = KEY;
+  var FROM_PIN = false;      // signed in with the PIN just now (then the page offers biometric login once)
+  // the key + PIN check, used by the full form and by the keypad of the quick sign-in
+  function signIn(k, pin, msgId, renewId) {
+    $(renewId).innerHTML = ''; msg(msgId, 'Checking...');
+    return api('activateLicense', [k]).then(function (a) {
+      if (!a.ok) throw new Error(a.message || 'That key could not be checked.');
+      var st = a.state || {};
+      if (st.role !== 'Marketer') throw new Error(st.reason === 'invalid' ? BLOCK.invalid : 'This is a Resort Owner key. Sign in at rdbookingms.com instead.');
+      if (!st.allowed) { $(renewId).innerHTML = renewHtml(st.renewal); throw new Error(BLOCK[st.reason] || 'Your account is not ready yet. Please contact us.'); }
+      return api('verifyPin', [pin, k]);
+    }).then(function (v) {
+      if (!v || !v.ok) { var e = new Error((v && v.message) || 'Wrong PIN.'); e.pin = true; throw e; }
+      signedIn(v.token, k, true); msg(msgId, '');
+      return load();
+    });
+  }
+  function signedIn(tok, k, pin) {
+    TOKEN = tok; KEY = k; FROM_PIN = !!pin;
+    try { sessionStorage.setItem('rd_mk_tok', TOKEN); localStorage.setItem('rd_mk_key', KEY); } catch (e2) {}
+  }
   $('siForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var k = $('siKey').value.trim().toUpperCase(), pin = $('siPin').value.trim();
     $('siRenew').innerHTML = '';
     if (!/^[A-Z0-9-]{8,40}$/.test(k)) { msg('siMsg', 'Enter the license key from your email, for example BK-1A2B-3C4D-5E6F.', 'err'); return; }
     if (!/^\d{6}$/.test(pin)) { msg('siMsg', 'Enter your 6-digit PIN.', 'err'); return; }
-    msg('siMsg', 'Checking...'); $('siGo').disabled = true;
-    api('activateLicense', [k]).then(function (a) {
-      if (!a.ok) throw new Error(a.message || 'That key could not be checked.');
-      var st = a.state || {};
-      if (st.role !== 'Marketer') throw new Error(st.reason === 'invalid' ? BLOCK.invalid : 'This is a Resort Owner key. Sign in at rdbookingms.com instead.');
-      if (!st.allowed) { $('siRenew').innerHTML = renewHtml(st.renewal); throw new Error(BLOCK[st.reason] || 'Your account is not ready yet. Please contact us.'); }
-      return api('verifyPin', [pin, k]);
-    }).then(function (v) {
-      if (!v || !v.ok) throw new Error((v && v.message) || 'Wrong PIN.');
-      TOKEN = v.token; KEY = k;
-      try { sessionStorage.setItem('rd_mk_tok', TOKEN); localStorage.setItem('rd_mk_key', KEY); } catch (e2) {}
-      $('siPin').value = ''; msg('siMsg', '');
-      return load();
-    }).catch(function (err) { msg('siMsg', err.message, 'err'); }).then(function () { $('siGo').disabled = false; });
+    $('siGo').disabled = true;
+    signIn(k, pin, 'siMsg', 'siRenew').then(function () { $('siPin').value = ''; }, function (err) { msg('siMsg', err.message, 'err'); }).then(function () { $('siGo').disabled = false; });
   });
   function signOut(why) {
     TOKEN = ''; D = null; ED = null; try { sessionStorage.removeItem('rd_mk_tok'); } catch (e) {}
-    $('app').hidden = true; $('edBg').hidden = true; $('siScreen').hidden = false; busy(''); document.body.style.overflow = '';
-    msg('siMsg', why || '', why ? 'err' : '');
+    $('app').hidden = true; $('edBg').hidden = true; $('crBg').hidden = true; $('baBg').hidden = true; $('instCard').hidden = true;
+    $('siScreen').hidden = false; busy(''); document.body.style.overflow = '';
+    if (!quickShow(why)) { formShow(); msg('siMsg', why || '', why ? 'err' : ''); }
   }
+  function formShow() { $('siQuick').hidden = true; $('siForm').hidden = false; }
+
+  /* ---------- 2026-12-11: quick sign-in on a device that remembers the key ----------
+   * localStorage rd_mk_me = {k, n (name), s (page name), av (small picture)}; the PIN keypad, and biometrics when on. */
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+  function meGet() { try { var m = JSON.parse(ls('rd_mk_me') || 'null'); return m && m.k && m.k === KEY ? m : null; } catch (e) { return null; } }
+  function meSave() {
+    if (!D || !KEY) return;
+    var m = meGet() || {}, P = D.profile;
+    m.k = KEY; m.n = P.name || ''; m.s = P.slug || '';
+    if (!P.photo) delete m.av;
+    ls('rd_mk_me', JSON.stringify(m));
+    if (P.photo) want(P.photo.t, function (d) {      // a small copy of the profile photo for the welcome screen
+      var i = new Image(); i.onload = function () {
+        var c = document.createElement('canvas'); c.width = c.height = 120; var x = c.getContext('2d'), s = Math.min(i.naturalWidth, i.naturalHeight);
+        x.drawImage(i, (i.naturalWidth - s) / 2, (i.naturalHeight - s) / 2, s, s, 0, 0, 120, 120);
+        var mm = meGet(); if (!mm) return; try { mm.av = c.toDataURL('image/jpeg', 0.8); } catch (e) { return; } ls('rd_mk_me', JSON.stringify(mm));
+      }; i.src = d;
+    });
+  }
+  var QPIN = '', QBUSY = false;
+  function quickShow(why) {
+    var m = meGet(); if (!m) return false;
+    $('siForm').hidden = true; $('siQuick').hidden = false;
+    $('qHi').textContent = m.n ? 'Welcome back, ' + String(m.n).split(/\s+/)[0] : 'Welcome back';
+    $('qSub').textContent = (m.s ? m.s + ' · ' : '') + 'Marketer page';
+    $('qAv').innerHTML = m.av && /^data:image\/jpeg;base64,/.test(m.av) ? '<img alt="" src="' + m.av + '">' : esc(initials(m.n));
+    qReset(); $('qRenew').innerHTML = ''; msg('qMsg', why || '', why ? 'err' : '');
+    Bio.quick();
+    return true;
+  }
+  $('qPad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button type="button" data-k="' + n + '">' + n + '</button>'; }).join('') +
+    '<button type="button" class="k0" data-k="0">0</button><button type="button" class="del" data-k="x" aria-label="Delete">&#9003;</button>';
+  function qDots() {
+    Array.prototype.forEach.call($('qDots').children, function (i, k) { i.className = k < QPIN.length ? 'f' : ''; });
+    $('qDots').setAttribute('aria-label', 'PIN, ' + QPIN.length + ' of 6 digits');
+  }
+  function qReset() { QPIN = ''; qDots(); }
+  function qPadOn(on) { Array.prototype.forEach.call($('qPad').children, function (b) { b.disabled = !on; }); }
+  function qKey(k) {
+    if (QBUSY) return;
+    if (k === 'x') QPIN = QPIN.slice(0, -1); else if (QPIN.length < 6) QPIN += k;
+    qDots();
+    if (QPIN.length === 6) {
+      QBUSY = true; qPadOn(false);
+      signIn(KEY, QPIN, 'qMsg', 'qRenew').catch(function (err) {
+        msg('qMsg', err.message, 'err'); qReset();
+        var d = $('qDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
+      }).then(function () { QBUSY = false; qPadOn(true); });
+    }
+  }
+  $('qPad').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) qKey(b.getAttribute('data-k')); });
+  document.addEventListener('keydown', function (e) {
+    if ($('siScreen').hidden || $('siQuick').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^[0-9]$/.test(e.key)) { e.preventDefault(); qKey(e.key); } else if (e.key === 'Backspace') { e.preventDefault(); qKey('x'); }
+  });
+  $('qOther').onclick = function () {
+    ls('rd_mk_me', null); ls('rd_mk_key', null); KEY = ''; $('siKey').value = ''; $('siPin').value = '';
+    formShow(); msg('siMsg', ''); $('siKey').focus();
+  };
   $('btnOut').onclick = function () { signOut(''); };
 
   /* ---------- pictures ---------- */
@@ -145,6 +215,7 @@
       busy(''); D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM; INFO = r;
       $('siScreen').hidden = true; $('app').hidden = false;
       plan(r); fillProfile(); renderResorts();
+      meSave(); Bio.afterLoad(FROM_PIN); FROM_PIN = false; Install.later();      // 2026-12-11
     }, function (e) { busy(''); if (TOKEN) msg('siMsg', 'Could not open your page: ' + e.message, 'err'); });
   }
   function plan(r) {
@@ -199,9 +270,18 @@
   });
   $('pPhotoIn').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
-    busy('Uploading your photo...');
-    upload(f, true).then(function (p) { busy(''); PHOTO = p; avatar($('pPhoto'), p, $('pName').value); $('pPhotoX').hidden = false; msg('pMsg', 'Photo ready. Press Save profile to keep it.', 'ok'); },
-      function (e) { busy(''); msg('pMsg', e.message, 'err'); });
+    msg('pMsg', '');
+    // 2026-12-11: the marketer frames the photo first (crop + zoom); a square 1080 px JPEG and a 640 px copy upload.
+    // JPEG because the profile photo is also the link-preview picture (Messenger, Facebook, Viber, WhatsApp).
+    Crop.open(f).then(function (c) {
+      if (!c) return;
+      busy('Uploading your photo...');
+      return api('mkUpload', [TOKEN, c.full, c.thumb]).then(function (r) {
+        busy(''); if (!r.ok) throw new Error(r.message);
+        PICS[r.t] = c.thumb; PICS[r.f] = c.full; var p = { f: r.f, t: r.t };
+        PHOTO = p; avatar($('pPhoto'), p, $('pName').value); $('pPhotoX').hidden = false; msg('pMsg', 'Photo ready. Press Save profile to keep it.', 'ok');
+      });
+    }).catch(function (e) { busy(''); msg('pMsg', e.message, 'err'); });
   });
   $('pPhotoX').onclick = function () { PHOTO = null; avatar($('pPhoto'), null, $('pName').value); this.hidden = true; msg('pMsg', 'Press Save profile to remove the photo.'); };
   $('pSave').onclick = function () {
@@ -225,7 +305,7 @@
       busy('');
       if (r.code === 'locked') { msg('pMsg', r.message, 'err'); load(); return; }
       if (!r.ok) { msg('pMsg', r.message, 'err'); var f = { name: 'pName', slug: 'pSlug', fb: 'pFb', email: 'pEmail' }[r.field]; if (f) $(f).focus(); return; }
-      D = r.data; fillProfile(); msg('pMsg', D.profile.on ? 'Saved. Your page is live.' : 'Saved. Your page is hidden for now.', 'ok'); toast('Profile saved');
+      D = r.data; fillProfile(); meSave(); msg('pMsg', D.profile.on ? 'Saved. Your page is live.' : 'Saved. Your page is hidden for now.', 'ok'); toast('Profile saved');
     }, function (e) { busy(''); msg('pMsg', 'Could not save: ' + e.message, 'err'); });
   }
   function copyLink() {
@@ -468,7 +548,11 @@
   $('eLogoX').onclick = function () { ED.logo = null; DIRTY = true; edLogo(); };
   $('edX').onclick = function () { edClose(false); }; $('edCancel').onclick = function () { edClose(false); };
   $('edBg').addEventListener('click', function (e) { if (e.target === this) edClose(false); });
-  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('lkBg').hidden) $('lkNo').onclick(); else if (!$('qrBg').hidden) $('qrBg').hidden = true; else if (!$('edBg').hidden) edClose(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!$('crBg').hidden) $('crNo').onclick(); else if (!$('baBg').hidden) $('baNo').onclick(); else if (!$('instBg').hidden) $('instOk').onclick();
+    else if (!$('lkBg').hidden) $('lkNo').onclick(); else if (!$('qrBg').hidden) $('qrBg').hidden = true; else if (!$('edBg').hidden) edClose(false);
+  });
   $('edSave').onclick = function () {
     ED.name = $('eName').value.trim(); ED.loc = $('eLoc').value.trim(); ED.desc = $('eDesc').value.trim();
     if (!ED.name) { msg('eMsg', 'Please enter the resort name.', 'err'); $('eName').focus(); return; }
@@ -482,7 +566,300 @@
   };
   window.addEventListener('beforeunload', function (e) { if (ED && DIRTY) { e.preventDefault(); e.returnValue = ''; } });
 
+  var UA = navigator.userAgent || '';
+  var IPAD = /iPad/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), IPHONE = /iPhone|iPod/.test(UA), ANDROID = /Android/i.test(UA);
+  var INAPP = /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|MessengerLite|Line\/|MicroMessenger|TikTok|musical_ly|Snapchat|; wv\)/.test(UA);
+
+  /* ---------- 2026-12-11: profile photo crop and zoom ----------
+   * Drag to move, pinch / wheel / slider / + - keys to zoom, ⟲ turns it. The circle is what is kept: a square 1080 px JPEG
+   * (0.88) and a 640 px copy (0.8). The photo always covers the circle (no empty corners). */
+  var Crop = (function () {
+    var st = $('crStage'), im = $('crImg'), zr = $('crZoom'), M = 10, OUT = 1080, SMALL = 640;
+    var S = { base: 1, z: 1, x: 0, y: 0, rot: 0 }, W = 0, url = '', done = null, P = {}, pinch = null;
+    function dims() { var r = S.rot % 180; return { w: r ? im.naturalHeight : im.naturalWidth, h: r ? im.naturalWidth : im.naturalHeight }; }
+    function layout() { W = st.clientWidth; var d = dims(); S.base = (W - 2 * M) / Math.min(d.w, d.h); }
+    function clamp() {
+      var d = dims(), k = S.base * S.z;
+      S.x = Math.min(M, Math.max(W - M - d.w * k, S.x)); S.y = Math.min(M, Math.max(W - M - d.h * k, S.y));
+    }
+    function offs(k) { var w = im.naturalWidth * k, h = im.naturalHeight * k, r = S.rot; return { x: r === 90 ? h : r === 180 ? w : 0, y: r === 180 ? h : r === 270 ? w : 0 }; }
+    function draw() {
+      clamp(); var k = S.base * S.z, o = offs(k);
+      im.style.width = im.naturalWidth + 'px'; im.style.height = im.naturalHeight + 'px';
+      im.style.transform = 'translate(' + (S.x + o.x) + 'px,' + (S.y + o.y) + 'px) rotate(' + S.rot + 'deg) scale(' + k + ')';
+    }
+    function center() { var d = dims(), k = S.base * S.z; S.x = (W - d.w * k) / 2; S.y = (W - d.h * k) / 2; }
+    function init() { S.z = 1; zr.value = 1; layout(); center(); draw(); }
+    function zoomTo(z, cx, cy) {
+      z = Math.max(1, Math.min(4, z)); if (cx == null) { cx = W / 2; cy = W / 2; }
+      var f = z / S.z; S.x = cx - (cx - S.x) * f; S.y = cy - (cy - S.y) * f; S.z = z; zr.value = z; draw();
+    }
+    function close(res) {
+      $('crBg').hidden = true; document.body.style.overflow = ''; P = {}; pinch = null;
+      if (url) { URL.revokeObjectURL(url); url = ''; }
+      var d = done; done = null; if (d) d(res || null);
+    }
+    function open(file) {
+      return new Promise(function (ok, no) {
+        if (done) close(null);
+        url = URL.createObjectURL(file);
+        im.onload = function () {
+          done = ok; S.rot = 0; $('crBg').hidden = false; document.body.style.overflow = 'hidden';
+          W = 0; requestAnimationFrame(function () { init(); st.focus(); });
+        };
+        im.onerror = function () { URL.revokeObjectURL(url); url = ''; no(new Error('"' + file.name + '" could not be read as a picture. Try a JPEG or PNG photo.')); };
+        im.src = url;
+      });
+    }
+    function result() {
+      if (!W || W !== st.clientWidth) init();      // the first layout had not run yet (or the window changed size)
+      if (W <= 2 * M) throw new Error('the photo window is not ready');
+      var c = document.createElement('canvas'); c.width = c.height = OUT;
+      var x = c.getContext('2d'), sc = OUT / (W - 2 * M), k = S.base * S.z, o = offs(k);
+      x.fillStyle = '#fff'; x.fillRect(0, 0, OUT, OUT); x.imageSmoothingQuality = 'high';
+      x.setTransform(sc, 0, 0, sc, (S.x - M) * sc, (S.y - M) * sc);
+      x.translate(o.x, o.y); x.rotate(S.rot * Math.PI / 180); x.scale(k, k);
+      x.drawImage(im, 0, 0);
+      var s = document.createElement('canvas'); s.width = s.height = SMALL;
+      var y = s.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, SMALL, SMALL);
+      return { full: c.toDataURL('image/jpeg', 0.88), thumb: s.toDataURL('image/jpeg', 0.8) };
+    }
+    zr.addEventListener('input', function () { zoomTo(+zr.value); });
+    st.addEventListener('pointerdown', function (e) { st.setPointerCapture(e.pointerId); P[e.pointerId] = { x: e.clientX, y: e.clientY }; st.classList.add('moving'); pinch = null; });
+    st.addEventListener('pointermove', function (e) {
+      if (!P[e.pointerId]) return;
+      var prev = P[e.pointerId]; P[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var k = Object.keys(P);
+      if (k.length >= 2) {
+        var a = P[k[0]], b = P[k[1]], d = Math.hypot(a.x - b.x, a.y - b.y), r = st.getBoundingClientRect();
+        if (pinch) zoomTo(S.z * d / pinch, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+        pinch = d; return;
+      }
+      S.x += e.clientX - prev.x; S.y += e.clientY - prev.y; draw();
+    });
+    function up(e) { delete P[e.pointerId]; pinch = null; if (!Object.keys(P).length) st.classList.remove('moving'); }
+    st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+    st.addEventListener('wheel', function (e) { e.preventDefault(); var r = st.getBoundingClientRect(); zoomTo(S.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    st.addEventListener('keydown', function (e) {
+      var m = { ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key];
+      if (m) { e.preventDefault(); S.x += m[0]; S.y += m[1]; draw(); }
+      else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomTo(S.z * 1.1); }
+      else if (e.key === '-') { e.preventDefault(); zoomTo(S.z / 1.1); }
+      else if (e.key === 'Enter') { e.preventDefault(); $('crUse').onclick(); }
+    });
+    window.addEventListener('resize', function () { if (!$('crBg').hidden) init(); });
+    $('crRot').onclick = function () { S.rot = (S.rot + 270) % 360; init(); };
+    $('crReset').onclick = function () { S.rot = 0; init(); };
+    $('crNo').onclick = function () { close(null); };
+    $('crBg').addEventListener('click', function (e) { if (e.target === this) close(null); });
+    $('crUse').onclick = function () { var r; try { r = result(); } catch (err) { msg('pMsg', 'This photo could not be prepared (' + err.message + ').', 'err'); close(null); return; } close(r); };
+    return { open: open, _s: S };
+  })();
+
+  /* ---------- 2026-12-11: biometric login (Face ID / Touch ID / fingerprint), like the Resort Owner app ----------
+   * Server calls (Booking App update 43): bioLoginBegin, bioLogin, bioRegisterBegin, bioRegister, bioList, bioRemove.
+   * localStorage rd_mk_bio = {k, id, at}; rd_mk_bio_no = the key that said Not now. When it is on, opening /marketer
+   * brings the prompt up at once; the PIN keypad stays on the screen for when it is canceled or fails. */
+  var Bio = (function () {
+    var mobile = (IPAD || IPHONE || ANDROID) && !INAPP;
+    var webauthn = !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && window.isSecureContext !== false);
+    var tall = Math.max(screen.width || 0, screen.height || 0) >= 812;
+    var NAME = IPHONE ? (tall ? 'Face ID' : 'Touch ID') : IPAD ? 'Face ID or Touch ID' : 'fingerprint';
+    var TITLE = ANDROID ? 'Fingerprint login' : IPAD ? 'Biometric login' : NAME;
+    var FACE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9.5v1.2M15 9.5v1.2M12 9.5v3.8h-1"/><path d="M9.3 16c1.5 1.1 3.9 1.1 5.4 0"/></svg>';
+    var FINGER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11c0 3.5-1 6.5-3 9"/><path d="M8.5 8.6A4.5 4.5 0 0 1 16.5 11c0 2.5-.4 5-1.3 7.3"/><path d="M6 12.5c0-1.6.4-3.1 1.2-4.4"/><path d="M5 17c.7-1.3 1-2.8 1-4.5"/><path d="M18.9 15c.1-1.3.1-2.6.1-4A7 7 0 0 0 9.5 4.5"/><path d="M12.6 14.5c-.1 1.6-.5 3.2-1.1 4.7"/></svg>';
+    var ICON = ANDROID ? FINGER : FACE;
+    var canP = null, chal = null, regChal = null, going = false, autoAt = 0, askFromPin = false;
+    function rec() { try { var r = JSON.parse(ls('rd_mk_bio') || 'null'); return r && r.id && r.k && r.k === KEY ? r : null; } catch (e) { return null; } }
+    function forget() { ls('rd_mk_bio', null); }
+    function b2u(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+    function u2b(t) { t = String(t).replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; var s = atob(t), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
+    function devName() { return IPHONE ? 'iPhone' : IPAD ? 'iPad' : /Mobile/.test(UA) ? 'Android phone' : 'Android tablet'; }
+    function can() {
+      if (!canP) canP = (mobile && webauthn && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)
+        ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (v) { return !!v; }, function () { return false; }) : Promise.resolve(false);
+      return canP;
+    }
+    function quickOn() { return !$('siScreen').hidden && !$('siQuick').hidden; }
+
+    /* ----- the sign-in screen ----- */
+    function btn(label, en) { $('qBio').disabled = !en; $('qBioT').textContent = label; }
+    function showBtn(on) { $('qBio').hidden = !on; $('qOr').hidden = !on; $('qPinT').hidden = on; }
+    function quick() {
+      showBtn(false); chal = null;
+      if (!rec()) return;
+      can().then(function (ok) {
+        if (!ok || !quickOn() || !rec()) return;
+        $('qBioIco').innerHTML = ICON; showBtn(true);
+        getChal(function () { autoAt = Date.now(); go(); });      // brings the prompt up at once
+      });
+    }
+    function getChal(then) {
+      var r = rec(); if (!r) { showBtn(false); return; }
+      chal = null; btn('Getting ready...', false);
+      api('bioLoginBegin', [KEY, r.id]).then(function (res) {
+        if (!quickOn()) return;
+        if (!res || !res.ok) { msg('qMsg', (res && res.message) || 'Could not reach the server.', 'err'); btn('Try again', true); return; }
+        if (!res.known) { forget(); showBtn(false); msg('qMsg', 'Biometric login was turned off for this device. Enter your PIN.', 'err'); return; }
+        chal = { ch: res.challenge, rpId: res.rpId, at: Date.now(), sec: Number(res.seconds) || 180 };
+        btn('Login with ' + NAME, true);
+        if (then) then();
+      }, function (e) { if (!quickOn()) return; msg('qMsg', 'Could not reach the server. Check your connection, then try again or use your PIN.', 'err'); btn('Try again', true); });
+    }
+    function go() {
+      var r = rec(); if (!r || going) return;
+      if (!chal || Date.now() - chal.at > (chal.sec - 20) * 1000) { getChal(go); return; }
+      var c = chal, started = Date.now(); chal = null; going = true; btn('Waiting for ' + NAME + '...', false); msg('qMsg', '');
+      navigator.credentials.get({ publicKey: { challenge: u2b(c.ch), rpId: c.rpId, timeout: 60000, userVerification: 'required',
+        allowCredentials: [{ type: 'public-key', id: u2b(r.id), transports: ['internal'] }] } })
+        .then(function (a) {
+          if (!a || !a.response) throw new Error('none');
+          var data = { id: b2u(a.rawId), ad: b2u(a.response.authenticatorData), cdj: b2u(a.response.clientDataJSON), sig: b2u(a.response.signature) };
+          btn('Signing in...', false);
+          return api('bioLogin', [KEY, data, false]).then(function (res) {
+            going = false;
+            if (res && res.ok) { signedIn(res.token, KEY, false); msg('qMsg', ''); return load(); }
+            if (res && res.gone) { forget(); showBtn(false); msg('qMsg', res.message, 'err'); return; }
+            msg('qMsg', (res && res.message) || 'Biometric sign-in could not be confirmed. Try again or use your PIN.', 'err'); getChal();
+          }, function (e) { going = false; msg('qMsg', 'Could not sign in: ' + e.message, 'err'); getChal(); });
+        }, function (err) {
+          going = false;
+          var quickFail = autoAt && Date.now() - started < 700; autoAt = 0;
+          if (quickFail) msg('qMsg', 'Tap “Login with ' + NAME + '”, or enter your PIN.');      // the browser wanted a tap first (some iPhones)
+          else if (err && err.name === 'InvalidStateError') msg('qMsg', 'This device’s key is missing. Use your PIN, then turn ' + TITLE.toLowerCase() + ' on again.', 'err');
+          else msg('qMsg', NAME.charAt(0).toUpperCase() + NAME.slice(1) + ' was canceled or did not match. Try again, or enter your PIN.');
+          getChal();
+        });
+    }
+    $('qBio').addEventListener('click', function () { autoAt = 0; if (!chal) getChal(go); else go(); });
+
+    /* ----- This device card and the Turn on sheet ----- */
+    function panel() {
+      $('bioRowIco').innerHTML = ICON;
+      can().then(function (ok) {
+        $('bioRowT').textContent = ok ? TITLE : 'Biometric login';
+        if (!ok) {
+          $('bioRowBtn').hidden = true;
+          $('bioRowS').textContent = INAPP ? 'Open this page in Safari or Chrome to use biometric login.' : 'Works on iPhone, iPad and Android phones with Face ID, Touch ID or a fingerprint.';
+          return;
+        }
+        $('bioRowS').textContent = rec() ? 'On for this ' + devName().toLowerCase().replace('android ', '') + '. Your PIN still works.' : 'Sign in without typing your PIN.';
+        $('bioRowBtn').hidden = false; $('bioRowBtn').textContent = rec() ? 'Turn off' : 'Turn on';
+      });
+      api('bioList', [TOKEN]).then(function (res) { paint((res && res.devices) || []); }, function () {});
+    }
+    function paint(list) {
+      var mine = rec();
+      if (mine && !list.some(function (d) { return d.id === mine.id; })) { forget(); panel(); return; }      // removed on another device
+      $('bioDevs').innerHTML = list.length ? '<div style="font-weight:700;font-size:13px;color:var(--muted)">Devices with biometric login</div>' + list.map(function (d) {
+        return '<div><span>' + esc(d.name || 'Phone') + '<small>Added ' + esc(d.at || '') + (mine && mine.id === d.id ? ' · this device' : '') + '</small></span>' +
+          '<button class="btn sm" type="button" data-rm="' + esc(d.id) + '">Remove</button></div>';
+      }).join('') : '';
+    }
+    $('bioDevs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-rm]'); if (!b) return;
+      var id = b.getAttribute('data-rm');
+      if (!confirm('Remove biometric login from this device? It will sign in with the PIN.')) return;
+      b.disabled = true;
+      api('bioRemove', [TOKEN, id]).then(function (res) { var m = rec(); if (m && m.id === id) forget(); paint((res && res.devices) || []); panel(); toast('Removed'); },
+        function (e2) { b.disabled = false; toast('Could not remove it: ' + e2.message); });
+    });
+    function fetchReg() {
+      regChal = null; $('baYes').disabled = true;
+      api('bioRegisterBegin', [TOKEN]).then(function (c) {
+        if (c && c.ok) { regChal = c; regChal.at = Date.now(); $('baYes').disabled = false; } else msg('baMsg', (c && c.message) || 'Could not get ready. Close this and try again.', 'err');
+      }, function () { msg('baMsg', 'Could not reach the server. Close this and try again.', 'err'); });
+    }
+    function ask(fromPin) {
+      askFromPin = !!fromPin; msg('baMsg', '');
+      $('baIco').innerHTML = ICON;
+      $('baT').textContent = 'Sign in with ' + (ANDROID ? 'your fingerprint' : NAME) + '?';
+      $('baP').textContent = 'Next time you open your Marketer page, ' + (ANDROID ? 'your fingerprint' : NAME) + ' comes up straight away instead of the PIN. Your PIN still works.';
+      $('baYes').textContent = 'Turn on ' + (ANDROID ? 'fingerprint login' : NAME);
+      $('baBg').hidden = false; fetchReg();
+    }
+    $('baYes').onclick = function () {
+      var c = regChal, b = this;
+      if (!c || Date.now() - c.at > (Number(c.seconds) - 20) * 1000) { msg('baMsg', 'Getting ready again. Tap the button once more.'); fetchReg(); return; }
+      regChal = null; b.disabled = true; msg('baMsg', '');
+      var who = (D && D.profile.name ? D.profile.name : 'Resort Marketer').slice(0, 60);
+      navigator.credentials.create({ publicKey: { challenge: u2b(c.challenge), rp: { id: c.rpId, name: 'RD Marketer' },
+          user: { id: u2b(c.userId), name: who, displayName: who }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged', requireResidentKey: false },
+          timeout: 60000, attestation: 'none' } })
+        .then(function (cred) {
+          if (!cred || !cred.response) throw new Error('none');
+          return api('bioRegister', [TOKEN, { id: b2u(cred.rawId), att: b2u(cred.response.attestationObject), cdj: b2u(cred.response.clientDataJSON), name: devName() }]).then(function (res) {
+            if (!res || !res.ok) { msg('baMsg', (res && res.message) || 'Could not turn it on.', 'err'); fetchReg(); return; }
+            ls('rd_mk_bio', JSON.stringify({ k: KEY, id: res.id, at: Date.now() })); ls('rd_mk_bio_no', null);
+            $('baBg').hidden = true; paint(res.devices || []); panel();
+            toast(TITLE + ' is on. It comes up when you open your Marketer page.');
+          }, function (e) { msg('baMsg', 'Could not turn it on: ' + e.message, 'err'); fetchReg(); });
+        })
+        .catch(function (err) {
+          msg('baMsg', err && err.name === 'NotAllowedError' ? 'It was canceled. Tap the button to try again.' : 'This device could not turn it on (' + ((err && (err.name || err.message)) || 'unknown') + ').', 'err');
+          fetchReg();
+        });
+    };
+    $('baNo').onclick = function () { $('baBg').hidden = true; regChal = null; if (askFromPin) ls('rd_mk_bio_no', KEY); };
+    $('baBg').addEventListener('click', function (e) { if (e.target === this) $('baNo').onclick(); });
+    $('bioRowBtn').onclick = function () {
+      var r = rec();
+      if (!r) { ask(false); return; }
+      if (!confirm('Turn off ' + TITLE.toLowerCase() + ' on this device? It will sign in with the PIN.')) return;
+      api('bioRemove', [TOKEN, r.id]).then(function (res) { forget(); paint((res && res.devices) || []); panel(); toast(TITLE + ' is off.'); },
+        function () { forget(); panel(); });
+    };
+    function afterLoad(fromPin) {
+      panel();
+      if (fromPin && !rec() && ls('rd_mk_bio_no') !== KEY) can().then(function (ok) { if (ok) setTimeout(function () { if (!$('app').hidden && $('crBg').hidden) ask(true); }, 700); });
+    }
+    return { quick: quick, afterLoad: afterLoad, panel: panel };
+  })();
+
+  /* ---------- 2026-12-11: install as the "RD Marketer" app (manifest.webmanifest, sw.js, icons in /marketer/) ----------
+   * Chrome / Edge / Android: the browser's install dialog. iPhone / iPad: the Share > Add to Home Screen steps.
+   * The card shows once signed in; ✕ and Got it wait 14 days (rd_mk_inst_snooze), Don't show again = rd_mk_inst_never. */
+  var Install = (function () {
+    var IOS = IPHONE || IPAD, DAY = 86400000;
+    var SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+    function standalone() { try { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } }
+    function kind() { if (standalone() || INAPP || ls('rd_mk_inst_done')) return ''; if (window.__bip) return 'native'; if (IOS) return 'ios'; return ''; }
+    function quiet() { return ls('rd_mk_inst_never') || Number(ls('rd_mk_inst_snooze') || 0) > Date.now(); }
+    function row() {
+      var k = kind(); $('instRow').hidden = !k;
+      $('instRowBtn').textContent = k === 'ios' ? 'Show me how' : 'Install';
+    }
+    function later() { row(); setTimeout(maybe, 2500); }
+    function maybe() {
+      if ($('app').hidden || !kind() || quiet() || !$('crBg').hidden || !$('baBg').hidden || !$('edBg').hidden || !$('lkBg').hidden) return;
+      $('instCard').hidden = false;
+    }
+    function snooze() { ls('rd_mk_inst_snooze', String(Date.now() + 14 * DAY)); }
+    function go() {
+      var k = kind(); $('instCard').hidden = true;
+      if (k === 'native') {
+        var p = window.__bip; window.__bip = null;
+        p.prompt(); p.userChoice.then(function (c) { if (c && c.outcome === 'accepted') ls('rd_mk_inst_done', '1'); else snooze(); row(); }, function () { row(); });
+      } else if (k === 'ios') {
+        var safari = !/CriOS|FxiOS|EdgiOS/.test(UA);
+        $('instSteps').innerHTML = '<li>Tap ' + SHARE + ' <b>Share</b> ' + (safari ? (IPAD ? 'at the top of Safari' : 'at the bottom of Safari') : 'in the address bar') + '.</li>' +
+          '<li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. RD Marketer appears on your Home Screen.</li>';
+        $('instBg').hidden = false;
+      }
+    }
+    $('instGo').onclick = go; $('instRowBtn').onclick = go;
+    $('instX').onclick = function () { $('instCard').hidden = true; snooze(); };
+    $('instOk').onclick = function () { $('instBg').hidden = true; snooze(); };
+    $('instNever').onclick = function () { $('instBg').hidden = true; ls('rd_mk_inst_never', '1'); };
+    $('instBg').addEventListener('click', function (e) { if (e.target === this) $('instOk').onclick(); });
+    addEventListener('rd-bip', function () { if (!$('app').hidden) row(); });
+    addEventListener('rd-installed', function () { $('instCard').hidden = true; row(); });
+    if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/marketer/sw.js', { scope: '/marketer/' }).catch(function () {});
+    return { later: later, row: row };
+  })();
+
   /* ---------- start ---------- */
   if (TOKEN) load().then(function () { if (!D) signOut(''); });
-  else if (KEY) $('siPin').focus(); else $('siKey').focus();
+  else if (!quickShow()) { formShow(); if (KEY) $('siPin').focus(); else $('siKey').focus(); }      // 2026-12-11: a remembered key opens the quick sign-in
 })();

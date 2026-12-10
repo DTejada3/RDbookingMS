@@ -1,0 +1,17 @@
+{
+  "id": "/marketer/",
+  "name": "RD Marketer",
+  "short_name": "RD Marketer",
+  "description": "Your Resort Marketer page: profile, resorts and photos. RD Booking Management System.",
+  "start_url": "/marketer/",
+  "scope": "/marketer/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F766E",
+  "icons": [
+    { "src": "/marketer/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/marketer/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/marketer/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

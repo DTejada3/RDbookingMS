@@ -10,6 +10,11 @@
 // Booking App update 53: the same for Resort Marketers (listMarketerPages): <name>/resorts/index.html (404.html with
 // the marketer's name, a summary of their resorts and their photo in its head, so Facebook, Messenger, Viber and
 // WhatsApp show a preview card) and <name>/resorts/photo.*. Kept in r/marketers.json.
+//
+// 2026-12-11: the marketer preview picture is the profile photo (now a square 1080 px crop), else the first resort photo;
+// a copy over 600 KB is swapped for the 640 px small copy, because WhatsApp leaves out large pictures. The tags carry
+// og:image:width / height / type, a ?v=<hash> on the picture link (so Facebook drops an old photo), and a square
+// picture uses twitter:card summary.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
@@ -27,6 +32,30 @@ if (!API || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) throw new Er
 const TEMPLATE = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
 if (!/<!--RD-META-->[\s\S]*<!--\/RD-META-->/.test(TEMPLATE)) throw new Error('404.html has no <!--RD-META--> block');
 const TPL_HASH = crypto.createHash('sha256').update(TEMPLATE).digest('hex').slice(0, 16);
+const MK_TPL = TPL_HASH + '-m2';        // marketer pages: tag layout of 2026-12-11 (a new layout rewrites every page)
+const MK_PIC_MAX = 600 * 1024;          // bigger preview pictures are often left out by WhatsApp
+// width and height of a JPEG, PNG or WebP picture (null when unknown)
+function imgSize(b) {
+  try {
+    if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+    if (b.length > 30 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
+      const t = b.toString('ascii', 12, 16);
+      if (t === 'VP8X') return { w: 1 + b.readUIntLE(24, 3), h: 1 + b.readUIntLE(27, 3) };
+      if (t === 'VP8 ') return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
+      if (t === 'VP8L') { const v = b.readUInt32LE(21); return { w: (v & 0x3fff) + 1, h: ((v >> 14) & 0x3fff) + 1 }; }
+    }
+    if (b[0] === 0xff && b[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < b.length) {
+        if (b[i] !== 0xff) { i++; continue; }
+        const m = b[i + 1], len = b.readUInt16BE(i + 2);
+        if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { w: b.readUInt16BE(i + 7), h: b.readUInt16BE(i + 5) };
+        i += 2 + len;
+      }
+    }
+  } catch (e) {}
+  return null;
+}
 
 let calls = 0;
 async function call(fn, args) {
@@ -84,7 +113,10 @@ function mkSummary(name, resorts) {
   return txt;
 }
 function mkPageHtml(p, s) {
-  const url = SITE + p + '/resorts', img = s.photo ? SITE + p + '/resorts/' + s.photo : SITE + 'og-image.jpg', title = s.name + ' · Resorts';
+  const url = SITE + p + '/resorts', title = s.name + ' · Resorts';
+  const img = s.photo ? SITE + p + '/resorts/' + s.photo + (s.v ? '?v=' + s.v : '') : SITE + 'og-image.jpg';
+  const type = !s.photo ? 'image/jpeg' : /\.png$/.test(s.photo) ? 'image/png' : /\.webp$/.test(s.photo) ? 'image/webp' : /\.gif$/.test(s.photo) ? 'image/gif' : 'image/jpeg';
+  const w = s.photo ? s.w : 1200, h = s.photo ? s.h : 630, square = w && h && Math.abs(w / h - 1) < 0.2;
   const meta = [
     '<title>' + esc(title) + '</title>',
     '<meta name="description" content="' + esc(s.desc) + '">',
@@ -95,12 +127,15 @@ function mkPageHtml(p, s) {
     '<meta property="og:description" content="' + esc(s.desc) + '">',
     '<meta property="og:url" content="' + esc(url) + '">',
     '<meta property="og:image" content="' + esc(img) + '">',
+    '<meta property="og:image:secure_url" content="' + esc(img) + '">',
+    '<meta property="og:image:type" content="' + type + '">'
+  ].concat(w && h ? ['<meta property="og:image:width" content="' + w + '">', '<meta property="og:image:height" content="' + h + '">'] : []).concat([
     '<meta property="og:image:alt" content="' + esc(s.name) + '">',
-    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="twitter:card" content="' + (square ? 'summary' : 'summary_large_image') + '">',
     '<meta name="twitter:title" content="' + esc(title) + '">',
     '<meta name="twitter:description" content="' + esc(s.desc) + '">',
     '<meta name="twitter:image" content="' + esc(img) + '">'
-  ].join('\n');
+  ]).join('\n');
   return TEMPLATE.replace(/<!--RD-META-->[\s\S]*<!--\/RD-META-->/, () => '<!--RD-META-->\n' + meta + '\n<!--/RD-META-->');
 }
 function removeMk(p) {
@@ -119,27 +154,33 @@ async function marketerPages(now) {
   for (const p of Object.keys(live)) {
     const dir = path.join(ROOT, p, 'resorts'), s = state.pages[p];
     if (!s && fs.existsSync(path.join(ROOT, p))) { console.log('marketer skipped (a folder of the website already has this name)', p); continue; }
-    if (s && s.u === live[p] && now - (s.checked || 0) < RECHECK_MS) {
-      if (state.tpl !== TPL_HASH && writeIfChanged(path.join(dir, 'index.html'), mkPageHtml(p, s))) changed++;
+    if (s && s.u === live[p] && s.v !== undefined && now - (s.checked || 0) < RECHECK_MS) {      // s.v missing = written before 2026-12-11: fetch again
+      if (state.tpl !== MK_TPL && writeIfChanged(path.join(dir, 'index.html'), mkPageHtml(p, s))) changed++;
       continue;
     }
     let info;
     try { info = await call('getMarketerPage', [p]); } catch (e) { console.log('could not check marketer', p, e.message); continue; }
     if (!info || info.found !== true) { if (s) { removeMk(p); delete state.pages[p]; changed++; console.log('marketer turned off', p); } continue; }
     const name = String(info.name || p).slice(0, 80), resorts = Array.isArray(info.resorts) ? info.resorts : [];
-    const next = { u: live[p], name, desc: mkSummary(name, resorts), photo: '', checked: now };
-    let pic = info.photoFull || '';      // the profile photo (full size), else the first resort's cover
-    if (!pic) for (const r of resorts) { const f = r.sec && r.sec[0] && r.sec[0].p && r.sec[0].p[0]; if (f && f[1]) { pic = f[1]; break; } }
+    const next = { u: live[p], name, desc: mkSummary(name, resorts), photo: '', v: '', checked: now };
+    let pic = info.photoFull || '', small = info.photoFull ? info.photo || '' : '';      // the profile photo (full size), else the first resort photo
+    if (!pic) for (const r of resorts) { const f = r.sec && r.sec[0] && r.sec[0].p && r.sec[0].p[0]; if (f && f[1]) { pic = f[1]; small = f[0] || ''; break; } }
     try {
-      const ph = pic ? await call('getMarketerPhotos', [p, [pic]]) : null, f = dataUri(ph && ph.pics && ph.pics[pic]);
+      const ph = pic ? await call('getMarketerPhotos', [p, [pic]]) : null;
+      let f = dataUri(ph && ph.pics && ph.pics[pic]);
+      if ((!f || f.buf.length > MK_PIC_MAX) && small) {      // too big for WhatsApp (or left out): the 640 px copy
+        const ps = await call('getMarketerPhotos', [p, [small]]), fs2 = dataUri(ps && ps.pics && ps.pics[small]);
+        if (fs2) f = fs2;
+      }
+      if (f) { const d = imgSize(f.buf); next.v = crypto.createHash('sha1').update(f.buf).digest('hex').slice(0, 10); if (d) { next.w = d.w; next.h = d.h; } }
       for (const old of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (old.startsWith('photo.') && (!f || old !== 'photo.' + f.ext)) { fs.unlinkSync(path.join(dir, old)); changed++; }
       if (f) { if (writeIfChanged(path.join(dir, 'photo.' + f.ext), f.buf)) changed++; next.photo = 'photo.' + f.ext; }
-    } catch (e) { console.log('marketer picture kept for', p, e.message); if (s) next.photo = s.photo; }
+    } catch (e) { console.log('marketer picture kept for', p, e.message); if (s) { next.photo = s.photo; next.v = s.v || ''; next.w = s.w; next.h = s.h; } }
     if (writeIfChanged(path.join(dir, 'index.html'), mkPageHtml(p, next))) changed++;
     state.pages[p] = next;
     console.log('marketer page', p, '->', name);
   }
-  state.tpl = TPL_HASH;
+  state.tpl = MK_TPL;
   return { state, changed };
 }
 function removePage(p) {
