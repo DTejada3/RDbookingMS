@@ -1,12 +1,15 @@
 {
- "tpl": "5b4454e8911adc3a",
+ "tpl": "5b4454e8911adc3a-m2",
  "pages": {
   "ronwin-carlos": {
-   "u": 1796928664739,
-   "name": "Ronwin Carlos",
-   "desc": "2 resorts: Ponfecarlo Lodging and Pansol Playhouse Resort. See photos and contact Ronwin Carlos.",
+   "u": 1796936422035,
+   "name": "Ron C",
+   "desc": "2 resorts: Ponfecarlo Lodging and Pansol Playhouse Resort. See photos and contact Ron C.",
    "photo": "photo.jpg",
-   "checked": 1796932074532
+   "v": "caf41c5f35",
+   "checked": 1796938620813,
+   "w": 1080,
+   "h": 1080
   }
  }
 }
