@@ -1,0 +1,32 @@
+# RDbookingMS: turns each resort's public page name into a real page (see .github/scripts/resort-pages.cjs).
+# Copied into the website repository as .github/workflows/resort-pages.yml. Runs every hour, or by hand from the Actions tab.
+name: Resort pages
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: resort-pages
+  cancel-in-progress: false
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Write the resort pages
+        run: node .github/scripts/resort-pages.cjs
+      - name: Publish the changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "Resort pages: hourly update"
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -8,8 +8,8 @@
  *  - Calls to the booking server (script.google.com) are never cached or touched.
  *  - Pages in sub-folders (the partner page and the Admin panel) are left alone: always loaded fresh.
  */
-const BUILD = '7dad7e3b79';
-const ASSETS = ["./","app.css?v=54798c54d1","app.js?v=1077e74487","gas-bridge.js?v=0571e91bfe","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
+const BUILD = '2694c9d4da';
+const ASSETS = ["./","app.css?v=00191d90e4","app.js?v=f665e83d2a","gas-bridge.js?v=0571e91bfe","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
 const CACHE = 'rdb-' + BUILD;
 const RUNTIME = 'rdb-runtime';
 const CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
@@ -56,7 +56,10 @@ self.addEventListener('fetch', event => {
 
   if (url.origin === self.location.origin) {
     if (url.pathname.indexOf('/', 1) > 0) return;                     // /partners/, /admin/ ...: not part of the booking app, never cached
-    if (req.mode === 'navigate') { event.respondWith(networkFirst(req, pageKey(url), 1500)); return; }
+    if (req.mode === 'navigate') {
+      if (!/^\/([^/]*\.html)?$/.test(url.pathname)) return;           // a resort's public page (/<page name>): always from the website, never the app
+      event.respondWith(networkFirst(req, pageKey(url), 1500)); return;
+    }
     if (url.searchParams.has('v')) { event.respondWith(cacheFirst(req, CACHE)); return; }   // versioned: safe to keep
     event.respondWith(networkFirst(req, url.pathname.replace(/^.*\//, '') || './', 0));    // config.js, icons, ...
     return;

@@ -1,0 +1,129 @@
+// RDbookingMS - hourly job on GitHub (Booking App update 47, resort public pages).
+// Copied into the website repository as .github/scripts/resort-pages.cjs and run by .github/workflows/resort-pages.yml.
+//
+// rdbookingms.com/<page name> works at once through 404.html, but that answer is a "not found" to Google and to the
+// Messenger / Facebook link preview. This job asks the Booking App for every page name in use (listPublicPages) and
+// writes a real page for each one: <name>/index.html (404.html with the resort's title, description and picture in its
+// head), <name>/photo.* and <name>/logo.*. Pages that were turned off or deleted are removed, and sitemap.xml lists the rest.
+// What it wrote is kept in r/pages.json; it never touches a folder it did not make.
+'use strict';
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+
+const ROOT = process.cwd();
+const SITE = 'https://rdbookingms.com/';
+const STATE_FILE = path.join(ROOT, 'r', 'pages.json');
+const NAME_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
+const RECHECK_MS = 6 * 3600 * 1000;      // a page nobody changed is still checked every 6 hours (turned off, license ended, new photo)
+const MAX_CALLS = 400;                   // per run, so a very long list is spread over several hours
+
+const cfgText = fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8');
+const API = (/RD_API_URL\s*=\s*'([^']+)'/.exec(cfgText) || [])[1];
+if (!API || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) throw new Error('No Booking App link in config.js');
+const TEMPLATE = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
+if (!/<!--RD-META-->[\s\S]*<!--\/RD-META-->/.test(TEMPLATE)) throw new Error('404.html has no <!--RD-META--> block');
+const TPL_HASH = crypto.createHash('sha256').update(TEMPLATE).digest('hex').slice(0, 16);
+
+let calls = 0;
+async function call(fn, args) {
+  if (++calls > MAX_CALLS) throw new Error('call limit');
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }), redirect: 'follow' });
+      const o = await r.json();
+      if (!o || !o.ok) throw new Error((o && o.error) || 'no answer');
+      return o.result;
+    } catch (e) {
+      if (attempt >= 3) throw e;
+      await new Promise(res => setTimeout(res, 2000 * attempt));
+    }
+  }
+}
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function readState() { try { const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); return s && s.pages ? s : { tpl: '', pages: {} }; } catch (e) { return { tpl: '', pages: {} }; } }
+function dataUri(d) {
+  const m = /^data:image\/(jpeg|jpg|png|webp|gif);base64,(.+)$/i.exec(d || '');
+  return m ? { ext: m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase(), buf: Buffer.from(m[2], 'base64') } : null;
+}
+function writeIfChanged(file, data) {
+  const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
+  if (fs.existsSync(file) && fs.readFileSync(file).equals(buf)) return false;
+  fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, buf); return true;
+}
+function pageHtml(p, s) {
+  const url = SITE + p + '/', desc = s.desc ? s.name + ': ' + s.desc + '. See which dates are free and contact the resort.' : 'See which dates are free at ' + s.name + ' and contact the resort.';
+  const img = s.photo ? url + s.photo : (s.logo ? url + s.logo : SITE + 'og-image.jpg');
+  const page = { p, name: s.name, photo: s.photo ? '/' + p + '/' + s.photo : '', logo: s.logo ? '/' + p + '/' + s.logo : '' };
+  const meta = [
+    '<title>' + esc(s.name) + ' - open dates and contact</title>',
+    '<meta name="description" content="' + esc(desc) + '">',
+    '<link rel="canonical" href="' + esc(url) + '">',
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="RD Booking">',
+    '<meta property="og:title" content="' + esc(s.name + ': open dates') + '">',
+    '<meta property="og:description" content="' + esc(desc) + '">',
+    '<meta property="og:url" content="' + esc(url) + '">',
+    '<meta property="og:image" content="' + esc(img) + '">',
+    '<meta name="twitter:card" content="' + (s.photo ? 'summary_large_image' : 'summary') + '">',
+    '<script>window.RD_PAGE = ' + JSON.stringify(page).replace(/</g, '\\u003c') + ';</script>'
+  ].join('\n');
+  return TEMPLATE.replace(/<!--RD-META-->[\s\S]*<!--\/RD-META-->/, () => '<!--RD-META-->\n' + meta + '\n<!--/RD-META-->');
+}
+function removePage(p) {
+  const dir = path.join(ROOT, p);
+  if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
+}
+
+(async () => {
+  const state = readState(), now = Date.now();
+  const list = await call('listPublicPages', []);
+  const live = {};
+  (list && list.pages || []).forEach(x => { if (NAME_RE.test(x.p)) live[x.p] = Number(x.u) || 0; });
+  let changed = 0;
+
+  for (const p of Object.keys(state.pages)) {      // names no longer in use
+    if (!(p in live)) { removePage(p); delete state.pages[p]; changed++; console.log('removed', p); }
+  }
+  for (const p of Object.keys(live)) {
+    const dir = path.join(ROOT, p), s = state.pages[p];
+    if (!s && fs.existsSync(dir)) { console.log('skipped (a folder of the website already has this name)', p); continue; }
+    const fresh = s && s.u === live[p] && now - (s.checked || 0) < RECHECK_MS;
+    if (fresh) {
+      if (state.tpl !== TPL_HASH && writeIfChanged(path.join(dir, 'index.html'), pageHtml(p, s))) changed++;
+      continue;
+    }
+    let info;
+    try { info = await call('getResortPage', [p]); } catch (e) { console.log('could not check', p, e.message); continue; }
+    if (!info || info.found !== true || !info.resort) {
+      if (s) { removePage(p); delete state.pages[p]; changed++; console.log('turned off', p); }
+      continue;
+    }
+    const next = { u: live[p], name: String(info.resort).slice(0, 80), desc: String(info.desc || '').slice(0, 80), photo: '', logo: '', checked: now };
+    try {
+      const ph = (info.hasPhoto || info.hasLogo) ? await call('getResortPagePhotos', [p]) : null;
+      for (const kind of ['photo', 'logo']) {
+        const f = dataUri(ph && ph[kind]);
+        for (const old of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (old.startsWith(kind + '.') && (!f || old !== kind + '.' + f.ext)) { fs.unlinkSync(path.join(dir, old)); changed++; }
+        if (f) { if (writeIfChanged(path.join(dir, kind + '.' + f.ext), f.buf)) changed++; next[kind] = kind + '.' + f.ext; }
+      }
+    } catch (e) {      // pictures could not be fetched: keep the ones already there
+      console.log('pictures kept for', p, e.message);
+      if (s) { next.photo = s.photo; next.logo = s.logo; }
+    }
+    if (writeIfChanged(path.join(dir, 'index.html'), pageHtml(p, next))) changed++;
+    state.pages[p] = next;
+    console.log('page', p, '->', next.name);
+  }
+  state.tpl = TPL_HASH;
+
+  // sitemap: the site's own lines, then one line per resort page
+  const smFile = path.join(ROOT, 'sitemap.xml');
+  if (fs.existsSync(smFile)) {
+    const base = fs.readFileSync(smFile, 'utf8').split('\n').filter(l => !/<!--rp-->/.test(l)).join('\n');
+    const lines = Object.keys(state.pages).sort().map(p => '  <url><loc>' + SITE + p + '/</loc><changefreq>daily</changefreq><priority>0.5</priority></url><!--rp-->');
+    const sm = base.replace('</urlset>', (lines.length ? lines.join('\n') + '\n' : '') + '</urlset>');
+    if (writeIfChanged(smFile, sm)) changed++;
+  }
+  const st = JSON.stringify({ tpl: state.tpl, pages: state.pages }, null, 1) + '\n';
+  writeIfChanged(STATE_FILE, st);
+  console.log(Object.keys(state.pages).length + ' resort pages, ' + changed + ' files changed, ' + calls + ' server calls');
+})().catch(e => { console.error(e); process.exit(1); });

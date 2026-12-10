@@ -74,7 +74,7 @@
       if (name === 'withFailureHandler') return function(fn){ return makeRun({ok: h.ok, fail: fn}); };
       return function() {
         var initiatingToken = TOKEN, sessionScoped = !!initiatingToken && arguments[0] === initiatingToken;
-        var id = ['checkInvoice', 'getNextInvoiceNo', 'getPublicCalendar', 'getImages', 'getProofImage'].indexOf(name) < 0 && !(name === 'getCalendarBookings' && calDocked_) ? busyStart(name) : null, r = google.script.run
+        var id = ['checkInvoice', 'getNextInvoiceNo', 'getPublicCalendar', 'getImages', 'getProofImage', 'checkPageName'].indexOf(name) < 0 && !(name === 'getCalendarBookings' && calDocked_) ? busyStart(name) : null, r = google.script.run
           .withSuccessHandler(function(v){ busyDone(id); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.ok) h.ok(v); })
           .withFailureHandler(function(e){ busyDone(id); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.fail) h.fail(e); else if (window.console) console.error(e); });
         return r[name].apply(r, arguments);
@@ -3613,6 +3613,7 @@
     $('re_name').value = d.name; $('re_header').value = d.headerName === d.name ? '' : d.headerName; $('re_active').checked = d.active;
     $('re_style').value = rcStyle_(d.style); rcHint_(); $('re_title').value = d.title; $('re_c1').value = d.c1; $('re_c2').value = d.c2;
     $('re_person').value = d.contactPerson; $('re_phone').value = d.phone; $('re_address').value = d.address; $('re_web').value = d.web;
+    pubFill_(name, d);      // update 65: public page
     $('re_termsHead').value = d.termsHeading; $('re_terms').value = d.terms; $('re_notes').value = d.notes; $('re_deposit').value = d.deposit;
     [['re_tb','terms'],['re_nb','notes']].forEach(function(x){
       var st = bulletOf(d, x[1]), b = d.bullets && d.bullets[x[1]] || {};
@@ -3774,8 +3775,10 @@
     RUN
       .withSuccessHandler(function(r){
         if (!r.ok) { setBusy($('btnResSave'), false); admMsg('resEdMsg', r.message, 'err'); return; }
+        resEd.orig = o.name;      // update 65: a second Save (after a public page error) finds the resort under its new name
         // then the pictures, one after the other
         var jobs = [];
+        if (pubChanged_()) jobs.push(function(next){ RUN.withSuccessHandler(function(x){ if (x && x.ok === false) pubMsg_(x.message, 'err'); next(x); }).withFailureHandler(fail).savePublicPage(TOKEN, ADMIN_TOKEN, o.name, pubCollect_()); });      // update 65
         ['logo', 'bg'].forEach(function(k){
           var st = resEd[k];
           if (st.pending) jobs.push(function(next){ RUN.withSuccessHandler(next).withFailureHandler(fail).saveResortImage(TOKEN, ADMIN_TOKEN, o.name, k, st.pending); });
@@ -3791,6 +3794,85 @@
       })
       .withFailureHandler(fail)
       .saveResort(TOKEN, ADMIN_TOKEN, resEd.orig, o);
+  }
+  // ----- update 65: the resort's public page (rdbookingms.com/<page name>) -----
+  var PUB = { orig: '', saved: '', savedOn: false, chk: 0, chk2: 0, timer: null };
+  function pubBase_() { var b = (admData && admData.pubBase) || 'https://rdbookingms.com/'; return /\/$/.test(b) ? b : b + '/'; }
+  function pubSlug_(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-+/, '').slice(0, 40); }
+  function pubFill_(name, d) {
+    var has = !!(admData && admData.pubPages), all = has ? admData.pubPages : {}, c = name && all[name] ? all[name] : null;
+    $('re_pubWrap').style.display = has ? '' : 'none';      // an older server has no public pages
+    var msgr = /facebook\.com|fb\.com|m\.me|messenger\.com/i.test(d.web || '') ? d.web : '';
+    var v = c || { page: '', on: false, desc: '', phone: d.phone || '', msgr: msgr, email: '', addr: d.address || '', sp: true, sm: true, se: true, sa: true };
+    $('re_pubBase').textContent = pubBase_().replace(/^https?:\/\//, '');
+    $('re_pubOn').checked = !!v.on; $('re_pubName').value = v.page || ''; $('re_pubDesc').value = v.desc || '';
+    $('re_pubPhone').value = v.phone || ''; $('re_pubMsgr').value = v.msgr || ''; $('re_pubEmail').value = v.email || ''; $('re_pubAddr').value = v.addr || '';
+    $('re_pubSp').checked = v.sp !== false; $('re_pubSm').checked = v.sm !== false; $('re_pubSe').checked = v.se !== false; $('re_pubSa').checked = v.sa !== false;
+    PUB.saved = c ? c.page : ''; PUB.savedOn = !!(c && c.on); PUB.orig = JSON.stringify(pubCollect_());
+    pubMsg_('', ''); pubState_();
+  }
+  function pubCollect_() {
+    return { page: pubSlug_($('re_pubName').value).replace(/-+$/, ''), on: $('re_pubOn').checked, desc: $('re_pubDesc').value.trim(),
+             phone: $('re_pubPhone').value.trim(), msgr: $('re_pubMsgr').value.trim(), email: $('re_pubEmail').value.trim(), addr: $('re_pubAddr').value.trim(),
+             sp: $('re_pubSp').checked, sm: $('re_pubSm').checked, se: $('re_pubSe').checked, sa: $('re_pubSa').checked };
+  }
+  function pubChanged_() { return $('re_pubWrap').style.display !== 'none' && JSON.stringify(pubCollect_()) !== PUB.orig; }
+  function pubMsg_(t, cls) { var e = $('re_pubMsg'); e.textContent = t || ''; e.className = 'pub-msg' + (cls ? ' ' + cls : ''); }
+  function pubUrl_(p) { return pubBase_() + p; }
+  function pubState_() {
+    var el = $('re_pubState'), p = PUB.saved, my = ++PUB.chk;
+    if (!p || !PUB.savedOn) { el.textContent = p ? 'The page is turned off. Tick "Show this resort\'s public page" and save to turn it on.' : 'Not set up yet. Choose a page name, tick the box above and save.'; return; }
+    el.innerHTML = '<b class="ok">&#10003; Link works now:</b> ' + esc(pubUrl_(p)) + '<br><span id="re_pubReal">Checking Google and link previews&hellip;</span>';
+    fetch('/' + p + '/', { method: 'HEAD', cache: 'no-store' }).then(function (r) { return r.ok; }, function () { return false; }).then(function (ok) {
+      if (my !== PUB.chk || !$('re_pubReal')) return;
+      $('re_pubReal').innerHTML = ok ? '<b class="ok">&#10003; Google and link previews: ready</b>' : '<b class="wait">&#8987; Google and link previews: ready within an hour</b>';
+    });
+  }
+  function pubCheck_() {
+    clearTimeout(PUB.timer);
+    var el = $('re_pubName'), raw = el.value, p = pubSlug_(raw), my = ++PUB.chk2;
+    if (p !== raw) { var pos = Math.max(0, (el.selectionStart || p.length) - (raw.length - p.length)); el.value = p; try { el.setSelectionRange(pos, pos); } catch (e) {} }
+    p = p.replace(/-+$/, '');
+    if (!p) { pubMsg_($('re_pubOn').checked ? 'Choose a page name.' : '', 'err'); return; }
+    if (p.length < 3) { pubMsg_('Use at least 3 letters or numbers.', 'err'); return; }
+    if (p === PUB.saved) { pubMsg_('\u2713 This is this resort\'s page name.', 'ok'); return; }
+    pubMsg_('Checking\u2026', '');
+    PUB.timer = setTimeout(function () {
+      RUN.withSuccessHandler(function (r) { if (my !== PUB.chk2) return; if (r && r.free) pubMsg_('\u2713 This name is free', 'ok'); else pubMsg_((r && r.message) || 'That name is taken. Try another.', 'err'); })
+         .withFailureHandler(function (e) { if (my !== PUB.chk2) return; if (admFail(e)) return; pubMsg_('', ''); })
+         .checkPageName(TOKEN, resEd.orig || '', p);
+    }, 450);
+  }
+  function pubNeedSaved_() { if (PUB.saved && PUB.savedOn) return PUB.saved; pubMsg_('Save the resort with its public page turned on first.', 'err'); return ''; }
+  function pubCopy_() {
+    var p = pubNeedSaved_(); if (!p) return;
+    var url = pubUrl_(p), done = function () { notify('Link copied: ' + url); pubMsg_('\u2713 Link copied', 'ok'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
+    else window.prompt('Copy this link:', url);
+  }
+  function pubQrLib_(cb) {
+    if (window.qrcode) return cb();
+    var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js';
+    sc.onload = function () { cb(); }; sc.onerror = function () { sc.remove(); cb(new Error('QR')); }; document.head.appendChild(sc);
+  }
+  function pubQr_() {
+    var p = pubNeedSaved_(); if (!p) return;
+    var url = pubUrl_(p), name = resEd.orig || $('re_name').value.trim();
+    $('pubQrUrl').textContent = url; admMsg('pubQrMsg', ''); $('pubQrBg').style.display = 'flex'; $('btnPubQrDl').disabled = true;
+    pubQrLib_(function (err) {
+      if (err || !window.qrcode) { admMsg('pubQrMsg', 'The QR code could not be made. Check your connection and try again.', 'err'); return; }
+      var q = qrcode(0, 'M'); q.addData(url); q.make();
+      var n = q.getModuleCount(), W = 600, cell = Math.floor(520 / n), size = cell * n, off = Math.floor((W - size) / 2), top = 30, H = top + size + 120;
+      var cv = $('pubQrCanvas'), x = cv.getContext('2d'); cv.width = W; cv.height = H;
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); x.fillStyle = '#0f172a';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect(off + c * cell, top + r * cell, cell, cell);
+      x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+      var fs = 34; do { x.font = 'bold ' + fs + 'px Arial, Helvetica, sans-serif'; fs -= 2; } while (x.measureText(name).width > W - 40 && fs > 14);
+      x.fillText(name, W / 2, top + size + 52);
+      fs = 22; do { x.font = fs + 'px Arial, Helvetica, sans-serif'; fs -= 1; } while (x.measureText(url.replace(/^https?:\/\//, '')).width > W - 40 && fs > 11);
+      x.fillStyle = '#334155'; x.fillText(url.replace(/^https?:\/\//, ''), W / 2, top + size + 92);
+      $('btnPubQrDl').disabled = false;
+    });
   }
   // ----- receipt preview with the settings in the editor -----
   function previewReceiptCfg(cfg) {
@@ -4761,6 +4843,13 @@
   $('btnResEdClose').addEventListener('click', function(){ $('resEdBg').style.display = 'none'; });
   $('btnResCancel').addEventListener('click', function(){ $('resEdBg').style.display = 'none'; });
   $('btnResSave').addEventListener('click', saveResortEditor);
+  $('re_pubName').addEventListener('input', pubCheck_);      // update 65: public page
+  $('re_pubOn').addEventListener('change', function () { if (this.checked && !$('re_pubName').value.trim()) { $('re_pubName').value = pubSlug_($('re_name').value).replace(/-+$/, ''); } if (this.checked) pubCheck_(); });
+  $('re_pubCopy').addEventListener('click', pubCopy_);
+  $('re_pubQr').addEventListener('click', pubQr_);
+  $('re_pubOpen').addEventListener('click', function () { var p = pubNeedSaved_(); if (p) window.open(pubUrl_(p), '_blank', 'noopener'); });
+  $('btnPubQrX').addEventListener('click', function () { $('pubQrBg').style.display = 'none'; });
+  $('btnPubQrDl').addEventListener('click', function () { var p = PUB.saved; $('pubQrCanvas').toBlob(function (b) { if (b) DL.save(b, p + '-qr-code.png'); }, 'image/png'); });
   $('btnResPreview').addEventListener('click', showPreview);
   $('re_tableLayout').addEventListener('click', function(e){
     var btn = e.target.closest('[data-layout-move]'); if (!btn || btn.disabled) return;
@@ -6361,7 +6450,7 @@
     return { open: open, close: close };
   })();
 
-  var BACK_CLOSERS = { rvBg: 'btnRvX', modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
+  var BACK_CLOSERS = { rvBg: 'btnRvX', pubQrBg: 'btnPubQrX', modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
     prevBg: 'btnPrevClose', cancelBg: 'btnCancelNo', payBg: 'btnPayX', resLimBg: 'btnResLimNo', delResBg: 'btnDelResNo', exBg: 'btnExCancel',
     exPhBg: 'btnExPhClose', exDelBg: 'btnExDelNo', delBkBg: 'btnDelBkNo', alBg: 'btnAlClose', stlBg: 'btnStlNo', subBg: 'btnSubX',
     leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX', instBg: 'btnInstShX', bioAskBg: 'btnBioNo' };

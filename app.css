@@ -1315,6 +1315,25 @@
   html.dark #rvBg .rv-bar .rv-dl { background:#0F766E !important; border-color:#14b8a6 !important; }
   html.dark #rvBg .rv-stage { background:#020617 !important; }
   html.dark #rvBg .rv-msg { color:#e2e8f0 !important; }
+  /* UPDATE 65: a resort's public page (Admin Settings > resort > Public page) and its QR code */
+  .pub-box { border:1px solid #cfe3e6; border-radius:12px; padding:10px 12px 12px; background:#f8fbfb; }
+  .pub-url { display:flex; align-items:center; border:1px solid #c9d8db; border-radius:8px; overflow:hidden; background:#fff; margin-top:4px; }
+  .pub-url span { padding:0 1px 0 10px; color:#475569; font-size:14px; white-space:nowrap; }
+  .pub-url input { border:0 !important; margin:0 !important; flex:1; min-width:0; padding-left:0 !important; box-shadow:none !important; background:transparent !important; }
+  .pub-msg { font-size:13px; min-height:18px; margin:4px 0 0; color:#475569; }
+  .pub-msg.ok { color:#166534; } .pub-msg.err { color:#b91c1c; }
+  .pub-ct { display:grid; grid-template-columns:minmax(150px,auto) minmax(0,1fr); gap:6px 10px; align-items:center; margin-top:4px; }
+  .pub-ct label { margin:0 !important; display:flex; gap:6px; align-items:center; font-size:14px; white-space:nowrap; }
+  .pub-ct input[type=text], .pub-ct input[type=email] { margin:0; }
+  .pub-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .pub-state { font-size:13px; color:#475569; margin-top:8px; line-height:1.55; word-break:break-word; }
+  .pub-state b.ok { color:#166534; } .pub-state b.wait { color:#92400e; }
+  #pubQrCanvas { width:min(260px,70vw); height:auto; display:block; margin:6px auto; border-radius:8px; background:#fff; border:1px solid #e2e8f0; }
+  html.dark .pub-box { background:#0f1d2b !important; border-color:#334155 !important; }
+  html.dark .pub-url { background:#0f172a !important; border-color:#334155 !important; }
+  html.dark .pub-url span, html.dark .pub-msg, html.dark .pub-state { color:#cbd5e1 !important; }
+  html.dark .pub-msg.ok, html.dark .pub-state b.ok { color:#86efac !important; } html.dark .pub-msg.err { color:#fca5a5 !important; } html.dark .pub-state b.wait { color:#fcd34d !important; }
+  @media (max-width:560px) { .pub-ct { grid-template-columns:1fr; } .pub-ct label { margin-top:6px !important; } }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

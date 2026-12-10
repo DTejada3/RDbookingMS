@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=54798c54d1">
+<link rel="stylesheet" href="app.css?v=00191d90e4">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -1178,6 +1178,32 @@
       <label>Address</label><input id="re_address" maxlength="200">
       <label>Facebook page or website</label><input id="re_web" maxlength="120">
 
+      <div id="re_pubWrap">
+      <h2>Public page</h2>
+      <p class="hint" style="margin:0 0 6px">A page anyone can open to see which dates are free and contact you. It shows only free and booked dates, never guest names or amounts.</p>
+      <div class="pub-box">
+        <label class="rd" style="margin-top:0"><input type="checkbox" id="re_pubOn"> Show this resort's public page</label>
+        <label for="re_pubName">Page name</label>
+        <div class="pub-url"><span id="re_pubBase">rdbookingms.com/</span><input id="re_pubName" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="villa-carmela"></div>
+        <div class="pub-msg" id="re_pubMsg" aria-live="polite"></div>
+        <label for="re_pubDesc">Short description (optional)</label><input id="re_pubDesc" maxlength="80" placeholder="Private pool resort, Batangas">
+        <label style="margin-top:10px">Contact buttons on the page</label>
+        <div class="pub-ct">
+          <label><input type="checkbox" id="re_pubSp"> Phone (Call, Text)</label><input type="text" id="re_pubPhone" maxlength="40" inputmode="tel" placeholder="0917 123 4567" aria-label="Phone number for the public page">
+          <label><input type="checkbox" id="re_pubSm"> Messenger</label><input type="text" id="re_pubMsgr" maxlength="160" placeholder="m.me/yourpage" aria-label="Messenger link">
+          <label><input type="checkbox" id="re_pubSe"> Email</label><input type="email" id="re_pubEmail" maxlength="120" placeholder="bookings@example.com" aria-label="Email for guests">
+          <label><input type="checkbox" id="re_pubSa"> Address and map</label><input type="text" id="re_pubAddr" maxlength="200" aria-label="Address for the map">
+        </div>
+        <div class="pub-acts">
+          <button type="button" class="ghost sm" id="re_pubCopy">Copy link</button>
+          <button type="button" class="ghost sm" id="re_pubQr">QR code</button>
+          <button type="button" class="ghost sm" id="re_pubOpen">Open page</button>
+        </div>
+        <div class="pub-state" id="re_pubState"></div>
+        <p class="hint" style="margin:6px 0 0">Saved with Save resort. The link works as soon as it is saved; Google and link previews follow within an hour.</p>
+      </div>
+      </div>
+
       <h2>Terms, notes and extras</h2>
       <label>Heading above the terms</label><input id="re_termsHead" maxlength="80" placeholder="Terms and Conditions">
       <label>Terms and conditions (one per line)</label><textarea id="re_terms" rows="7"></textarea>
@@ -1229,6 +1255,16 @@
       <button class="ghost" id="btnResCancel" type="button">Cancel</button>
       <button class="primary" id="btnResSave" type="button">Save resort</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="pubQrBg" style="z-index:80">
+  <div class="confirm-card">
+    <h3>QR code for the public page</h3>
+    <canvas id="pubQrCanvas" width="600" height="660" aria-label="QR code that opens the resort's public page"></canvas>
+    <p id="pubQrUrl" style="text-align:center;word-break:break-all;margin:4px 0 0"></p>
+    <div class="adm-msg" id="pubQrMsg"></div>
+    <div class="btns"><button class="ghost" id="btnPubQrX" type="button">Close</button><button class="primary" id="btnPubQrDl" type="button">Download</button></div>
   </div>
 </div>
 
@@ -1482,7 +1518,7 @@
   </div>
 </div>
 
-<script src="app.js?v=1077e74487"></script>
+<script src="app.js?v=f665e83d2a"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
