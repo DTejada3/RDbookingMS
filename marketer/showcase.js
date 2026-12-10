@@ -4,7 +4,10 @@
  * 2026-12-11 (update 3): portfolio layout: sticky marketer header with Verified badge, contact row and Share; search and filter pills;
  *   resort cards (first photo cover, highlight pill, round logo badge, guests / bedrooms / amenities); a footer kept at the
  *   bottom of the screen. The optional resort fields hi, guests, beds, amen and the profile's area come from Code update 55;
- *   with an older server they are simply left out. No calendar or dates on this page. */
+ *   with an older server they are simply left out. No calendar or dates on this page.
+ * 2026-12-11 (update 4): resort details: Back to All Resorts, a resort card with Inquire About This Resort (a sheet with the
+ *   contact choices, or the only one straight away), Things to Know + Amenities & Features cards, photo section tabs, and
+ *   slides with a 1/4 badge and a Tap to enlarge cue. */
 (function () {
   'use strict';
   var API = String(window.RD_API_URL || '').trim(), SLUG = String(window.RD_MK || ''), root = document.getElementById('mk');
@@ -22,6 +25,7 @@
     users: '<svg' + SV + '><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>',
     bed: '<svg' + SV + '><path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/></svg>',
     photo: '<svg' + SV + '><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg>',
+    zoom: '<svg' + SV + '><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"/></svg>',
     search: '<svg' + SV + '><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     badge: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5l2.6 2 3.2-.3 1 3.1 2.7 1.8-1 3.1 1 3.1-2.7 1.8-1 3.1-3.2-.3-2.6 2-2.6-2-3.2.3-1-3.1L2.5 14.3l1-3.1-1-3.1 2.7-1.8 1-3.1 3.2.3z"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
@@ -173,22 +177,62 @@
       '<div class="mk-grid">' + L.map(card).join('') + '</div>';
     lazy(box);
   }
+  // "Things to Know": the description's lines as bullets (numbers and bullet marks taken off, empty lines left out)
+  function notes(desc) {
+    return String(desc || '').split(/\r?\n/).map(function (l) { return l.replace(/^\s*(?:\(?\d{1,2}[.)]|[-\u2022*\u2013\u2014\u25CF\u25AA])\s*/, '').trim(); }).filter(Boolean);
+  }
   function resortHTML(r) {
-    var g = num(r.guests), b = num(r.beds), n = count(r), am = amen(r), f = firstPhoto(r);
-    var facts = [g ? ICON.users + 'Up to ' + g + ' guests' : '', b ? ICON.bed + plural(b, 'bedroom') : '', n ? ICON.photo + plural(n, 'photo') : '', r.hi ? ICON.check + esc(r.hi) : ''].filter(Boolean);
-    return '<a class="mk-back" href="#" data-back>&lsaquo; All resorts</a>' +
-      '<div class="mk-hero' + (f ? '' : ' none') + '">' + (f ? imgTag(f[0], "", '', f[1]) : '') + '<span class="mk-logo">' + (r.logo ? imgTag(r.logo, '') : esc(initials(r.name))) + '</span></div>' +
-      '<div class="mk-rhead"><h2>' + esc(r.name) + '</h2>' + (r.loc ? '<p>' + ICON.pin + esc(r.loc) + '</p>' : '') + '</div>' +
-      '<div class="mk-facts">' + facts.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' +
-      (r.desc ? '<div class="mk-box"><h3>About this resort</h3><div class="mk-desc">' + esc(r.desc) + '</div></div>' : '') +
-      (am.length ? '<div class="mk-box"><h3>Amenities</h3><ul class="mk-amen">' + am.map(function (a) { return '<li>' + ICON.check + esc(a) + '</li>'; }).join('') + '</ul></div>' : '') +
-      ((r.sec || []).length ? r.sec.map(function (s, si) {
-        return '<section class="mk-sec"><h3>' + esc(s.n) + ' <small>' + plural(s.p.length, 'photo') + '</small></h3><div class="mk-car">' +
-          '<div class="mk-track" data-s="' + si + '">' + s.p.map(function (p, pi) { return '<button class="mk-slide" type="button" data-s="' + si + '" data-i="' + pi + '" aria-label="' + esc(s.n) + ', photo ' + (pi + 1) + ' of ' + s.p.length + '">' + imgTag(p[0], '', '', p[1]) + '</button>'; }).join('') + '</div>' +
-          (s.p.length > 1 ? '<button class="mk-arr l" type="button" data-arr="-1" aria-label="Previous">&lsaquo;</button><button class="mk-arr r" type="button" data-arr="1" aria-label="Next">&rsaquo;</button>' : '') +
-          '</div>' + (s.p.length > 1 ? '<div class="mk-dots">' + s.p.map(function (x, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') + '</section>';
-      }).join('') : '<div class="mk-empty">Photos are coming soon.</div>') +
-      '<div class="mk-ask"><div><b>Interested in ' + esc(r.name) + '?</b><span>Message ' + esc(D.name) + ' for rates and details.</span></div><nav class="mk-ct">' + contacts(D.contacts || {}, r.name) + '</nav></div>';
+    var g = num(r.guests), b = num(r.beds), n = count(r), am = amen(r), f = firstPhoto(r), tips = notes(r.desc), secs = r.sec || [];
+    var meta = [r.loc ? ICON.pin + esc(r.loc) : '', g ? ICON.users + 'Up to ' + g + ' guests' : '', b ? ICON.bed + plural(b, 'bedroom') : ''].filter(Boolean);
+    var cards = (tips.length ? '<section class="mk-card2"><h3>Things to Know</h3>' + (tips.length === 1 ? '<p class="mk-p">' + esc(tips[0]) + '</p>' :
+        '<ul class="mk-bul">' + tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>') + '</section>' : '') +
+      (am.length || r.hi ? '<section class="mk-card2"><h3>Amenities &amp; Features</h3><ul class="mk-amen">' + (r.hi && am.map(function (x) { return x.toLowerCase(); }).indexOf(String(r.hi).toLowerCase()) < 0 ? [r.hi] : []).concat(am)
+        .map(function (x) { return '<li>' + ICON.check + esc(x) + '</li>'; }).join('') + '</ul></section>' : '');
+    return '<a class="mk-back" href="#" data-back><span aria-hidden="true">&larr;</span> Back to All Resorts</a>' +
+      '<div class="mk-rcard"><span class="mk-rlogo">' + (r.logo ? imgTag(r.logo, '') : f ? imgTag(f[0], '') : esc(initials(r.name))) + '</span>' +
+        '<div class="mk-rtext"><h2>' + esc(r.name) + '</h2>' + (meta.length ? '<p class="mk-meta">' + meta.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>' : '') + '</div>' +
+        (hasContact() ? '<button class="mk-inq" type="button" data-inq>Inquire About This Resort <b aria-hidden="true">&rarr;</b></button>' : '') + '</div>' +
+      (cards ? '<div class="mk-two' + (tips.length && (am.length || r.hi) ? '' : ' one') + '">' + cards + '</div>' : '') +
+      (secs.length ? '<div class="mk-photos"><div class="mk-ph-head"><h3>Photo Gallery</h3><span>' + plural(n, 'photo') + '</span></div>' +
+        (secs.length > 1 ? '<div class="mk-tabs" role="tablist" aria-label="Photo sections"><button type="button" role="tab" data-jump="-1" class="on" aria-selected="true">All Photos (' + n + ')</button>' +
+          secs.map(function (s, si) { return '<button type="button" role="tab" data-jump="' + si + '" aria-selected="false">' + esc(s.n) + ' (' + s.p.length + ')</button>'; }).join('') + '</div>' : '') +
+        secs.map(function (s, si) {
+          return '<section class="mk-sec" data-sec="' + si + '"><h3>' + esc(s.n) + ' <small>' + plural(s.p.length, 'photo') + '</small></h3><div class="mk-car">' +
+            '<div class="mk-track" data-s="' + si + '">' + s.p.map(function (p, pi) {
+              return '<button class="mk-slide" type="button" data-s="' + si + '" data-i="' + pi + '" aria-label="' + esc(s.n) + ', photo ' + (pi + 1) + ' of ' + s.p.length + ', tap to enlarge">' + imgTag(p[0], '', '', p[1]) +
+                '<span class="mk-idx">' + (pi + 1) + '/' + s.p.length + '</span><span class="mk-zoom">' + ICON.zoom + 'Tap to enlarge</span></button>'; }).join('') + '</div>' +
+            (s.p.length > 1 ? '<button class="mk-arr l" type="button" data-arr="-1" aria-label="Previous photo">&lsaquo;</button><button class="mk-arr r" type="button" data-arr="1" aria-label="Next photo">&rsaquo;</button>' : '') +
+            '</div>' + (s.p.length > 1 ? '<div class="mk-dots">' + s.p.map(function (x, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') + '</section>';
+        }).join('') + '</div>' : '<div class="mk-empty">Photos are coming soon.</div>') +
+      (hasContact() ? '<div class="mk-ask" id="mkAsk"><div><b>Interested in ' + esc(r.name) + '?</b><span>Message ' + esc(D.name) + ' for rates and details.</span></div><nav class="mk-ct">' + contacts(D.contacts || {}, r.name) + '</nav></div>' : '');
+  }
+  function hasContact() { var c = D.contacts || {}; return !!(c.fb || c.email || dial(c.phone).replace('+', '').length >= 5); }
+  /* Inquire: one way to reach the marketer opens it straight away; several open a small sheet with the choices */
+  var SH = null;
+  function inquire() {
+    if (!CUR) return;
+    var box = document.createElement('div'); box.innerHTML = contacts(D.contacts || {}, CUR.name);
+    var links = box.querySelectorAll('a');
+    if (links.length === 1) { links[0].click(); return; }
+    if (!SH) {
+      SH = document.createElement('div'); SH.className = 'mk-sheet-bg'; SH.hidden = true;
+      SH.innerHTML = '<div class="mk-sheet" role="dialog" aria-modal="true" aria-labelledby="mkShT"><div class="mk-grab"></div><div class="mk-sh-h"><h3 id="mkShT"></h3><button type="button" class="mk-sh-x" aria-label="Close">&times;</button></div><p id="mkShP"></p><nav class="mk-ct mk-sh-ct" id="mkShL"></nav></div>';
+      root.appendChild(SH);      // inside .mk, so it has the page colors
+      SH.addEventListener('click', function (e) { if (e.target === SH || e.target.closest('.mk-sh-x') || e.target.closest('#mkShL a')) shClose(); });
+    }
+    SH.querySelector('#mkShT').textContent = 'Inquire about ' + CUR.name;
+    SH.querySelector('#mkShP').textContent = 'Choose how to reach ' + D.name + '. Your message mentions this resort.';
+    SH.querySelector('#mkShL').innerHTML = box.innerHTML;
+    SH.hidden = false; document.body.style.overflow = 'hidden'; SH.querySelector('.mk-sh-x').focus();
+  }
+  function shClose() { if (SH && !SH.hidden) { SH.hidden = true; document.body.style.overflow = ''; } }
+  function jump(si) {
+    var main = root.querySelector('.mk-main');
+    Array.prototype.forEach.call(main.querySelectorAll('[data-jump]'), function (b) { var on = +b.getAttribute('data-jump') === si; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    Array.prototype.forEach.call(main.querySelectorAll('.mk-sec'), function (x) { x.hidden = si >= 0 && +x.getAttribute('data-sec') !== si; });
+    Array.prototype.forEach.call(main.querySelectorAll('.mk-track'), function (t) { if (t.__sync) t.__sync(); });
+    var p = main.querySelector('.mk-photos'), top = p.getBoundingClientRect().top - (root.querySelector('.mk-top') || { offsetHeight: 0 }).offsetHeight - 8;
+    if (top < 0) window.scrollBy({ top: top, behavior: 'smooth' });
   }
   function foot() {
     return '<footer class="mk-foot">Page by ' + esc(D.name) + ' <i>&bull;</i> Verified Resort Marketer <i>&bull;</i> Powered by <a href="/">RD Booking Management System</a></footer>';
@@ -212,7 +256,7 @@
       if (l) l.hidden = tr.scrollLeft < 4;      // no arrow where there is nothing more to see
       if (r) r.hidden = tr.scrollLeft + tr.clientWidth >= tr.scrollWidth - 4;
     }
-    tr.addEventListener('scroll', sync, { passive: true }); sync();
+    tr.addEventListener('scroll', sync, { passive: true }); tr.__sync = sync; sync();
   }
   var toastT = 0;
   function toast(t) {
@@ -231,6 +275,8 @@
   root.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target : null; if (!t) return;
     if (t.closest('[data-share]')) { share(); return; }
+    if (t.closest('[data-inq]')) { inquire(); return; }
+    var jb = t.closest('[data-jump]'); if (jb) { jump(+jb.getAttribute('data-jump')); return; }
     var p = t.closest('[data-tag]'); if (p) { TAG = p.getAttribute('data-tag'); Array.prototype.forEach.call(root.querySelectorAll('[data-tag]'), function (b) { var on = b === p; b.classList.toggle('on', on); if (on) b.setAttribute('aria-pressed', 'true'); else b.removeAttribute('aria-pressed'); }); list(); return; }
     if (t.closest('[data-clear]')) { Q = ''; TAG = ''; route(); return; }
     if (t.closest('[data-back]')) { e.preventDefault(); if (history.length > 1 && location.hash) history.back(); else location.hash = ''; return; }
@@ -239,7 +285,8 @@
     var s = t.closest('.mk-slide'); if (s && CUR) lbOpen(CUR.sec[+s.getAttribute('data-s')], +s.getAttribute('data-i'));
   });
   root.addEventListener('input', function (e) { if (e.target && e.target.id === 'mkQ') { Q = e.target.value.trim(); list(); } });
-  window.addEventListener('hashchange', function () { if (D) { lbClose(); route(); } });
+  window.addEventListener('hashchange', function () { if (D) { lbClose(); shClose(); route(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && LB.hidden) shClose(); });
 
   /* ---------- full-screen photo with pinch-to-zoom ---------- */
   var LB = document.createElement('div'), SEC = null, IDX = 0, Z = { s: 1, x: 0, y: 0 };
