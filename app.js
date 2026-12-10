@@ -5125,12 +5125,18 @@
       if (l.isRegistered) { P = 'The sheet that holds your bookings could not be opened. Please contact your provider - your records can usually be restored - then check again.'; fresh = true; other = true; if (licMode === 'new') setup = 'Create a new empty sheet'; }
       else P = 'Ask the owner (' + (l.registered || 'the registered Google account') + ') to share the booking sheet with your Google account as Editor, then check again.';
     }
+    else if (r === 'marketer') {      // update 69
+      icon = '&#128247;'; other = !l.fresh;
+      T = l.fresh ? 'Check your email' : 'This is a Resort Marketer account';
+      P = l.fresh ? 'Your license key was emailed to you. Open your Marketer page and sign in with the key and the PIN you chose.' :
+        'Resort Marketer accounts are managed on the Marketer page: your profile, the resorts you promote and their photo showcase.';
+    }
     else { T = 'This app is locked'; P = 'Please reload the page.'; retry = 'Check again'; }
     $('licSetupBox').style.display = setup ? '' : 'none'; if (setup) $('btnLicSetup').textContent = setup;
     $('lnkLicNew').style.display = (fresh && licMode !== 'new') ? 'block' : 'none';
     $('licIcon').innerHTML = icon; $('licTitle').textContent = T; $('licText').textContent = P;
     $('licAcct').textContent = l.signedInAs ? 'Signed in as ' + l.signedInAs : '';
-    $('licRenew').innerHTML = renew ? renewHtml(l.renewal, l.pricing, l) : '';
+    $('licRenew').innerHTML = renew ? renewHtml(l.renewal, l.pricing, l) : r === 'marketer' ? '<a class="mk-go" href="' + mkPortal_() + '">Open my Marketer page</a>' : '';
     $('licKeyBox').style.display = (key || licMode === 'key') ? '' : 'none';
     $('licRegBox').style.display = (demo && licMode === 'reg') ? '' : 'none';
     $('lnkLicDemo').style.display = (demo && licMode !== 'reg') ? 'block' : 'none';
@@ -5149,6 +5155,7 @@
     clearTimeout(licTimer); licTimer = null;
     licRemember_(LIC);                                                  // update 63
     if (!LIC.allowed) { $('licScreen').style.display = 'flex'; licGate(LIC); return; }
+    if (LIC.role === 'Marketer' && !LIC.adminView && !PROVIDER) { licMode = ''; $('licScreen').style.display = 'flex'; licGate({reason: 'marketer'}); return; }      // update 69
     licMode = '';
     $('licScreen').style.display = 'none';
     if (!LIC.shell) renderSub(LIC);                                     // update 63: the remembered answer only opens the PIN screen
@@ -5189,7 +5196,19 @@
     $('regReferralBanner').hidden = $('regReferralBox').hidden = !enabled;
     $('regReferralText').textContent = enabled ? (rf.banner || 'Have an invitation? Add the referral code below and reward the person who invited you.') : '';
     $('regPromoBox').hidden = !(SIGNUP && SIGNUP.promo && SIGNUP.promo.on) && !$('regPromo').value;     // shown while the provider has an active promo code
+    $('regRole').hidden = !(SIGNUP && SIGNUP.marketer && SIGNUP.marketer.on);      // update 69: offered by the provider
+    if ($('regRole').hidden) { var o0 = document.querySelector('input[name=regRole][value=Owner]'); if (o0) o0.checked = true; }
+    regRoleSync_();
   }
+  // update 69: Resort Owner (the booking app) or Resort Marketer (profile + photo showcase at /marketer)
+  function regRole_() { var r = document.querySelector('input[name=regRole]:checked'); return !$('regRole').hidden && r && r.value === 'Marketer' ? 'Marketer' : 'Owner'; }
+  function regRoleSync_() {
+    var mk = regRole_() === 'Marketer';
+    $('regNameLbl').textContent = mk ? 'Marketer name' : 'Business name';
+    $('regName').setAttribute('autocomplete', mk ? 'name' : 'organization');
+    $('regRoleNote').hidden = !mk;
+  }
+  function mkPortal_() { return '/marketer/'; }
   // promo code on the registration form: checked when "Apply" is pressed (and again by the server on submit)
   var promoOk = '';
   function promoMsg(text, cls) { var e = $('regPromoMsg'); e.textContent = text || ''; e.className = 'promo-msg' + (cls ? ' ' + cls : ''); }
@@ -5217,7 +5236,8 @@
   var regOpenedAt = 0;      // update 47: when the demo form was opened (robots send it at once)
   function doRegister() {
     var n = $('regName').value.trim(), em = $('regEmail').value.trim();
-    if (!n) { licMsg('Please enter your business name.'); return; }
+    var role = regRole_();      // update 69
+    if (!n) { licMsg(role === 'Marketer' ? 'Please enter your marketer name.' : 'Please enter your business name.'); return; }
     if (!em) { licMsg('Please enter your email address.'); return; }
     if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(em)) { licMsg('Please enter a valid email address, like name@example.com.'); $('regEmail').focus(); return; }   // update 47
     if (SIGNUP && SIGNUP.terms && SIGNUP.terms.required && !$('regTerms').checked) { licMsg('Please read and accept the Terms and Conditions to register.'); return; }
@@ -5233,6 +5253,10 @@
         setBusy($('btnLicReg'), false);
         if (res.ok) {
           $('regName').value = ''; $('regPhone').value = ''; $('regPin1').value = ''; $('regPin2').value = ''; $('regTerms').checked = false; $('regPromo').value = ''; promoOk = ''; promoMsg('');
+          if (res.role === 'Marketer') {      // update 69: a Marketer signs in on the Marketer page
+            $('regEmail').value = ''; licMode = ''; licGate({reason: 'marketer', fresh: true}); licMsg(res.message || 'Your Resort Marketer demo is registered. Your license key was emailed to you.');
+            return;
+          }
           if (res.emailed) {       // the key is in their inbox: show the key box and say so
             $('regEmail').value = ''; licMode = ''; licGate({reason: 'activate', hosted: true}); licMsg(res.message); $('licKey').focus();
             return;
@@ -5250,7 +5274,7 @@
         licMsg(res.message);
       })
       .withFailureHandler(function(e){ setBusy($('btnLicReg'), false); licMsg('Could not start the demo: ' + e.message); })
-      .registerDemo(n, $('regPhone').value.trim(), em, pin, $('regTerms').checked, $('regReferral').value.trim(), promo, { hp: $('regWebsite').value, ms: Date.now() - (regOpenedAt || 0) });   // update 47: anti-spam checks (the server decides)
+      .registerDemo(n, $('regPhone').value.trim(), em, pin, $('regTerms').checked, $('regReferral').value.trim(), promo, { hp: $('regWebsite').value, ms: Date.now() - (regOpenedAt || 0) }, role);   // update 47: anti-spam checks (the server decides); update 69: role
   }
   // the PIN is typed twice; returns it, or '' after showing what is wrong
   function pinPair(a, b) {
@@ -5476,6 +5500,7 @@
   $('cancelPin').addEventListener('input', function(){ onlyDigits(this); });
   $('cancelPin').addEventListener('keydown', function(e){ if (e.key === 'Enter') doCancel(); });
   $('btnLicAct').addEventListener('click', doActivate);
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=regRole]'), function (x) { x.addEventListener('change', regRoleSync_); });      // update 69
   $('licKey').addEventListener('keydown', function(e){ if (e.key === 'Enter') doActivate(); });
   $('btnLicReg').addEventListener('click', doRegister);
   $('btnPromoApply').addEventListener('click', function(){ checkPromo(); });
@@ -6041,6 +6066,7 @@
   function licRemember_(l) {
     try {
       if (!l || l.shell || !LKEY || PROVIDER) return;
+      if (l.role === 'Marketer') { localStorage.removeItem(LIC_MEM_KEY); return; }      // update 69: never opens the PIN screen from memory
       if (!l.allowed || l.adminView) { if (!l.allowed && l.reason !== 'unreachable') localStorage.removeItem(LIC_MEM_KEY); return; }
       localStorage.setItem(LIC_MEM_KEY, JSON.stringify({ k: LKEY, at: Date.now(), enabled: !!l.enabled, hosted: !!l.hosted, lifetime: !!l.lifetime,
         expiresAt: Number(l.expiresAt) || 0, expiry: String(l.expiry || ''), business: String(l.business || '').slice(0, 80) }));
@@ -6089,7 +6115,7 @@
   }
   function applyLicenseFresh_(l) {
     LIC_SHELL = false;
-    if (!l || !l.allowed) { if (TOKEN) lockApp('', true); applyLicense(l); return; }
+    if (!l || !l.allowed || (l.role === 'Marketer' && !l.adminView && !PROVIDER)) { if (TOKEN) lockApp('', true); applyLicense(l); return; }      // update 69: a Marketer key
     LIC = l; licRemember_(l); clearTimeout(licTimer); licTimer = null; renderSub(LIC);
     if (isShown_($('pinScreen')) && !TOKEN) loadPinCalendar();
   }

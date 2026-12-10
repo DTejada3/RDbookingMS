@@ -20,7 +20,8 @@
 <base target="_top">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>License Admin</title>
-<!-- License Admin page, update 6: grouped, mobile-first Admin Panel (Clients & Plans, Billing & Promos, System & Holidays, Tools & Diagnostics), dark mode -->
+<!-- License Admin page, update 7: Resort Owner / Resort Marketer accounts (badges, Owners and Marketers filter, account type, Marketer plan prices; License Admin Code update 14) -->
+<!-- update 6: grouped, mobile-first Admin Panel (Clients & Plans, Billing & Promos, System & Holidays, Tools & Diagnostics), dark mode -->
 <script>(function () { try { var v = localStorage.getItem('rdla_dark'); if (v === '1' || (v === null && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark'); } catch (e) {} })();</script>
 <style>
   /* ===== License Admin, update 6: Modern Tropical Hospitality theme, light and dark (html.dark) ===== */
@@ -261,6 +262,8 @@
   .keybox .k { font-family:Consolas,Menlo,monospace; font-size:17px; font-weight:700; letter-spacing:.04em; word-break:break-all; }
   .b-req { background:var(--warn-bg); color:var(--warn); }
   .b-cancel { background:var(--vio-bg); color:var(--vio); }
+  .b-mk { background:#FEF3C7; color:#92400E; } .b-own { background:var(--sl); color:var(--muted); }      /* update 7 */
+  html.dark .b-mk { background:#78350F !important; color:#FDE68A !important; }
   .qrbox { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; margin-top:8px; }
   .qrbox img { width:160px; height:160px; object-fit:contain; border:1px solid var(--line); border-radius:10px; background:#fff; }
   .qrbox .none { width:160px; height:160px; border:1px dashed var(--field-line); border-radius:10px; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12.5px; text-align:center; padding:10px; }
@@ -402,6 +405,19 @@
       </div>
       <div style="max-width:220px"><label for="pDemo">Demo (7 days)</label><input id="pDemo" inputmode="decimal"><label class="offer"><input id="oDemo" type="checkbox"> Available</label><div class="hint">Normally 0 = free. Switched off = nobody can register by themselves.</div></div>
       <div class="hint">Switching a tier off hides it from clients and stops you giving it to another client. Clients who already have it keep it and you can still renew them on it.</div>
+    </div>
+    <div class="card" id="mkPriceCard">
+      <h2>Resort Marketer plans</h2>
+      <p class="sub">Resort Marketers keep a profile and a photo showcase of the resorts they promote (rdbookingms.com/&lt;name&gt;/resorts). They sign in at rdbookingms.com/marketer and have their own prices. The tiers that are switched on above are the ones on offer; there is no extra resort fee. Renewals, expiry, promo codes and PIN resets work as for owners.</p>
+      <div class="grid5">
+        <div><label for="mDemo">Demo (7 days)</label><input id="mDemo" inputmode="decimal"></div>
+        <div><label for="mMonthly">Monthly</label><input id="mMonthly" inputmode="decimal"></div>
+        <div><label for="mQuarterly">Quarterly</label><input id="mQuarterly" inputmode="decimal"></div>
+        <div><label for="mYearly">Yearly</label><input id="mYearly" inputmode="decimal"></div>
+        <div><label for="mLifetime">Lifetime (one-time)</label><input id="mLifetime" inputmode="decimal"></div>
+      </div>
+      <label class="offer"><input id="mOn" type="checkbox"> Offer Resort Marketer accounts on the sign-up page</label>
+      <div class="hint">Existing Marketers pay the new prices from their next renewal.</div>
     </div>
     <div class="card">
       <h2>Resort limit and extra resorts</h2>
@@ -703,7 +719,8 @@
 <div class="bg" id="edBg">
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="edTitle">
     <h3 id="edTitle">Add client</h3>
-    <label for="eName">Business name</label><input id="eName" maxlength="100">
+    <label for="eRole">Account type</label><select id="eRole"><option value="Owner">Resort Owner (booking app)</option><option value="Marketer">Resort Marketer (profile and resort showcase)</option></select>
+    <label for="eName" id="eNameLbl">Business name</label><input id="eName" maxlength="100">
     <div class="grid2">
       <div><label for="eEmail">Registered email</label><input id="eEmail" type="email" maxlength="120" placeholder="client@gmail.com"></div>
       <div><label for="ePhone">Phone (optional)</label><input id="ePhone" type="tel" maxlength="40"></div>
@@ -1133,7 +1150,7 @@
     return c.daysLeft + ' day' + (c.daysLeft === 1 ? '' : 's') + ' left';
   }
   /* ---------- Clients & Plans (update 6): status pills, KPI strip, expandable client cards ---------- */
-  var PILLS = [['all', 'All'], ['active', 'Active'], ['soon', 'Expiring soon'], ['demo', 'Demo'], ['expired', 'Expired']];
+  var PILLS = [['all', 'All'], ['active', 'Active'], ['soon', 'Expiring soon'], ['demo', 'Demo'], ['expired', 'Expired'], ['owners', 'Owners'], ['marketers', 'Marketers']];      // update 7: account types
   var PILL = 'all', OPEN = {};
   try { var p0 = localStorage.getItem('rdla_pill'); if (PILLS.some(function (p) { return p[0] === p0; })) PILL = p0; } catch (e) {}
   function inPill(c, p) {
@@ -1141,9 +1158,11 @@
     if (p === 'soon') return isSoon(c);
     if (p === 'demo') return c.tier === 'Demo';
     if (p === 'expired') return c.status === 'expired';
+    if (p === 'owners') return !isMk(c);
+    if (p === 'marketers') return isMk(c);
     return true;
   }
-  function searchText(c) { return [c.name, c.email, c.extra, c.key, c.phone, c.refCode, (c.resortNames || []).join(' ')].join(' ').toLowerCase(); }
+  function searchText(c) { return [c.name, c.email, isMk(c) ? 'marketer' : 'owner', c.extra, c.key, c.phone, c.refCode, (c.resortNames || []).join(' ')].join(' ').toLowerCase(); }
   function inMore(c) {
     var fs = $('fStatus').value, ft = $('fTier').value, fu = $('fUsage').value;
     if (fu && (!c.activity || c.activity.status !== fu)) return false;
@@ -1156,7 +1175,9 @@
   }
   function resortLimit(c) { return c.freeResorts ? null : (Number(S.config.includedResorts) || 2) + (c.extraResorts || 0); }
   function chev() { return '<span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>'; }
-  function tierBadge(c) { return '<span class="badge ' + (c.tier === 'Demo' ? 'b-demo' : c.tier === 'Lifetime' ? 'b-life' : 'b-tier') + '">' + esc(c.tier) + '</span>'; }
+  function tierBadge(c) { return roleBadge(c) + '<span class="badge ' + (c.tier === 'Demo' ? 'b-demo' : c.tier === 'Lifetime' ? 'b-life' : 'b-tier') + '">' + esc(c.tier) + '</span>'; }
+  function isMk(c) { return c.role === 'Marketer'; }      // update 7
+  function roleBadge(c) { return c.role ? '<span class="badge ' + (isMk(c) ? 'b-mk' : 'b-own') + '" title="Account type">' + (isMk(c) ? 'Marketer' : 'Owner') + '</span> ' : ''; }
   function histHTML(c) {
     var list = (S.payments || []).filter(function (p) { return p.key === c.key; }).slice(0, 5);
     if (!list.length) return '<div class="hist"><div><b>Renewal history</b><span class="em">No payments logged yet</span></div></div>';
@@ -1337,6 +1358,7 @@
   function openEdit(c) {
     editing = c; expiryTouched = false;
     $('edTitle').textContent = c ? 'Edit client' : 'Add client';
+    $('eRole').value = c && isMk(c) ? 'Marketer' : 'Owner'; $('eRole').disabled = !S.config.mPrices; roleSync();      // update 7
     $('eName').value = c ? c.name : ''; $('eEmail').value = c ? c.email : ''; $('eExtra').value = c ? c.extra : ''; $('ePhone').value = c ? c.phone : '';
     fillTiers($('eTier'), c ? c.tier : firstOffered(['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime']), false, c ? c.tier : '');
     $('eXr').value = c ? (c.extraResorts || 0) : 0;
@@ -1372,10 +1394,13 @@
     $('eLegacyHint').textContent = !on ? 'Off: this client pays the current price list at their next renewal.' :
       'On: quotes, renewal reminders and the prices in their app use these rates. Current list price for ' + (paid ? tier + ': ' + money(priceOf(tier)) : 'paid tiers') + ', extra resort ' + money(extraFee()) + ' per month.';
   }
+  function roleSync() { $('eNameLbl').textContent = $('eRole').value === 'Marketer' ? 'Marketer name' : 'Business name'; }
+  $('eRole').addEventListener('change', roleSync);
   function saveClient() {
     $('edMsg').textContent = '';
     var o = { key: editing ? editing.key : '', name: $('eName').value, email: $('eEmail').value, extra: $('eExtra').value, phone: $('ePhone').value,
               tier: $('eTier').value, start: $('eStart').value, expiry: $('eExpiry').value, notes: $('eNotes').value, override: $('eOver').checked, extraResorts: $('eXr').value, freeResorts:$('eFreeResorts').checked, refBy: $('eRefBy').value, referralExcluded: $('eRefExcluded').checked, financialExcluded: $('eFinExcluded').checked,
+              role: S.config.mPrices ? $('eRole').value : undefined,      // update 7
               legacy: $('eLegacy').checked, legacyPrice: $('eLegacy').checked ? $('eLegacyPrice').value : '', legacyExtraFee: $('eLegacy').checked ? $('eLegacyFee').value : '' };
     call('adminSaveClient', [o], function (v) {
       show('edBg', false);
@@ -1526,6 +1551,8 @@
     $('cEmail').value = c.renewalEmail || ''; $('cProduct').value = c.productName || '';
     $('pCur').value = c.currency || '';
     ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { $('p' + t).value = pr[t] ? String(pr[t]) : '0'; });
+    var mp = c.mPrices || {}; ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { $('m' + t).value = mp[t] ? String(mp[t]) : '0'; });      // update 7
+    $('mOn').checked = c.marketerOn !== false; $('mkPriceCard').hidden = !c.mPrices;      // hidden with an older License Admin
     $('cAlertEmail').value = c.alertEmail || ''; $('cAlertDays').value = (c.alertDays || []).join(', '); $('cClients').checked = !!c.emailClients;
     var sender = c.sender || {}; fillSenderAccounts(sender.email); $('cSenderName').value = sender.name || ''; $('cSenderReply').value = sender.replyTo || '';
     $('cSelf').checked = c.selfRegister !== false; $('cPendAl').checked = c.pendingAlerts !== false;
@@ -1558,6 +1585,7 @@
     $(msgId).textContent = '';
     var offer = {}; ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { offer[t] = $('o' + t).checked; });
     var prices = {}; ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { prices[t] = $('p' + t).value; });
+    var mPrices = {}; ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'].forEach(function (t) { mPrices[t] = $('m' + t).value; });      // update 7
     call('adminSaveConfig', [{
       renewalNote: $('cNote').value, renewalUrl: $('cUrl').value, renewalPhone: $('cPhone').value, renewalEmail: $('cEmail').value,
       productName: $('cProduct').value, alertEmail: $('cAlertEmail').value, alertDays: $('cAlertDays').value,
@@ -1569,7 +1597,8 @@
       activity:{activeDays:$('aActiveDays').value,rareDays:$('aRareDays').value,riskDays:$('aRiskDays').value},
       referral: { on: $('rfOn').checked, clientPct: $('rfPct').value, clientMax: $('rfMax').value, partnerPct: $('rfShare').value, partnerMonths: $('rfPeriod').value === 'lifetime' ? 'Lifetime' : $('rfMonths').value,
                   partnerSignup: $('rfSignup').checked, banner: $('rfBanner').value },
-      priceScope: scope || ''
+      priceScope: scope || '',
+      mPrices: S.config && S.config.mPrices ? mPrices : undefined, marketerOn: S.config && S.config.mPrices ? $('mOn').checked : undefined      // update 7
     }], function (v) {
       toast(okText + (v && v.legacyTagged ? ' ' + plural(v.legacyTagged, 'existing client') + ' tagged Legacy Pricing (current rates locked in).' : '') +
             (v && v.priceChanged && scope === 'all' ? ' Existing clients pay the new prices from their next renewal.' : ''));

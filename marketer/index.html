@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marketer page - RD Booking Management System</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Resort Marketers: your profile and a photo showcase of the resorts you promote.">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0F766E">
+<script>try { var dk = localStorage.getItem('rd_dark'); if (dk === '1' || (dk === null && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.className = 'dark'; } catch (e) {}</script>
+<script src="/config.js"></script>
+<style>
+  /* Resort Marketer portal (Booking App update 51): sign in with the license key + PIN; profile, resorts and photo sections. */
+  :root { --ink:#0F172A; --muted:#475569; --line:#E2E8F0; --bg:#F8FAFC; --card:#fff; --p:#0F766E; --pd:#115E59; --pl:#F0FDFA; --bad:#B91C1C; --ok:#166534; --warn:#92400E; }
+  html.dark { --ink:#E2E8F0; --muted:#A3B3C2; --line:#334155; --bg:#0F172A; --card:#1E293B; --p:#2DD4BF; --pd:#5EEAD4; --pl:#134E4A; --bad:#FCA5A5; --ok:#86EFAC; --warn:#FDE68A; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font:16px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  a { color:var(--p); }
+  button, input, textarea { font:inherit; color:inherit; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:10px 16px; border-radius:12px; border:1.5px solid var(--line); background:var(--card); cursor:pointer; font-weight:600; text-decoration:none; color:var(--ink); }
+  .btn.pri { background:var(--p); border-color:var(--p); color:#fff; } html.dark .btn.pri { color:#042F2E; }
+  .btn.sm { min-height:36px; padding:6px 12px; font-size:14px; border-radius:10px; }
+  .btn.bad { color:var(--bad); }
+  .btn:disabled { opacity:.6; cursor:default; }
+  label { display:block; font-weight:600; font-size:14px; margin:12px 0 5px; }
+  input[type=text], input[type=tel], input[type=email], input[type=url], input[type=password], textarea { width:100%; min-height:44px; padding:10px 12px; border:1.5px solid var(--line); border-radius:10px; background:var(--card); }
+  textarea { min-height:88px; resize:vertical; }
+  input:focus, textarea:focus { outline:2px solid var(--p); outline-offset:1px; border-color:var(--p); }
+  .hint { font-size:13px; color:var(--muted); margin:5px 0 0; }
+  .msg { font-size:14px; min-height:20px; margin:10px 0 0; } .msg.err { color:var(--bad); } .msg.ok { color:var(--ok); }
+  /* sign in */
+  .si { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .si-card { width:100%; max-width:420px; background:var(--card); border:1px solid var(--line); border-radius:20px; padding:28px 24px 22px; }
+  .si-ic { width:64px; height:64px; border-radius:18px; background:var(--pl); display:flex; align-items:center; justify-content:center; margin:0 auto 10px; }
+  .si-ic img { width:48px; height:48px; border-radius:10px; }
+  .si-card h1 { text-align:center; font-size:22px; margin:0 0 4px; } .si-card > p { text-align:center; color:var(--muted); margin:0 0 6px; font-size:14.5px; }
+  .pin { letter-spacing:.5em; text-align:center; font-size:20px !important; }
+  .si-card .btn.pri { width:100%; margin-top:16px; }
+  .si-alt { text-align:center; font-size:13.5px; color:var(--muted); margin-top:14px; line-height:1.6; }
+  /* portal */
+  .top { position:sticky; top:0; z-index:20; background:var(--card); border-bottom:1px solid var(--line); }
+  .top-in { max-width:880px; margin:0 auto; padding:10px 16px; display:flex; align-items:center; gap:12px; }
+  .av { width:46px; height:46px; border-radius:50%; background:var(--p); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; overflow:hidden; flex:0 0 auto; }
+  .av img { width:100%; height:100%; object-fit:cover; }
+  .who { flex:1; min-width:0; } .who b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .who span { font-size:13px; color:var(--muted); }
+  .pill { display:inline-block; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--p); background:var(--pl); border-radius:999px; padding:2px 8px; margin-right:6px; }
+  main { max-width:880px; margin:0 auto; padding:16px 16px 60px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin:0 0 16px; }
+  .card h2 { font-size:18px; margin:0 0 4px; display:flex; align-items:center; gap:8px; } .card h2 small { font-size:13px; color:var(--muted); font-weight:500; margin-left:auto; }
+  .plan { border-left:4px solid var(--p); } .plan.warn { border-left-color:#D97706; } .plan.bad { border-left-color:#DC2626; }
+  .prow { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .pphoto { width:96px; height:96px; border-radius:50%; background:var(--pl); color:var(--p); display:flex; align-items:center; justify-content:center; font-size:30px; font-weight:800; overflow:hidden; border:3px solid var(--card); box-shadow:0 0 0 2px var(--p); }
+  .pphoto img { width:100%; height:100%; object-fit:cover; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  .linkbox { display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:var(--pl); border-radius:12px; padding:10px 12px; margin-top:8px; font-size:14px; }
+  .linkbox code { font:600 14px/1.3 ui-monospace, Consolas, monospace; overflow-wrap:anywhere; flex:1 1 200px; color:var(--ink); }
+  .slugst { font-size:13px; margin-top:5px; min-height:18px; } .slugst.ok { color:var(--ok); } .slugst.err { color:var(--bad); }
+  .sw { display:flex; align-items:center; gap:10px; margin:14px 0 0; font-weight:600; font-size:15px; cursor:pointer; }
+  .sw input { width:20px; height:20px; accent-color:var(--p); }
+  .row-r { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+  .row-r:first-of-type { border-top:0; }
+  .rthumb { width:64px; height:48px; border-radius:10px; background:var(--pl); overflow:hidden; flex:0 0 auto; display:flex; align-items:center; justify-content:center; font-weight:800; color:var(--p); }
+  .rthumb img { width:100%; height:100%; object-fit:cover; }
+  .rinfo { flex:1; min-width:0; } .rinfo b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .rinfo span { font-size:13px; color:var(--muted); }
+  .racts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+  .empty { text-align:center; color:var(--muted); padding:18px 8px; }
+  /* resort editor */
+  .ed-bg { position:fixed; inset:0; z-index:40; background:rgba(15,23,42,.55); display:flex; align-items:flex-end; justify-content:center; }
+  .ed { width:100%; max-width:760px; max-height:94vh; background:var(--bg); border-radius:20px 20px 0 0; display:flex; flex-direction:column; }
+  @media (min-width:700px) { .ed-bg { align-items:center; } .ed { border-radius:20px; max-height:90vh; } }
+  .ed-h { display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--line); background:var(--card); border-radius:inherit; border-bottom-left-radius:0; border-bottom-right-radius:0; }
+  .ed-h h2 { flex:1; margin:0; font-size:18px; }
+  .ed-b { overflow:auto; padding:14px 16px; flex:1; }
+  .ed-f { display:flex; gap:10px; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--card); }
+  .ed-f .btn { flex:1; }
+  .xbtn { width:40px; height:40px; border-radius:50%; border:0; background:var(--line); cursor:pointer; font-size:20px; }
+  .logo-row { display:flex; gap:14px; align-items:center; }
+  .elogo { width:80px; height:80px; border-radius:16px; background:var(--card); border:1.5px dashed var(--line); display:flex; align-items:center; justify-content:center; overflow:hidden; color:var(--muted); font-size:12px; text-align:center; }
+  .elogo img { width:100%; height:100%; object-fit:contain; }
+  .sec { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; margin:12px 0 0; }
+  .sec-h { display:flex; gap:8px; align-items:center; }
+  .sec-h input { flex:1; min-height:40px; font-weight:600; }
+  .sec-h span { font-size:13px; color:var(--muted); white-space:nowrap; }
+  .thumbs { display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; margin-top:10px; }
+  .th { position:relative; aspect-ratio:4/3; border-radius:10px; overflow:hidden; background:var(--pl); }
+  .th img { width:100%; height:100%; object-fit:cover; display:block; }
+  .th .tx { position:absolute; top:4px; right:4px; width:28px; height:28px; border-radius:50%; border:0; background:rgba(15,23,42,.75); color:#fff; cursor:pointer; font-size:16px; line-height:1; }
+  .th .tm { position:absolute; bottom:4px; display:flex; gap:4px; left:4px; }
+  .th .tm button { width:26px; height:26px; border-radius:8px; border:0; background:rgba(15,23,42,.7); color:#fff; cursor:pointer; font-size:14px; }
+  .addph { aspect-ratio:4/3; border:1.5px dashed var(--p); border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--p); font-weight:600; font-size:13px; cursor:pointer; background:transparent; }
+  .addph input { display:none; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip { border:1.5px solid var(--p); color:var(--p); background:var(--card); border-radius:999px; padding:6px 12px; min-height:36px; cursor:pointer; font-weight:600; font-size:14px; }
+  .busy { position:fixed; inset:0; z-index:80; background:rgba(15,23,42,.45); display:flex; align-items:center; justify-content:center; }
+  .busy div { background:var(--card); border-radius:14px; padding:18px 22px; font-weight:600; display:flex; gap:12px; align-items:center; max-width:90vw; }
+  .spin { width:22px; height:22px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--p); animation:sp 1s linear infinite; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#0F172A; color:#fff; padding:10px 16px; border-radius:12px; z-index:90; font-size:14px; max-width:90vw; }
+  .qr-bg { position:fixed; inset:0; z-index:70; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .qr { background:#fff; color:#0F172A; border-radius:18px; padding:18px; text-align:center; max-width:340px; width:100%; }
+  .qr img { width:100%; height:auto; image-rendering:pixelated; }
+  @media (max-width:600px) { .grid2 { grid-template-columns:1fr; } .row-r { flex-wrap:wrap; } .racts { width:100%; justify-content:flex-start; } }
+</style>
+</head>
+<body>
+<!-- sign in -->
+<div class="si" id="siScreen">
+  <form class="si-card" id="siForm" autocomplete="on">
+    <div class="si-ic"><img src="/icon-192.png" alt=""></div>
+    <h1>Marketer page</h1>
+    <p>Sign in to manage your profile and the resorts you promote.</p>
+    <label for="siKey">License key</label>
+    <input type="text" id="siKey" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="BK-XXXX-XXXX-XXXX" required>
+    <label for="siPin">PIN</label>
+    <input type="password" class="pin" id="siPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="••••••" required>
+    <button class="btn pri" id="siGo" type="submit">Sign in</button>
+    <div class="msg" id="siMsg" role="status" aria-live="polite"></div>
+    <div id="siRenew"></div>
+    <div class="si-alt">No account yet? <a href="/">Start a free demo</a> and choose <b>Resort Marketer</b>.<br>Forgot your PIN? Contact us and we will email you a temporary PIN.<br><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+  </form>
+</div>
+
+<!-- portal -->
+<div id="app" hidden>
+  <header class="top"><div class="top-in">
+    <div class="av" id="tAv"></div>
+    <div class="who"><b id="tName"></b><span><span class="pill">Marketer</span><span id="tPlan"></span></span></div>
+    <button class="btn sm" id="btnOut" type="button">Sign out</button>
+  </div></header>
+  <main>
+    <div class="card plan" id="planCard" hidden></div>
+    <section class="card" aria-labelledby="hProf">
+      <h2 id="hProf">Profile</h2>
+      <div class="prow">
+        <div class="pphoto" id="pPhoto"></div>
+        <div><label class="btn sm" for="pPhotoIn" style="margin:0 0 6px">Change photo</label><input type="file" id="pPhotoIn" accept="image/*" hidden>
+          <button class="btn sm bad" id="pPhotoX" type="button">Remove</button><p class="hint">A clear face or logo, shown at the top of your page.</p></div>
+      </div>
+      <div class="grid2">
+        <div><label for="pName">Marketer name</label><input type="text" id="pName" maxlength="80" autocomplete="name"></div>
+        <div><label for="pSlug">Public name (your page address)</label><input type="text" id="pSlug" maxlength="40" autocapitalize="off" spellcheck="false" placeholder="ron-carlos"><div class="slugst" id="pSlugSt" aria-live="polite"></div></div>
+      </div>
+      <div class="linkbox" id="pLink" hidden><code id="pUrl"></code><button class="btn sm" type="button" id="pCopy">Copy</button><button class="btn sm" type="button" id="pShare">Share</button><button class="btn sm" type="button" id="pQr">QR</button><a class="btn sm" id="pOpen" target="_blank" rel="noopener">Open</a></div>
+      <label for="pBio">About you (optional)</label><textarea id="pBio" maxlength="300" placeholder="For example: Your guide to private pool resorts in Laiya, Batangas."></textarea>
+      <div class="grid2">
+        <div><label for="pFb">Facebook or Messenger link</label><input type="url" id="pFb" maxlength="160" placeholder="m.me/yourpage"></div>
+        <div><label for="pPhone">Mobile number</label><input type="tel" id="pPhone" maxlength="40" placeholder="0917 123 4567"></div>
+      </div>
+      <label for="pEmail">Email</label><input type="email" id="pEmail" maxlength="120" autocomplete="email">
+      <p class="hint">Contacts you leave empty are hidden on your page.</p>
+      <label class="sw"><input type="checkbox" id="pOn" checked> Show my page to the public</label>
+      <div style="margin-top:14px"><button class="btn pri" type="button" id="pSave">Save profile</button></div>
+      <div class="msg" id="pMsg" role="status" aria-live="polite"></div>
+    </section>
+    <section class="card" aria-labelledby="hRes">
+      <h2 id="hRes">My resorts <small id="rCount"></small></h2>
+      <div id="rList"></div>
+      <div style="margin-top:12px"><button class="btn pri" type="button" id="rAdd">+ Add a resort</button></div>
+      <div class="msg" id="rMsg" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+</div>
+
+<!-- resort editor -->
+<div class="ed-bg" id="edBg" hidden role="dialog" aria-modal="true" aria-labelledby="edT">
+  <div class="ed">
+    <div class="ed-h"><h2 id="edT">Resort</h2><button class="xbtn" id="edX" type="button" aria-label="Close">&times;</button></div>
+    <div class="ed-b">
+      <div class="logo-row"><div class="elogo" id="eLogo">No logo</div><div><label class="btn sm" for="eLogoIn" style="margin:0">Upload logo</label><input type="file" id="eLogoIn" accept="image/*" hidden> <button class="btn sm bad" type="button" id="eLogoX">Remove</button></div></div>
+      <label for="eName">Resort name</label><input type="text" id="eName" maxlength="80">
+      <label for="eLoc">Location (optional)</label><input type="text" id="eLoc" maxlength="120" placeholder="Laiya, San Juan, Batangas">
+      <label for="eDesc">Description</label><textarea id="eDesc" maxlength="1500" placeholder="What guests get: rooms, pool, rates to ask about, rules..."></textarea>
+      <h3 style="margin:18px 0 0;font-size:16px">Photo sections <span class="hint" id="eSecN"></span></h3>
+      <div id="eSecs"></div>
+      <div class="chips" id="eChips"></div>
+      <div class="msg" id="eMsg" role="status" aria-live="polite"></div>
+    </div>
+    <div class="ed-f"><button class="btn" type="button" id="edCancel">Cancel</button><button class="btn pri" type="button" id="edSave">Save resort</button></div>
+  </div>
+</div>
+<div class="qr-bg" id="qrBg" hidden role="dialog" aria-modal="true" aria-label="QR code"><div class="qr"><b>Scan to open your page</b><div id="qrBox" style="margin:12px 0"></div><button class="btn sm" type="button" id="qrDl">Download</button> <button class="btn sm" type="button" id="qrX">Close</button></div></div>
+<div class="busy" id="busy" hidden><div><span class="spin"></span><span id="busyT">Working...</span></div></div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script src="/marketer/portal.js"></script>
+</body>
+</html>

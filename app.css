@@ -1364,6 +1364,25 @@
     .field-options label { align-items:flex-start; line-height:1.35; padding:5px 0; }
     .field-options label input[type=checkbox] { margin-top:-1px !important; }
   }
+  /* ===== UPDATE 69: Resort Owner / Resort Marketer on the sign-up form, and the Marketer notice (both looks) ===== */
+  .reg-role { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:4px 0 12px; border:0; padding:0; min-width:0; }
+  .reg-role[hidden] { display:none; }
+  .reg-role legend { font-weight:700; font-size:14px; margin-bottom:6px; padding:0; }
+  .reg-role label { position:relative; display:flex; flex-direction:column; gap:3px; border:2px solid #E2E8F0; border-radius:12px; padding:11px 12px 11px 38px; cursor:pointer; background:#fff; margin:0; font-weight:400; }
+  .reg-role input { position:absolute; left:12px; top:13px; width:18px; height:18px; margin:0; accent-color:#0F766E; min-height:0; }
+  .reg-role b { font-size:14.5px; color:#0F172A; }
+  .reg-role small { font-size:12.5px; color:#475569; line-height:1.35; }
+  .reg-role label:has(input:checked) { border-color:#0F766E; background:#F0FDFA; }
+  .reg-role label:focus-within { outline:2px solid #0F766E; outline-offset:2px; }
+  .reg-role-note { font-size:12.5px; color:#475569; margin:-4px 0 10px; }
+  .reg-role-note[hidden] { display:none; }
+  html.dark .reg-role label { background:#0f172a !important; border-color:#334155 !important; }
+  html.dark .reg-role label:has(input:checked) { background:#042f2e !important; border-color:#2dd4bf !important; }
+  html.dark .reg-role b { color:#f1f5f9 !important; } html.dark .reg-role small, html.dark .reg-role-note { color:#cbd5e1 !important; }
+  a.mk-go { display:block; text-align:center; background:#0F766E; color:#fff !important; font-weight:700; text-decoration:none; border-radius:12px; padding:13px 16px; margin:10px 0 4px; min-height:44px; box-sizing:border-box; }
+  a.mk-go:hover { background:#115E59; }
+  @media (max-width: 380px) { .reg-role { grid-template-columns:1fr; } }
+
   /* ===== UPDATE 67: more numbers on the resort's public page (both looks, dark mode) ===== */
   .pub-xph { grid-column:2; display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
   .pub-xph:empty { display:none; }

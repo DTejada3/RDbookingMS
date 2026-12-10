@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=c953ba801f">
+<link rel="stylesheet" href="app.css?v=b562ec9a64">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -389,7 +389,12 @@
     </div>
     <a class="pin-back lic-alt" id="lnkLicDemo" style="display:none">No license key yet? Start a free 7-day demo</a>
     <div id="licRegBox" style="display:none;text-align:left">
-      <label for="regName">Business name</label>
+      <fieldset class="reg-role" id="regRole" hidden><legend>I am a</legend>
+        <label><input type="radio" name="regRole" value="Owner" checked><b>Resort Owner</b><small>Bookings, receipts and reports for my resorts</small></label>
+        <label><input type="radio" name="regRole" value="Marketer"><b>Resort Marketer</b><small>A profile and photo showcase of the resorts I promote</small></label>
+      </fieldset>
+      <p class="reg-role-note" id="regRoleNote" hidden>Marketer accounts sign in at rdbookingms.com/marketer</p>
+      <label for="regName" id="regNameLbl">Business name</label>
       <input id="regName" maxlength="100" autocomplete="organization" required>
       <label for="regEmail">Your email address</label>
       <input id="regEmail" type="email" inputmode="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" required>
@@ -1523,7 +1528,7 @@
   </div>
 </div>
 
-<script src="app.js?v=3ba6df6532"></script>
+<script src="app.js?v=e88fd0f419"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

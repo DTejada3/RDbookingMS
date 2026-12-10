@@ -185,6 +185,20 @@
   <ul class="pk-l" id="pkL"></ul>
 </div></div>
 
+<!-- Resort Marketer showcase (Booking App update 51): /<marketer name>/resorts loads /marketer/showcase.js -->
+<div id="mk" class="mk" hidden></div>
+<script>
+(function () {
+  var m = /^\/([a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9]))\/resorts\/?$/.exec(location.pathname.toLowerCase());
+  if (!m) return;
+  window.RD_MK = m[1];
+  document.getElementById('nf').hidden = true; document.getElementById('mk').hidden = false;
+  document.title = 'Resorts';
+  var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/marketer/showcase.css'; document.head.appendChild(l);
+  var sc = document.createElement('script'); sc.src = '/marketer/showcase.js'; sc.defer = true; document.body.appendChild(sc);
+})();
+</script>
+
 <script>
 (function () {
   'use strict';
