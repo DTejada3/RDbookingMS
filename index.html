@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=7a6845e7c6">
+<link rel="stylesheet" href="app.css?v=c953ba801f">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -433,6 +433,7 @@
     <h2 id="pcHeading">Booking calendar</h2>
     <p class="hint">View day and overnight availability, then sign in below. Guest and payment details stay private.</p>
     <div class="pc-tools"><select id="pcResort" aria-label="Resort"></select><button id="pcPrev" type="button" aria-label="Previous month">‹</button><strong id="pcMonth"></strong><button id="pcNext" type="button" aria-label="Next month">›</button><button id="pcToday" type="button">Today</button><button id="pcRefresh" type="button">Refresh</button><button id="pcDownload" type="button" disabled>Download image</button></div>
+    <div class="cal-pub" id="pcPub" hidden></div>
     <div id="pcStatus" role="status" aria-live="polite">Loading calendar…</div>
     <div id="pcGrid" class="cal-grid"></div>
     <div class="cal-legend" id="pcLegend" hidden><div id="pcKey"></div>Each date is split in two: <b>upper-left = AM</b>, <b>lower-right = PM</b>. Custom bookings shade the Day Tour (AM) or Overnight (PM) slot their hours overlap; stripes mean two bookings share a half. G# numbers identify bookings without revealing names. Tap a date to see its booked times.</div>
@@ -1522,7 +1523,7 @@
   </div>
 </div>
 
-<script src="app.js?v=7fa0b594fb"></script>
+<script src="app.js?v=3ba6df6532"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

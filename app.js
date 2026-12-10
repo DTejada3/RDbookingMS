@@ -3810,10 +3810,18 @@
     var b = (CFG && CFG.pubBase) || (admData && admData.pubBase) || 'https://rdbookingms.com/';
     return (/\/$/.test(b) ? b : b + '/') + p;
   }
-  function pubChip_(resort) {
-    var u = pubLink_(resort); if (!u) return '';
+  function pubChip_(resort) { return pubChipUrl_(resort, pubLink_(resort)); }
+  function pubChipUrl_(resort, u) {
+    if (!u) return '';
     return '<span class="pub-link"><a href="' + attr(u) + '" target="_blank" rel="noopener" title="Open ' + attr(u.replace(/^https?:\/\//, '')) + '">' + PUB_GLOBE + '<span>Public Link</span></a>' +
       '<button type="button" data-pub-share="' + attr(u) + '" data-pub-name="' + attr(resort) + '" aria-label="' + (navigator.share ? 'Share' : 'Copy') + ' the public link of ' + attr(resort) + '">' + (navigator.share ? 'Share' : 'Copy') + '</button></span>';
+  }
+  // update 68: the PIN page calendar; the server sends pubUrl for the shown resort when its page is on (Code update 50)
+  function pcPubSync_(r) {
+    var el = $('pcPub'); if (!el) return;
+    var u = r && r.ok && r.enabled && /^https:\/\/[^\s"'<>]+$/.test(String(r.pubUrl || '')) ? String(r.pubUrl) : '';
+    el.innerHTML = u ? pubChipUrl_(r.resort, u) + '<span class="cal-pub-u">' + esc(u.replace(/^https?:\/\//, '')) + '</span>' : '';
+    el.hidden = !u; el.setAttribute('data-r', u ? r.resort : '');
   }
   function calPubSync_() {
     var el = $('calPub'), sel = $('calResort'); if (!el || !sel) return;
@@ -6087,10 +6095,11 @@
   }
   function pcShow_(r, year, month) {
     var box = $('pinCalendar');
-    if (r && r.ok && !r.enabled) { box.hidden = true; pcRemember_(r, year, month); return; }
+    if (r && r.ok && !r.enabled) { box.hidden = true; pcPubSync_(null); pcRemember_(r, year, month); return; }
     if (!r || !r.ok) { $('pcStatus').textContent = r && r.busy ? 'Please wait a minute, then refresh. You can still sign in below.' : 'Calendar unavailable. Refresh to try again, or sign in below.'; return; }
     try {
       $('pcStatus').textContent = ''; $('pcResort').innerHTML = r.resorts.map(function(nm){return '<option>' + esc(nm) + '</option>';}).join(''); $('pcResort').value = r.resort;
+      pcPubSync_(r);      // update 68
       $('pcHeading').textContent = r.business ? r.business + ' · Booking calendar' : 'Booking calendar'; bizSave_(r.business);
       var times = (r.types || {})[r.resort] || defaultTimes();
       pcModel = buildCalModel(r.list || [], {y:year, m:month, resort:r.resort, types:times, shades:r.shades || null, hol:holMap_(r.holidays)}); pcModel.types = times;
@@ -6110,6 +6119,7 @@
     box.hidden = false; pcModel = null;
     $('pcMonth').textContent = MONTHS[month] + ' ' + year;
     var want = $('pcResort').value, pre = PC_PRE; PC_PRE = null;
+    if (want && $('pcPub').getAttribute('data-r') && $('pcPub').getAttribute('data-r') !== want) pcPubSync_(null);      // update 68
     function finish() { pcLoading = false; pcShown_ = true; syncPinEntry(); }
     if (pre && pre.k === key && pre.y === year && pre.m === month && (!want || pre.asked === want) && Date.now() - pre.at < 120000) { pcShow_(pre.r, year, month); finish(); return; }
     var mem = pcMem_(year, month, want);
