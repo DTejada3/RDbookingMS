@@ -118,6 +118,8 @@
   .cc.open .cb { display:block; }
   .dl { display:grid; grid-template-columns:120px minmax(0,1fr); gap:6px 12px; margin:0 0 12px; font-size:13px; }
   .dl dt { color:var(--muted); } .dl dd { margin:0; min-width:0; overflow-wrap:anywhere; }
+  .mlrow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; } .mlrow input { flex:1 1 130px; min-width:0; height:34px; padding:0 8px; }
+  .mlpre { color:var(--muted); font-size:13px; } .mlmsg { min-height:16px; margin-top:4px; }
   .hist { background:var(--sl); border-radius:10px; padding:8px 10px; margin:0 0 12px; font-size:12.5px; }
   .hist div { display:flex; justify-content:space-between; gap:10px; padding:2px 0; }
   .hist .void { text-decoration:line-through; color:var(--muted); }
@@ -1228,6 +1230,31 @@
   function chev() { return '<span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>'; }
   function tierBadge(c) { return roleBadge(c) + '<span class="badge ' + (c.tier === 'Demo' ? 'b-demo' : c.tier === 'Lifetime' ? 'b-life' : 'b-tier') + '">' + esc(c.tier) + '</span>'; }
   function isMk(c) { return c.role === 'Marketer'; }      // update 7
+  /* update 9: a marketer's public link (set once by them, changed only here; kept by the Booking App) */
+  var ML = {};
+  function mlHtml(c) {
+    var k = esc(c.key), st = ML[c.key];
+    if (!c.sheetId) return '<span class="em">Not set up yet.</span>';
+    if (!st) return '<button class="btn sm" data-mlload="' + k + '" type="button">Show / change</button>';
+    if (st.loading) return '<span class="em">Loading...</span>';
+    return '<div class="mlrow"><span class="mlpre">rdbookingms.com/</span><input type="text" data-mlin="' + k + '" value="' + esc(st.slug || '') + '" maxlength="40" placeholder="their-name" autocapitalize="off" spellcheck="false" aria-label="Public name of ' + esc(c.name) + '">' +
+      '<span class="mlpre">/resorts</span><button class="btn sm pri" data-mlsave="' + k + '" type="button">Save link</button></div>' +
+      '<div class="em mlmsg" id="mlm_' + k + '">' + (st.url ? '<a href="' + esc(st.url) + '" target="_blank" rel="noopener noreferrer">Open their page</a>' : 'No public link yet. A name saved here becomes their link.') + '</div>';
+  }
+  function mlPaint(key) { var c = byKey(key), el = document.querySelector('[data-ml="' + key + '"]'); if (c && el) el.innerHTML = mlHtml(c); }
+  function mlLoad(key) {
+    ML[key] = { loading: true }; mlPaint(key);
+    quiet('adminBookingTool', ['mkSlugGet', key], function (v) { ML[key] = { slug: v.slug || '', url: v.url || '' }; mlPaint(key); },
+      function (m) { delete ML[key]; mlPaint(key); toast(m, true); });
+  }
+  function mlSave(key) {
+    var c = byKey(key), inp = document.querySelector('[data-mlin="' + key + '"]'); if (!c || !inp) return;
+    var v = inp.value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '');
+    if (!v) { $('mlm_' + key).textContent = 'Enter the new public name.'; return; }
+    if (ML[key] && v === ML[key].slug) { $('mlm_' + key).textContent = 'That is already their link.'; return; }
+    if (!confirm('Change the public link of ' + (c.name || 'this marketer') + ' to rdbookingms.com/' + v + '/resorts?' + (ML[key] && ML[key].slug ? '\n\nThe old link (' + ML[key].slug + ') stops working at once.' : ''))) return;
+    call('adminBookingTool', ['mkSlugSet', key, v], function (r) { ML[key] = { slug: r.slug, url: r.url }; mlPaint(key); toast(r.message || 'Public link saved.'); }, 'mlm_' + key);
+  }
   function roleBadge(c) { return c.role ? '<span class="badge ' + (isMk(c) ? 'b-mk' : 'b-own') + '" title="Account type">' + (isMk(c) ? 'Marketer' : 'Owner') + '</span> ' : ''; }
   function histHTML(c) {
     var list = (S.payments || []).filter(function (p) { return p.key === c.key; }).slice(0, 5);
@@ -1257,6 +1284,7 @@
         '<dt>Email</dt><dd>' + esc(c.email) + (c.extra ? '<div class="em">Also: ' + esc(c.extra) + '</div>' : '') + (c.phone ? '<div class="em">' + esc(c.phone) + '</div>' : '') + '</dd>' +
         '<dt>Plan</dt><dd>' + esc(c.tier) + ' &middot; ' + price + (c.discountText ? '<div style="margin-top:3px">' + discLine(c) + '</div>' : '') + '</dd>' +
         '<dt>Resorts</dt><dd>' + resorts + '</dd>' +
+        (isMk(c) ? '<dt>Public link</dt><dd data-ml="' + k + '">' + mlHtml(c) + '</dd>' : '') +      // update 9
         '<dt>Referral code</dt><dd>' + (refLine(c) || '<span class="em">None</span>') + '</dd>' +
         '<dt>Last sign-in</dt><dd>' + (c.directLogin ? esc(c.directLogin) : '<span class="em">Not recorded yet</span>') + (act ? ' <span class="badge ' + actCls + '">' + esc(act.label) + '</span>' : '') + '</dd>' +
         '<dt>License key</dt><dd><span class="badge b-code" data-copy="' + k + '" title="Click to copy">' + k + '</span></dd>' +
@@ -2125,6 +2153,7 @@
   $('pq').addEventListener('input', renderMoney);
   $('btnAdd').addEventListener('click', function () { openEdit(null); });
   $('btnPayNew').addEventListener('click', function () { openPay(null); });
+  $('list').addEventListener('keydown', function (e) { var i = e.target; if (e.key === 'Enter' && i && i.hasAttribute && i.hasAttribute('data-mlin')) { e.preventDefault(); mlSave(i.getAttribute('data-mlin')); } });      // update 9
   $('list').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
     var tg = b.getAttribute('data-tog');
@@ -2133,6 +2162,8 @@
       var card = b.closest('.cc'); if (card) card.classList.toggle('open', !!OPEN[tg]); b.setAttribute('aria-expanded', !!OPEN[tg]);
       return;
     }
+    if (b.hasAttribute('data-mlload')) { mlLoad(b.getAttribute('data-mlload')); return; }      // update 9
+    if (b.hasAttribute('data-mlsave')) { mlSave(b.getAttribute('data-mlsave')); return; }
     if (b.hasAttribute('data-pinreset')) { var pc = byKey(b.getAttribute('data-pinreset')); if (pc) openPinReset(pc); return; }
     var k = b.getAttribute('data-pay') || b.getAttribute('data-key') || b.getAttribute('data-edit') || b.getAttribute('data-dash') || b.getAttribute('data-loginlink') || b.getAttribute('data-k') || b.getAttribute('data-uncancel'), c = byKey(k);
     if (!c) return;

@@ -63,6 +63,10 @@
   .linkbox { display:flex; gap:8px; align-items:center; flex-wrap:wrap; background:var(--pl); border-radius:12px; padding:10px 12px; margin-top:8px; font-size:14px; }
   .linkbox code { font:600 14px/1.3 ui-monospace, Consolas, monospace; overflow-wrap:anywhere; flex:1 1 200px; color:var(--ink); }
   .slugst { font-size:13px; margin-top:5px; min-height:18px; } .slugst.ok { color:var(--ok); } .slugst.err { color:var(--bad); }
+  .slugst.lk { color:var(--muted); } #pSlug[readonly] { background:var(--bg); color:var(--muted); cursor:not-allowed; padding-left:36px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:11px center; }
+  .lk-card { background:var(--card); color:var(--ink); border-radius:18px; padding:20px; max-width:420px; width:100%; }
+  .lk-card h3 { margin:0 0 8px; font-size:18px; } .lk-card p { margin:0 0 10px; font-size:14px; line-height:1.55; } .lk-url { font-weight:700; color:var(--p); overflow-wrap:anywhere; }
+  .lk-warn { color:var(--warn); } .lk-acts { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px; }
   .sw { display:flex; align-items:center; gap:10px; margin:14px 0 0; font-weight:600; font-size:15px; cursor:pointer; }
   .sw input { width:20px; height:20px; accent-color:var(--p); }
   .row-r { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
@@ -187,6 +191,12 @@
     <div class="ed-f"><button class="btn" type="button" id="edCancel">Cancel</button><button class="btn pri" type="button" id="edSave">Save resort</button></div>
   </div>
 </div>
+<div class="qr-bg" id="lkBg" hidden role="dialog" aria-modal="true" aria-labelledby="lkT"><div class="lk-card">
+  <h3 id="lkT">Lock your public link?</h3>
+  <p>Your page will be at</p><p class="lk-url" id="lkUrl"></p>
+  <p class="lk-warn">Once saved, you can't change it yourself. Only the RD Booking team (License Admin) can change it later, and then the old link stops working.</p>
+  <div class="lk-acts"><button class="btn" type="button" id="lkNo">Go back</button><button class="btn pri" type="button" id="lkYes">Save and lock</button></div>
+</div></div>
 <div class="qr-bg" id="qrBg" hidden role="dialog" aria-modal="true" aria-label="QR code"><div class="qr"><b>Scan to open your page</b><div id="qrBox" style="margin:12px 0"></div><button class="btn sm" type="button" id="qrDl">Download</button> <button class="btn sm" type="button" id="qrX">Close</button></div></div>
 <div class="busy" id="busy" hidden><div><span class="spin"></span><span id="busyT">Working...</span></div></div>
 <div class="toast" id="toast" hidden role="status"></div>

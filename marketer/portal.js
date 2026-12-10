@@ -144,7 +144,12 @@
     $('tName').textContent = P.name || 'Your marketer name';
     avatar($('tAv'), PHOTO, P.name); avatar($('pPhoto'), PHOTO, P.name);
     $('pPhotoX').hidden = !PHOTO;
-    linkSync(P.slug); $('pSlugSt').textContent = '';
+    linkSync(P.slug); slugLock();
+  }
+  function slugLock() {      // update 53: the public link is set once; then only the License Admin changes it
+    var on = !!(D && D.profile.slug), st = $('pSlugSt');
+    $('pSlug').readOnly = on; $('pSlug').title = on ? 'Locked. Contact RD Booking (License Admin) to change it.' : '';
+    st.className = on ? 'slugst lk' : 'slugst'; st.textContent = on ? 'Your link is locked. To change it, contact RD Booking (License Admin).' : '';
   }
   function pageUrl(s) { return BASE + s + '/resorts'; }
   function linkSync(s) {
@@ -154,6 +159,7 @@
   }
   var slugT = null, slugN = 0;
   $('pSlug').addEventListener('input', function () {
+    if (this.readOnly) return;
     var s = slugify(this.value), st = $('pSlugSt'); clearTimeout(slugT); linkSync(s);
     if (!s) { st.textContent = ''; return; }
     if (D && s === D.profile.slug) { st.className = 'slugst ok'; st.textContent = 'This is your page address.'; return; }
@@ -166,7 +172,7 @@
       }, function () {});
     }, 450);
   });
-  $('pSlug').addEventListener('blur', function () { if (this.value) this.value = slugify(this.value); });
+  $('pSlug').addEventListener('blur', function () { if (this.value && !this.readOnly) this.value = slugify(this.value); });
   $('pSlug').addEventListener('keydown', function () { this.dataset.touched = '1'; });
   $('pName').addEventListener('input', function () {
     if (D && !D.profile.slug && !$('pSlug').dataset.touched) { $('pSlug').value = slugify(this.value); $('pSlug').dispatchEvent(new Event('input')); }
@@ -179,17 +185,29 @@
   });
   $('pPhotoX').onclick = function () { PHOTO = null; avatar($('pPhoto'), null, $('pName').value); this.hidden = true; msg('pMsg', 'Press Save profile to remove the photo.'); };
   $('pSave').onclick = function () {
-    var p = { name: $('pName').value.trim(), slug: slugify($('pSlug').value), bio: $('pBio').value.trim(), fb: $('pFb').value.trim(), phone: $('pPhone').value.trim(),
+    var p = { name: $('pName').value.trim(), slug: D && D.profile.slug ? D.profile.slug : slugify($('pSlug').value), bio: $('pBio').value.trim(), fb: $('pFb').value.trim(), phone: $('pPhone').value.trim(),
               email: $('pEmail').value.trim(), on: $('pOn').checked, photo: PHOTO };
     if (!p.name) { msg('pMsg', 'Please enter your marketer name.', 'err'); $('pName').focus(); return; }
     if (!p.slug) { msg('pMsg', 'Choose the public name of your page.', 'err'); $('pSlug').focus(); return; }
+    if (!(D && D.profile.slug)) {      // update 53: first save, so the link gets locked: ask first
+      $('lkUrl').textContent = pageUrl(p.slug).replace(/^https:\/\//, ''); $('lkBg').hidden = false; LK_P = p;
+      setTimeout(function () { $('lkNo').focus(); }, 30); return;
+    }
+    saveProfile(p);
+  };
+  var LK_P = null;
+  $('lkNo').onclick = function () { $('lkBg').hidden = true; LK_P = null; $('pSlug').focus(); };
+  $('lkYes').onclick = function () { $('lkBg').hidden = true; var p = LK_P; LK_P = null; if (p) saveProfile(p); };
+  $('lkBg').onclick = function (e) { if (e.target === this) $('lkNo').onclick(); };
+  function saveProfile(p) {
     busy('Saving your profile...'); msg('pMsg', '');
     api('mkSaveProfile', [TOKEN, p]).then(function (r) {
       busy('');
+      if (r.code === 'locked') { msg('pMsg', r.message, 'err'); load(); return; }
       if (!r.ok) { msg('pMsg', r.message, 'err'); var f = { name: 'pName', slug: 'pSlug', fb: 'pFb', email: 'pEmail' }[r.field]; if (f) $(f).focus(); return; }
       D = r.data; fillProfile(); msg('pMsg', D.profile.on ? 'Saved. Your page is live.' : 'Saved. Your page is hidden for now.', 'ok'); toast('Profile saved');
     }, function (e) { busy(''); msg('pMsg', 'Could not save: ' + e.message, 'err'); });
-  };
+  }
   function copyLink() {
     var u = pageUrl(D.profile.slug);
     (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Link copied'); }, function () { prompt('Copy your page link:', u); });
@@ -344,7 +362,7 @@
   $('eLogoX').onclick = function () { ED.logo = null; DIRTY = true; edLogo(); };
   $('edX').onclick = function () { edClose(false); }; $('edCancel').onclick = function () { edClose(false); };
   $('edBg').addEventListener('click', function (e) { if (e.target === this) edClose(false); });
-  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('qrBg').hidden) $('qrBg').hidden = true; else if (!$('edBg').hidden) edClose(false); });
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('lkBg').hidden) $('lkNo').onclick(); else if (!$('qrBg').hidden) $('qrBg').hidden = true; else if (!$('edBg').hidden) edClose(false); });
   $('edSave').onclick = function () {
     ED.name = $('eName').value.trim(); ED.loc = $('eLoc').value.trim(); ED.desc = $('eDesc').value.trim();
     if (!ED.name) { msg('eMsg', 'Please enter the resort name.', 'err'); $('eName').focus(); return; }

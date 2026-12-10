@@ -6,12 +6,17 @@
 // writes a real page for each one: <name>/index.html (404.html with the resort's title, description and picture in its
 // head), <name>/photo.* and <name>/logo.*. Pages that were turned off or deleted are removed, and sitemap.xml lists the rest.
 // What it wrote is kept in r/pages.json; it never touches a folder it did not make.
+//
+// Booking App update 53: the same for Resort Marketers (listMarketerPages): <name>/resorts/index.html (404.html with
+// the marketer's name, a summary of their resorts and their photo in its head, so Facebook, Messenger, Viber and
+// WhatsApp show a preview card) and <name>/resorts/photo.*. Kept in r/marketers.json.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 const ROOT = process.cwd();
 const SITE = 'https://rdbookingms.com/';
 const STATE_FILE = path.join(ROOT, 'r', 'pages.json');
+const MK_STATE_FILE = path.join(ROOT, 'r', 'marketers.json');
 const NAME_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 const RECHECK_MS = 6 * 3600 * 1000;      // a page nobody changed is still checked every 6 hours (turned off, license ended, new photo)
 const MAX_CALLS = 400;                   // per run, so a very long list is spread over several hours
@@ -68,6 +73,75 @@ function pageHtml(p, s) {
   ].join('\n');
   return TEMPLATE.replace(/<!--RD-META-->[\s\S]*<!--\/RD-META-->/, () => '<!--RD-META-->\n' + meta + '\n<!--/RD-META-->');
 }
+function readMkState() { try { const s = JSON.parse(fs.readFileSync(MK_STATE_FILE, 'utf8')); return s && s.pages ? s : { tpl: '', pages: {} }; } catch (e) { return { tpl: '', pages: {} }; } }
+function mkSummary(name, resorts) {
+  const list = resorts.map(r => r.name + (r.loc ? ' (' + String(r.loc).split(',')[0].trim() + ')' : '')).filter(Boolean);
+  if (!list.length) return 'See the resorts ' + name + ' promotes, with photos and contact details.';
+  let shown = list.slice(0, 4), more = list.length - shown.length;
+  const join = a => a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  let txt = list.length + ' resort' + (list.length === 1 ? '' : 's') + ': ' + (more > 0 ? shown.join(', ') + ' and ' + more + ' more' : join(shown)) + '. See photos and contact ' + name + '.';
+  if (txt.length > 280) txt = txt.slice(0, 277).replace(/\s+\S*$/, '') + '...';
+  return txt;
+}
+function mkPageHtml(p, s) {
+  const url = SITE + p + '/resorts', img = s.photo ? SITE + p + '/resorts/' + s.photo : SITE + 'og-image.jpg', title = s.name + ' · Resorts';
+  const meta = [
+    '<title>' + esc(title) + '</title>',
+    '<meta name="description" content="' + esc(s.desc) + '">',
+    '<link rel="canonical" href="' + esc(url) + '">',
+    '<meta property="og:type" content="website">',
+    '<meta property="og:site_name" content="RD Booking">',
+    '<meta property="og:title" content="' + esc(title) + '">',
+    '<meta property="og:description" content="' + esc(s.desc) + '">',
+    '<meta property="og:url" content="' + esc(url) + '">',
+    '<meta property="og:image" content="' + esc(img) + '">',
+    '<meta property="og:image:alt" content="' + esc(s.name) + '">',
+    '<meta name="twitter:card" content="summary_large_image">',
+    '<meta name="twitter:title" content="' + esc(title) + '">',
+    '<meta name="twitter:description" content="' + esc(s.desc) + '">',
+    '<meta name="twitter:image" content="' + esc(img) + '">'
+  ].join('\n');
+  return TEMPLATE.replace(/<!--RD-META-->[\s\S]*<!--\/RD-META-->/, () => '<!--RD-META-->\n' + meta + '\n<!--/RD-META-->');
+}
+function removeMk(p) {
+  const dir = path.join(ROOT, p, 'resorts');
+  if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
+  const top = path.join(ROOT, p);
+  try { if (fs.existsSync(top) && !fs.readdirSync(top).length) fs.rmdirSync(top); } catch (e) {}
+}
+async function marketerPages(now) {
+  const state = readMkState(); let changed = 0, list;
+  try { list = await call('listMarketerPages', []); }
+  catch (e) { console.log('marketer pages skipped:', e.message); return { state, changed: 0 }; }      // an older Booking App
+  const live = {};
+  (list && list.pages || []).forEach(x => { if (NAME_RE.test(x.p)) live[x.p] = Number(x.u) || 0; });
+  for (const p of Object.keys(state.pages)) if (!(p in live)) { removeMk(p); delete state.pages[p]; changed++; console.log('marketer removed', p); }
+  for (const p of Object.keys(live)) {
+    const dir = path.join(ROOT, p, 'resorts'), s = state.pages[p];
+    if (!s && fs.existsSync(path.join(ROOT, p))) { console.log('marketer skipped (a folder of the website already has this name)', p); continue; }
+    if (s && s.u === live[p] && now - (s.checked || 0) < RECHECK_MS) {
+      if (state.tpl !== TPL_HASH && writeIfChanged(path.join(dir, 'index.html'), mkPageHtml(p, s))) changed++;
+      continue;
+    }
+    let info;
+    try { info = await call('getMarketerPage', [p]); } catch (e) { console.log('could not check marketer', p, e.message); continue; }
+    if (!info || info.found !== true) { if (s) { removeMk(p); delete state.pages[p]; changed++; console.log('marketer turned off', p); } continue; }
+    const name = String(info.name || p).slice(0, 80), resorts = Array.isArray(info.resorts) ? info.resorts : [];
+    const next = { u: live[p], name, desc: mkSummary(name, resorts), photo: '', checked: now };
+    let pic = info.photoFull || '';      // the profile photo (full size), else the first resort's cover
+    if (!pic) for (const r of resorts) { const f = r.sec && r.sec[0] && r.sec[0].p && r.sec[0].p[0]; if (f && f[1]) { pic = f[1]; break; } }
+    try {
+      const ph = pic ? await call('getMarketerPhotos', [p, [pic]]) : null, f = dataUri(ph && ph.pics && ph.pics[pic]);
+      for (const old of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (old.startsWith('photo.') && (!f || old !== 'photo.' + f.ext)) { fs.unlinkSync(path.join(dir, old)); changed++; }
+      if (f) { if (writeIfChanged(path.join(dir, 'photo.' + f.ext), f.buf)) changed++; next.photo = 'photo.' + f.ext; }
+    } catch (e) { console.log('marketer picture kept for', p, e.message); if (s) next.photo = s.photo; }
+    if (writeIfChanged(path.join(dir, 'index.html'), mkPageHtml(p, next))) changed++;
+    state.pages[p] = next;
+    console.log('marketer page', p, '->', name);
+  }
+  state.tpl = TPL_HASH;
+  return { state, changed };
+}
 function removePage(p) {
   const dir = path.join(ROOT, p);
   if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
@@ -114,16 +188,19 @@ function removePage(p) {
     console.log('page', p, '->', next.name);
   }
   state.tpl = TPL_HASH;
+  const mk = await marketerPages(now); changed += mk.changed;
 
-  // sitemap: the site's own lines, then one line per resort page
+  // sitemap: the site's own lines, then one line per resort page and per marketer page
   const smFile = path.join(ROOT, 'sitemap.xml');
   if (fs.existsSync(smFile)) {
-    const base = fs.readFileSync(smFile, 'utf8').split('\n').filter(l => !/<!--rp-->/.test(l)).join('\n');
-    const lines = Object.keys(state.pages).sort().map(p => '  <url><loc>' + SITE + p + '/</loc><changefreq>daily</changefreq><priority>0.5</priority></url><!--rp-->');
+    const base = fs.readFileSync(smFile, 'utf8').split('\n').filter(l => !/<!--(rp|mp)-->/.test(l)).join('\n');
+    const lines = Object.keys(state.pages).sort().map(p => '  <url><loc>' + SITE + p + '/</loc><changefreq>daily</changefreq><priority>0.5</priority></url><!--rp-->')
+      .concat(Object.keys(mk.state.pages).sort().map(p => '  <url><loc>' + SITE + p + '/resorts</loc><changefreq>weekly</changefreq><priority>0.5</priority></url><!--mp-->'));
     const sm = base.replace('</urlset>', (lines.length ? lines.join('\n') + '\n' : '') + '</urlset>');
     if (writeIfChanged(smFile, sm)) changed++;
   }
   const st = JSON.stringify({ tpl: state.tpl, pages: state.pages }, null, 1) + '\n';
   writeIfChanged(STATE_FILE, st);
-  console.log(Object.keys(state.pages).length + ' resort pages, ' + changed + ' files changed, ' + calls + ' server calls');
+  writeIfChanged(MK_STATE_FILE, JSON.stringify({ tpl: mk.state.tpl, pages: mk.state.pages }, null, 1) + '\n');
+  console.log(Object.keys(state.pages).length + ' resort pages, ' + Object.keys(mk.state.pages).length + ' marketer pages, ' + changed + ' files changed, ' + calls + ' server calls');
 })().catch(e => { console.error(e); process.exit(1); });
