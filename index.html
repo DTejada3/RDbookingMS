@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="app.css?v=207a10628c">
+<link rel="stylesheet" href="app.css?v=54798c54d1">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -829,6 +829,7 @@
       <option value="">Select...</option>
 
     </select>
+    <div class="rv-form" id="rvForm"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 7.5h6M9 11.5h6M9 15.5h3.5"/></svg><b id="rvFormTxt">Payment receipt on file</b></span><button type="button" class="ghost" id="btnRvForm">View receipt</button></div>
     <div class="proof-box" id="proofBox">
       <label style="margin-top:0">Attach transfer receipt (screenshot)</label>
       <input type="file" id="proofFile" accept="image/*">
@@ -1231,6 +1232,16 @@
   </div>
 </div>
 
+<div id="rvBg" role="dialog" aria-modal="true" aria-labelledby="rvTitle">
+  <div class="rv-card" id="rvCard">
+    <div class="rv-grip" aria-hidden="true"></div>
+    <header><div class="rv-ttl"><h3 id="rvTitle">Payment receipt</h3><div class="rv-sub" id="rvSub"></div></div><button type="button" class="rv-x" id="btnRvX" aria-label="Close">&times;</button></header>
+    <div class="rv-stage" id="rvStage"><img class="rv-img" id="rvImg" alt="Payment receipt" draggable="false"><div class="rv-msg" id="rvMsg" role="status" aria-live="polite"></div><button type="button" class="rv-nav rv-prev" id="btnRvPrev" aria-label="Previous receipt" hidden></button><button type="button" class="rv-nav rv-next" id="btnRvNext" aria-label="Next receipt" hidden></button><div class="rv-zl" id="rvZl" aria-hidden="true"></div></div>
+    <div class="rv-dots" id="rvDots" aria-hidden="true"></div>
+    <div class="rv-bar"><button type="button" id="btnRvZoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg><span>Zoom</span></button><button type="button" id="btnRvRot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span>Rotate</span></button><a id="rvOpen" class="off" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Open original</span></a><button type="button" class="rv-dl" id="btnRvDl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Download</span></button></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="prevBg" style="z-index:80">
   <div class="modal" style="max-width:860px">
     <header><h3>Receipt preview (sample data)</h3><button class="x" id="btnPrevClose" type="button">&times;</button></header>
@@ -1471,7 +1482,7 @@
   </div>
 </div>
 
-<script src="app.js?v=ce8d045267"></script>
+<script src="app.js?v=1077e74487"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

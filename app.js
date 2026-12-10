@@ -74,7 +74,7 @@
       if (name === 'withFailureHandler') return function(fn){ return makeRun({ok: h.ok, fail: fn}); };
       return function() {
         var initiatingToken = TOKEN, sessionScoped = !!initiatingToken && arguments[0] === initiatingToken;
-        var id = ['checkInvoice', 'getNextInvoiceNo', 'getPublicCalendar', 'getImages'].indexOf(name) < 0 && !(name === 'getCalendarBookings' && calDocked_) ? busyStart(name) : null, r = google.script.run
+        var id = ['checkInvoice', 'getNextInvoiceNo', 'getPublicCalendar', 'getImages', 'getProofImage'].indexOf(name) < 0 && !(name === 'getCalendarBookings' && calDocked_) ? busyStart(name) : null, r = google.script.run
           .withSuccessHandler(function(v){ busyDone(id); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.ok) h.ok(v); })
           .withFailureHandler(function(e){ busyDone(id); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.fail) h.fail(e); else if (window.console) console.error(e); });
         return r[name].apply(r, arguments);
@@ -1224,7 +1224,7 @@
   function setStatus(msg, cls) { var s = $('status'); s.textContent = msg; s.className = cls || ''; if (cls === 'ok' && msg && !UiTheme.classic()) notify(msg); }
 
   /* ---------- payment proof ---------- */
-  var proofData = '';
+  var proofData = '', proofSent_ = '';      // update 64: the screenshot already saved with this booking
   var PROOF_MODES = ['GCash','Maya','Bank Transfer'];      // replaced by the Business settings
   function toggleProof() {
     var show = PROOF_MODES.some(function(m){ return m.toLowerCase() === String($('mode').value).toLowerCase(); }) && !!$('mode').value;
@@ -1347,7 +1347,7 @@
         : (b.balance > 0
             ? '<span class="badge pending">Pending balance: ' + esc(peso(b.balance)) + '</span>'
             : '<span class="badge paid">Fully paid</span>');
-      return '<div class="bk' + (canceled ? ' canceled' : (c ? ' conflict' : '')) + '"><b>' + esc(b.name) + '</b><span class="chip">' + esc(b.resort || DEFAULT_RESORT) + '</span>' + pay +
+      return '<div class="bk' + (canceled ? ' canceled' : (c ? ' conflict' : '')) + '"><b>' + esc(b.name) + '</b><span class="chip">' + esc(b.resort || DEFAULT_RESORT) + '</span>' + pay + rvBadge_(b.invoiceNo, b.proofs, b.name) +
         (c ? '<span class="tag">Overlaps your dates</span>' : '') +
         '<div class="dt">In: ' + esc(fmtDateTime(b.checkIn.replace(' ','T'))) + '</div>' +
         '<div class="dt">Out: ' + esc(fmtDateTime(b.checkOut.replace(' ','T'))) + '</div>' +
@@ -2347,7 +2347,7 @@
       pax: $('pax').value, additionalFees: $('additionalFees').value, marketer: agentNameVal(),
       referred: referredVal(), agentPct: referredVal() === 'Yes' ? pctVal() : '', agentPay: agentPayVal(),
       feesDetail: $('feesDetail').value, feesTotal: feesTotal(domRows()),
-      notes: $('notes').value, proof: proofData, isUpdate: isUpdate,
+      notes: $('notes').value, proof: proofData && proofData !== proofSent_ ? proofData : '', isUpdate: isUpdate,
       roomsIncluded:$('roomsIncluded').value,extraField1:$('extraField1').value,extraField2:$('extraField2').value,extraField3:$('extraField3').value
     };
     return data;
@@ -2387,7 +2387,8 @@
     if (cin && cout && cout >= now) {
       var extra = old ? Number(old.extra) || 0 : 0;
       upcoming.push({ invoiceNo: inv, name: String(data.name || ''), checkIn: cin, checkOut: cout, pax: String(data.pax || ''), balance: Math.max(0, (Number(data.balance) || 0) + extra),
-                      status: old ? old.status : 'Active', resort: data.resort, bookType: data.bookType, notes: String(data.notes || '').trim(), extra: extra });
+                      status: old ? old.status : 'Active', resort: data.resort, bookType: data.bookType, notes: String(data.notes || '').trim(), extra: extra,
+                      proofs: Math.min(6, (old ? Number(old.proofs) || 0 : 0) + (data.proof || data.proofId ? 1 : 0)) });      // update 64
       upcoming.sort(function(a, b){ return a.checkIn < b.checkIn ? -1 : a.checkIn > b.checkIn ? 1 : 0; });
     }
     recountUpcoming_();
@@ -2413,7 +2414,7 @@
       .withSuccessHandler(function(res){
         if (TOKEN !== session) return;
         var previousInvoice = $('invoiceNo').value;
-        savedInvoice = res.invoiceNo;
+        savedInvoice = res.invoiceNo; proofSent_ = proofData;
         if ($('invoiceNo').value !== res.invoiceNo) { $('invoiceNo').value = res.invoiceNo; update(); }
         if (res.renamed) {
           var old = previousInvoice;
@@ -2490,6 +2491,7 @@
     var on = !!editing;
     $('resort').disabled = on;
     $('editBanner').style.display = on ? 'block' : 'none';
+    rvFormSync_();                                   // update 64
     if (on && editing.closed) $('editBanner').textContent = 'Modifying booking ' + editing.invoiceNo + '. This closed booking is reopened for editing. Booking fee, down payment, add-ons and agent can be changed; the totals update automatically. Saving needs a code sent to the business email.';
     else if (on) $('editBanner').textContent = 'Modifying booking ' + editing.invoiceNo + (editing.wasSettled ? '. This booking is settled. Amounts can be changed; the totals update automatically.' : '. Change the details, then review and save.');
     applyPaymentLock();
@@ -2552,7 +2554,7 @@
         showScreen('form');
         fitPreview();
         editing = { invoiceNo: d.invoiceNo, financialLocked: false, closed: !!closed, wasSettled: !!d.settledOn || d.reopened === true || d.balanceDue === true,
-                    extras: Number(d.extraCharges) || 0, paidLater: Number(d.balancePaidLater) || 0 };
+                    extras: Number(d.extraCharges) || 0, paidLater: Number(d.balancePaidLater) || 0, proofs: Number(d.proofs) || 0, guest: d.name || '' };
         if (editing.financialLocked) {
           editing.financial = {};
           ['bookingFee','downPayment','balance','feesTotal','feesDetail','additionalFees'].forEach(function(key){editing.financial[key]=d[key] === undefined ? '' : d[key];});
@@ -2579,7 +2581,8 @@
                   '</td><td class="to">' + esc(showVal(k, now[k])) + '</td></tr>');
       }
     });
-    if (proofData) rows.push('<tr><td class="lbl">Payment receipt</td><td class="from">(previous kept in Drive)</td><td class="to">New screenshot attached</td></tr>');
+    if (proofData) rows.push('<tr><td class="lbl">Payment receipt</td><td class="from">' + (editing.proofs ? editing.proofs + ' on file' : 'None') + '</td><td class="to">' +
+      (editing.proofs ? 'New screenshot added; the earlier ' + (editing.proofs === 1 ? 'one stays' : 'ones stay') + ' viewable' : 'New screenshot attached') + '</td></tr>');
     if (!rows.length) { setStatus('No changes were made.', 'err'); return; }
     setStatus('');
     $('editSub').textContent = 'Booking ' + editing.invoiceNo + ': ' + rows.length + ' change' + (rows.length > 1 ? 's' : '') + ' to be saved.';
@@ -2846,7 +2849,7 @@
     if (!rows.length) { $('clList').innerHTML = '<div class="cl-empty">' + (CLOSED.length ? 'No closed bookings match that search.' : 'No settled bookings in the last 3 months.') + '</div>'; return; }
     $('clList').innerHTML = '<table class="cl-table"><thead><tr><th>Invoice no.</th><th>Guest</th><th class="cl-hide">Resort</th><th class="cl-hide">Booking type</th><th>Check-in</th><th class="cl-hide">Check-out</th><th></th></tr></thead><tbody>' +
       rows.map(function(b){
-        return '<tr class="cl-row" data-inv="' + esc(b.invoiceNo) + '"><td class="cl-inv">' + esc(b.invoiceNo) + (b.reopened ? '<span class="cl-tag">Reopened</span>' : b.balanceDue ? '<span class="cl-tag">Balance due ' + esc(peso(b.balance || 0)) + '</span>' : '') + '</td><td>' + esc(b.name) + '</td><td class="cl-hide">' + esc(b.resort) + '</td>' +
+        return '<tr class="cl-row" data-inv="' + esc(b.invoiceNo) + '"><td class="cl-inv">' + esc(b.invoiceNo) + rvBadge_(b.invoiceNo, b.proofs, b.name, true) + (b.reopened ? '<span class="cl-tag">Reopened</span>' : b.balanceDue ? '<span class="cl-tag">Balance due ' + esc(peso(b.balance || 0)) + '</span>' : '') + '</td><td>' + esc(b.name) + '</td><td class="cl-hide">' + esc(b.resort) + '</td>' +
           '<td class="cl-hide">' + esc(b.bookType ? bookingTypeName(b) : (b.typeName || '')) + '</td><td>' + esc(clDateText_(b.checkIn)) + '</td><td class="cl-hide">' + esc(clDateText_(b.checkOut)) + '</td>' +
           '<td><button class="ghost cl-ed-btn" type="button" data-inv="' + esc(b.invoiceNo) + '">Edit</button></td></tr>';
       }).join('') + '</tbody></table>';
@@ -6142,7 +6145,223 @@
     if (document.visibilityState === 'hidden' && TOKEN) saveSession_();
   });
 
-  var BACK_CLOSERS = { modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
+  /* ---------- payment receipt viewer (update 64; server: getProofImage, Code update 46) ----------
+   * Rows of the Bookings list and Closed bookings show a receipt badge when the booking has payment screenshots
+   * (b.proofs); the edit form shows "View receipt". The viewer loads one picture at a time, keeps the ones it has
+   * loaded while it is open and fetches the next one in the background. Prev/next with the arrows, the keyboard or a
+   * sideways swipe; zoom with the button, a double-tap/double-click, a pinch or the mouse wheel (drag to move around);
+   * rotate in quarter turns; Download goes through DL.save (the saved download folder); Open original shows the full
+   * picture in a new tab. On phones in the Modern interface, dragging the sheet down closes it. */
+  var RV_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 7.5h6M9 11.5h6M9 15.5h3.5"/></svg>';
+  function rvBadge_(inv, n, name, small) {
+    n = Number(n) || 0; if (n < 1 || !inv) return '';
+    var what = n === 1 ? 'payment receipt' : n + ' payment receipts';
+    return '<button type="button" class="rv-badge' + (small ? ' sm' : '') + '" data-rv="' + attr(inv) + '" data-rvn="' + n + '" data-rvname="' + attr(name || '') + '" title="View ' + what + '" aria-label="View ' + what + ' for ' + attr(inv) + '">' +
+      RV_ICON + (small ? (n > 1 ? n : '') : (n > 1 ? n + ' receipts' : 'Receipt')) + '</button>';
+  }
+  function rvFormSync_() {
+    var n = editing && editing.proofs || 0;
+    $('rvForm').style.display = n ? 'flex' : 'none';
+    if (n) { $('rvFormTxt').textContent = n === 1 ? 'Payment receipt on file' : n + ' payment receipts on file'; $('btnRvForm').textContent = n === 1 ? 'View receipt' : 'View receipts'; }
+  }
+  var RV = (function () {
+    var st = null, PHONE = window.matchMedia ? matchMedia('(max-width:640px)') : null;
+    var ARROW = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
+    function img() { return $('rvImg'); }
+    function blobOf(b64, mime) { var bin = atob(b64), a = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return new Blob([a], { type: mime }); }
+    function msg(t, spin) { $('rvMsg').innerHTML = t ? (spin ? '<span class="rv-spin"></span>' : '') + esc(t) : ''; }
+    function open(inv, n, name) {
+      if (!inv || !TOKEN) return;
+      if (st) close();
+      st = { inv: String(inv), name: name || '', n: Math.max(1, Number(n) || 1), i: 0, img: {}, z: 1, rot: 0, tx: 0, ty: 0 };
+      $('rvCard').style.transform = ''; $('rvBg').style.backgroundColor = '';
+      $('rvBg').style.display = 'flex';
+      go(0);
+      setTimeout(function () { try { $('btnRvX').focus({ preventScroll: true }); } catch (e) {} }, 30);
+    }
+    function close() {
+      if (st) Object.keys(st.img).forEach(function (k) { if (st.img[k].url) URL.revokeObjectURL(st.img[k].url); });
+      st = null; $('rvBg').style.display = 'none'; img().removeAttribute('src'); msg('');
+    }
+    function go(i) {
+      if (!st) return;
+      st.i = Math.max(0, Math.min(st.n - 1, i)); st.z = 1; st.rot = 0; st.tx = st.ty = 0;
+      put();
+      if (!st.img[st.i]) load(st.i);
+      if (st.i + 1 < st.n) load(st.i + 1);                      // the next one, so it shows at once
+    }
+    function load(i) {
+      if (!st || st.img[i]) return;
+      var s = st; s.img[i] = { loading: true };
+      RUN.withSuccessHandler(function (r) {
+          if (st !== s) return;
+          if (r && r.n) s.n = r.n;
+          if (!r || !r.ok) s.img[i] = { err: (r && r.message) || 'This receipt could not be loaded.' };
+          else { var b = blobOf(r.data, r.mime || 'image/jpeg'); s.img[i] = { url: URL.createObjectURL(b), blob: b, name: r.name, at: r.at, mime: r.mime }; }
+          if (s.i === i) put(); else paint();
+        })
+        .withFailureHandler(function (e) {
+          if (st !== s) return;
+          if (authFail(e)) { close(); return; }
+          s.img[i] = { err: 'This receipt could not be loaded. ' + ((e && e.message) || '') };
+          if (s.i === i) put();
+        })
+        .getProofImage(TOKEN, s.inv, i);
+    }
+    function cur() { return st && st.img[st.i]; }
+    function paint() {
+      var it = cur(), ok = !!(it && it.url);
+      $('rvTitle').textContent = st.n > 1 ? 'Payment receipt ' + (st.i + 1) + ' of ' + st.n : 'Payment receipt';
+      $('rvSub').textContent = [st.inv, st.name, it && it.at ? 'Uploaded ' + fmtDateTime(String(it.at).replace(' ', 'T')) : ''].filter(Boolean).join(' · ');
+      $('btnRvPrev').hidden = st.i <= 0; $('btnRvNext').hidden = st.i >= st.n - 1;
+      var d = ''; if (st.n > 1) for (var k = 0; k < st.n; k++) d += '<i' + (k === st.i ? ' class="on"' : '') + '></i>';
+      $('rvDots').innerHTML = d;
+      $('btnRvZoom').disabled = $('btnRvRot').disabled = $('btnRvDl').disabled = !ok;
+      $('rvOpen').classList.toggle('off', !ok); $('rvOpen').href = ok ? it.url : '#';
+      $('btnRvZoom').querySelector('span').textContent = st.z > 1 ? 'Fit' : 'Zoom';
+    }
+    function put() {
+      var it = cur(), im = img();
+      paint();
+      if (!it || it.loading) { msg('Loading receipt...', true); im.style.visibility = 'hidden'; return; }
+      if (it.err) { msg(it.err); im.style.visibility = 'hidden'; im.removeAttribute('src'); return; }
+      msg('');
+      if (im.getAttribute('src') !== it.url) { im.style.visibility = 'hidden'; im.onload = function () { im.style.visibility = ''; apply(false); }; im.src = it.url; }
+      else { im.style.visibility = ''; apply(false); }
+    }
+    // the picture's size on screen: fitted to the stage, turned, zoomed and moved
+    function fit() {
+      var s = $('rvStage'), im = img(), W = s.clientWidth, H = s.clientHeight, w = im.offsetWidth || 1, h = im.offsetHeight || 1, odd = st.rot % 180 !== 0;
+      var f = odd ? Math.min(W / h, H / w) : 1;
+      return { W: W, H: H, w: (odd ? h : w) * f * st.z, h: (odd ? w : h) * f * st.z, f: f };
+    }
+    function clamp() {
+      var m = fit(), mx = Math.max(0, (m.w - m.W) / 2), my = Math.max(0, (m.h - m.H) / 2);
+      st.tx = Math.max(-mx, Math.min(mx, st.tx)); st.ty = Math.max(-my, Math.min(my, st.ty));
+      return m;
+    }
+    function apply(anim, extraX) {
+      if (!st) return;
+      var m = clamp(), im = img();
+      im.classList.toggle('anim', !!anim);
+      im.style.transform = 'translate(' + (st.tx + (extraX || 0)) + 'px,' + st.ty + 'px) rotate(' + st.rot + 'deg) scale(' + (m.f * st.z) + ')';
+      $('rvStage').classList.toggle('zoomed', st.z > 1);
+      $('btnRvZoom').querySelector('span').textContent = st.z > 1 ? 'Fit' : 'Zoom';
+      var zl = $('rvZl'); zl.textContent = Math.round(st.z * 100) + '%'; zl.classList.toggle('on', st.z > 1);
+    }
+    function zoomTo(z, cx, cy) {                                  // cx, cy: the point to keep still, from the stage centre
+      var z0 = st.z; z = Math.max(1, Math.min(5, z));
+      if (cx !== undefined) { st.tx = cx - (cx - st.tx) * z / z0; st.ty = cy - (cy - st.ty) * z / z0; }
+      st.z = z; if (z === 1) { st.tx = st.ty = 0; }
+    }
+    function fromCentre(x, y) { var r = $('rvStage').getBoundingClientRect(); return [x - r.left - r.width / 2, y - r.top - r.height / 2]; }
+    function toggleZoom(x, y) { if (!cur() || !cur().url) return; if (st.z > 1) zoomTo(1); else { var c = x === undefined ? [0, 0] : fromCentre(x, y); zoomTo(2.5, c[0], c[1]); } apply(true); }
+    function rotate() { if (!cur() || !cur().url) return; st.rot = (st.rot + 90) % 360; st.z = 1; st.tx = st.ty = 0; apply(true); }
+    function download() {
+      var it = cur(); if (!it || !it.blob) return;
+      var ext = /png/.test(it.mime) ? 'png' : /webp/.test(it.mime) ? 'webp' : /gif/.test(it.mime) ? 'gif' : 'jpg';
+      var name = 'Receipt_' + st.inv.replace(/[^\w.-]+/g, '') + (st.n > 1 ? '_' + (st.i + 1) : '') + '.' + ext;
+      DL.save(it.blob, name).catch(function (e) { var m = (e && e.message) || String(e); if (!/canceled/i.test(m)) notify('The receipt could not be saved: ' + m, 'err'); });
+    }
+    // ----- touch: pinch, pan, swipe sideways (next/previous), drag down (close; Modern, phones), double-tap -----
+    var T = null, lastTap = 0;
+    function dist(t) { var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY; return Math.sqrt(dx * dx + dy * dy) || 1; }
+    function downOk() { return !UiTheme.classic() && PHONE && PHONE.matches; }
+    function dragCard(dy) {
+      var c = $('rvCard'); c.style.transition = 'none'; c.style.transform = dy ? 'translateY(' + dy + 'px)' : '';
+      $('rvBg').style.backgroundColor = dy ? 'rgba(2,6,23,' + Math.max(0, .8 - dy / c.offsetHeight * .8).toFixed(3) + ')' : '';
+    }
+    function endCard(close_) {
+      var c = $('rvCard'); c.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+      if (close_) { c.style.transform = 'translateY(100%)'; setTimeout(function () { c.style.transition = ''; $('btnRvX').click(); c.style.transform = ''; $('rvBg').style.backgroundColor = ''; }, 200); }
+      else { c.style.transform = ''; $('rvBg').style.backgroundColor = ''; setTimeout(function () { c.style.transition = ''; }, 230); }
+    }
+    function tStart(e) {
+      if (!st) return;
+      var t = e.touches;
+      if (t.length === 2) { T = { pinch: true, d0: dist(t), z0: st.z, c: fromCentre((t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2), tx0: st.tx, ty0: st.ty }; return; }
+      if (t.length !== 1) return;
+      var inHead = !!e.target.closest('header,.rv-grip');
+      T = { x0: t[0].clientX, y0: t[0].clientY, tx0: st.tx, ty0: st.ty, t0: Date.now(), mode: inHead ? (downOk() ? 'down' : 'none') : '', dx: 0, dy: 0 };
+    }
+    function tMove(e) {
+      if (!st || !T) return;
+      var t = e.touches;
+      if (T.pinch && t.length === 2) {
+        st.z = T.z0; st.tx = T.tx0; st.ty = T.ty0; zoomTo(T.z0 * dist(t) / T.d0, T.c[0], T.c[1]); apply(false);
+        if (e.cancelable) e.preventDefault(); return;
+      }
+      if (T.pinch || t.length !== 1) return;
+      T.dx = t[0].clientX - T.x0; T.dy = t[0].clientY - T.y0;
+      if (!T.mode) {
+        if (Math.abs(T.dx) < 8 && Math.abs(T.dy) < 8) return;
+        T.mode = st.z > 1 ? 'pan' : Math.abs(T.dx) > Math.abs(T.dy) ? (st.n > 1 ? 'swipe' : 'none') : (T.dy > 0 && downOk() ? 'down' : 'none');
+      }
+      if (T.mode === 'pan') { st.tx = T.tx0 + T.dx; st.ty = T.ty0 + T.dy; apply(false); }
+      else if (T.mode === 'swipe') apply(false, T.dx * ((T.dx > 0 && st.i === 0) || (T.dx < 0 && st.i === st.n - 1) ? .3 : 1));
+      else if (T.mode === 'down') dragCard(Math.max(0, T.dy));
+      if (T.mode !== 'none' && e.cancelable) e.preventDefault();
+    }
+    function tEnd(e) {
+      if (!st || !T) return;
+      var g = T; if (e.touches.length) { if (g.pinch) T = null; return; }
+      T = null;
+      if (g.pinch) { if (st.z < 1.05) { zoomTo(1); apply(true); } return; }
+      var quick = Date.now() - g.t0 < 250;
+      if (g.mode === 'swipe') {
+        if (g.dx < -60 && st.i < st.n - 1) go(st.i + 1); else if (g.dx > 60 && st.i > 0) go(st.i - 1); else apply(true);
+      } else if (g.mode === 'down') {
+        endCard(g.dy > $('rvCard').offsetHeight * .25 || (g.dy > 40 && g.dy / Math.max(1, Date.now() - g.t0) > .6));
+      } else if (!g.mode && quick && !e.target.closest('button,a')) {             // a tap: two quick ones zoom
+        var now = Date.now();
+        if (now - lastTap < 300) { lastTap = 0; toggleZoom(g.x0, g.y0); if (e.cancelable) e.preventDefault(); } else lastTap = now;
+      }
+    }
+    // ----- mouse: double-click zoom, drag to move when zoomed, wheel zoom -----
+    var M = null;
+    function init() {
+      $('btnRvPrev').innerHTML = ARROW('M15 5l-7 7 7 7'); $('btnRvNext').innerHTML = ARROW('M9 5l7 7-7 7');
+      var card = $('rvCard'), stage = $('rvStage');
+      card.addEventListener('touchstart', tStart, { passive: true });
+      card.addEventListener('touchmove', tMove, { passive: false });
+      card.addEventListener('touchend', tEnd); card.addEventListener('touchcancel', tEnd);
+      stage.addEventListener('dblclick', function (e) { if (e.target.closest('button')) return; toggleZoom(e.clientX, e.clientY); });
+      stage.addEventListener('mousedown', function (e) { if (!st || st.z <= 1 || e.button !== 0 || e.target.closest('button')) return; M = { x: e.clientX, y: e.clientY, tx: st.tx, ty: st.ty }; e.preventDefault(); });
+      window.addEventListener('mousemove', function (e) { if (!M || !st) return; st.tx = M.tx + e.clientX - M.x; st.ty = M.ty + e.clientY - M.y; apply(false); });
+      window.addEventListener('mouseup', function () { M = null; });
+      stage.addEventListener('wheel', function (e) {
+        if (!st || !cur() || !cur().url) return; e.preventDefault();
+        var c = fromCentre(e.clientX, e.clientY); zoomTo(st.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15), c[0], c[1]); apply(false);
+      }, { passive: false });
+      $('btnRvPrev').addEventListener('click', function () { if (st) go(st.i - 1); });
+      $('btnRvNext').addEventListener('click', function () { if (st) go(st.i + 1); });
+      $('btnRvZoom').addEventListener('click', function () { toggleZoom(); });
+      $('btnRvRot').addEventListener('click', rotate);
+      $('btnRvDl').addEventListener('click', download);
+      $('btnRvX').addEventListener('click', close);
+      $('rvBg').addEventListener('click', function (e) { if (e.target === this) close(); });
+      document.addEventListener('keydown', function (e) {
+        if (!st || $('rvBg').style.display === 'none') return;
+        if (e.key === 'Escape') { close(); e.preventDefault(); }
+        else if (e.key === 'ArrowLeft') { go(st.i - 1); e.preventDefault(); }
+        else if (e.key === 'ArrowRight') { go(st.i + 1); e.preventDefault(); }
+        else if (e.key === '+' || e.key === '=') { zoomTo(st.z * 1.25); apply(true); }
+        else if (e.key === '-') { zoomTo(st.z / 1.25); apply(true); }
+      });
+      window.addEventListener('resize', function () { if (st && cur() && cur().url) apply(false); });
+      // the badge anywhere (Bookings list, Closed bookings): open the viewer instead of the row's own action
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('.rv-badge'); if (!b) return;
+        e.preventDefault(); e.stopPropagation();
+        open(b.getAttribute('data-rv'), b.getAttribute('data-rvn'), b.getAttribute('data-rvname'));
+      }, true);
+      $('btnRvForm').addEventListener('click', function () { if (editing && editing.proofs) open(editing.invoiceNo, editing.proofs, editing.guest); });
+    }
+    init();
+    return { open: open, close: close };
+  })();
+
+  var BACK_CLOSERS = { rvBg: 'btnRvX', modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
     prevBg: 'btnPrevClose', cancelBg: 'btnCancelNo', payBg: 'btnPayX', resLimBg: 'btnResLimNo', delResBg: 'btnDelResNo', exBg: 'btnExCancel',
     exPhBg: 'btnExPhClose', exDelBg: 'btnExDelNo', delBkBg: 'btnDelBkNo', alBg: 'btnAlClose', stlBg: 'btnStlNo', subBg: 'btnSubX',
     leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX', instBg: 'btnInstShX', bioAskBg: 'btnBioNo' };

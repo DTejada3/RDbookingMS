@@ -1239,6 +1239,82 @@
   }
   #menuScreen #mnCal { display:none; }                              /* the calendar is on the Dashboard itself */
   html.dark .modal.cal.docked { border-color:#334155 !important; }
+  /* ----- UPDATE 62: payment receipt viewer (both interfaces). A receipt badge on booking rows (Bookings list,
+   * Closed bookings) and "View receipt" in the edit form open #rvBg: one screenshot at a time on a dark stage,
+   * prev/next, zoom (button, double-tap, pinch, wheel), rotate, Download and Open original. The viewer is dark in
+   * both modes; html.dark fixes keep its light lines and buttons (the dark-mode twins would darken them). ----- */
+  .rv-badge { display:inline-flex; align-items:center; gap:5px; width:auto; min-height:0; margin:0 0 0 6px; padding:3px 10px 3px 7px;
+    border-radius:999px; border:1px solid #5eb8ae; background:#ecfdf9; color:#0b5e57; font:700 12px/1.25 Inter,Arial,sans-serif;
+    cursor:pointer; vertical-align:middle; box-shadow:none; position:relative; }
+  .rv-badge svg { width:14px; height:14px; flex:0 0 auto; }
+  .rv-badge:hover { background:#d1f5ec; }
+  .rv-badge:focus-visible { outline:2px solid #0F766E; outline-offset:2px; }
+  .rv-badge::after { content:''; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); }   /* 44px tap area */
+  .rv-badge.sm { margin:0 0 0 6px; padding:2px 7px 2px 5px; font-size:11px; }
+  .rv-form { display:none; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; margin-top:10px; padding:10px 12px;
+    border:1px solid #5eb8ae; background:#f0fdfa; border-radius:10px; font-size:13.5px; font-weight:600; color:#134e4a; }
+  .rv-form span { display:inline-flex; align-items:center; gap:7px; }
+  .rv-form span svg { width:18px; height:18px; color:#0F766E; }
+  .rv-form button { width:auto; padding:9px 16px; font-size:14px; margin:0; }
+
+  #rvBg { position:fixed; inset:0; z-index:95; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(2,6,23,.8); }
+  #rvBg .rv-card { width:min(940px,100%); height:min(880px,100%); display:flex; flex-direction:column; overflow:hidden; border-radius:16px;
+    background:#0f172a; color:#f8fafc; border:1px solid #334155; }
+  #rvBg .rv-grip { display:none; width:42px; height:5px; border-radius:3px; background:#64748b; margin:8px auto 0; flex:0 0 auto; }
+  #rvBg header { display:flex; align-items:center; gap:12px; padding:12px 12px 11px 18px; border-bottom:1px solid #1e293b; flex:0 0 auto; }
+  #rvBg .rv-ttl { min-width:0; flex:1 1 auto; }
+  #rvBg h3 { margin:0; font:800 16px/1.3 Inter,Arial,sans-serif; color:#ffffff; }
+  #rvBg .rv-sub { margin-top:2px; font-size:12.5px; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #rvBg .rv-x { flex:0 0 auto; width:44px; height:44px; padding:0; border-radius:50%; border:1px solid #475569; background:#1e293b; color:#ffffff; font-size:24px; line-height:1; cursor:pointer; }
+  #rvBg .rv-stage { position:relative; flex:1 1 auto; min-height:0; overflow:hidden; background:#020617; display:flex; align-items:center; justify-content:center; touch-action:none; cursor:zoom-in; }
+  #rvBg .rv-stage.zoomed { cursor:grab; }
+  #rvBg .rv-img { max-width:100%; max-height:100%; display:block; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; transform-origin:center center; will-change:transform; }
+  #rvBg .rv-img.anim { transition:transform .22s cubic-bezier(.2,.8,.2,1); }
+  #rvBg .rv-msg { position:absolute; left:20px; right:20px; top:50%; transform:translateY(-50%); text-align:center; color:#e2e8f0; font-size:14.5px; line-height:1.5; pointer-events:none; }
+  #rvBg .rv-msg .rv-spin { display:block; width:30px; height:30px; margin:0 auto 10px; border-radius:50%; border:3px solid #334155; border-top-color:#5eead4; animation:rvSpin .8s linear infinite; }
+  @keyframes rvSpin { to { transform:rotate(360deg); } }
+  #rvBg .rv-nav { position:absolute; top:50%; transform:translateY(-50%); width:46px; height:46px; padding:0; border-radius:50%; border:1px solid #64748b;
+    background:rgba(15,23,42,.82); color:#ffffff; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:2; }
+  #rvBg .rv-nav svg { width:22px; height:22px; }
+  #rvBg .rv-nav[hidden] { display:none; }
+  #rvBg .rv-prev { left:12px; } #rvBg .rv-next { right:12px; }
+  #rvBg .rv-zl { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); padding:4px 10px; border-radius:999px; background:rgba(15,23,42,.85); color:#ffffff; font-size:12px; font-weight:700; pointer-events:none; opacity:0; transition:opacity .2s; }
+  #rvBg .rv-zl.on { opacity:1; }
+  #rvBg .rv-dots { display:flex; justify-content:center; gap:7px; padding:10px 0 0; flex:0 0 auto; }
+  #rvBg .rv-dots:empty { display:none; }
+  #rvBg .rv-dots i { width:8px; height:8px; border-radius:50%; background:#475569; }
+  #rvBg .rv-dots i.on { background:#5eead4; }
+  #rvBg .rv-bar { display:flex; gap:8px; padding:10px 12px 12px; justify-content:center; flex:0 0 auto; }
+  #rvBg .rv-bar button, #rvBg .rv-bar a { flex:1 1 0; max-width:190px; min-width:0; min-height:46px; margin:0; padding:0 10px; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    border-radius:11px; border:1px solid #475569; background:#1e293b; color:#ffffff; font:700 14px Inter,Arial,sans-serif; text-decoration:none; cursor:pointer; white-space:nowrap; }
+  #rvBg .rv-bar svg { width:18px; height:18px; flex:0 0 auto; }
+  #rvBg .rv-bar .rv-dl { background:#0F766E; border-color:#14b8a6; }
+  #rvBg .rv-bar button:disabled, #rvBg .rv-bar a.off { opacity:.45; pointer-events:none; }
+  #rvBg .rv-bar button:focus-visible, #rvBg .rv-bar a:focus-visible, #rvBg .rv-x:focus-visible, #rvBg .rv-nav:focus-visible { outline:2px solid #5eead4; outline-offset:2px; }
+  @media (max-width:640px) {
+    #rvBg { padding:0; align-items:stretch; }
+    #rvBg .rv-card { width:100%; height:100%; border-radius:0; border:0; }
+    html:not(.ui-classic) #rvBg .rv-card { height:calc(100% - 10px); margin-top:10px; border-radius:18px 18px 0 0; }
+    html:not(.ui-classic) #rvBg .rv-grip { display:block; }
+    #rvBg header { padding:8px 10px 10px 16px; }
+    #rvBg .rv-bar { padding:10px 10px calc(12px + env(safe-area-inset-bottom)); gap:6px; }
+    #rvBg .rv-bar button, #rvBg .rv-bar a { font-size:12.5px; flex-direction:column; gap:3px; min-height:56px; padding:4px 4px; }
+    #rvBg .rv-nav { width:42px; height:42px; }
+    #rvBg .rv-prev { left:8px; } #rvBg .rv-next { right:8px; }
+  }
+  html.dark .rv-badge { background:#0f2f2c !important; color:#99f6e4 !important; border-color:#2a7d73 !important; }
+  html.dark .rv-badge:hover { background:#134e48 !important; }
+  html.dark .rv-form { background:#0f2f2c !important; color:#ccfbf1 !important; border-color:#2a7d73 !important; }
+  html.dark .rv-form span svg { color:#5eead4 !important; }
+  html.dark #rvBg { background:rgba(0,0,0,.82) !important; }
+  html.dark #rvBg .rv-card { background:#0f172a !important; border-color:#334155 !important; color:#f8fafc !important; }
+  html.dark #rvBg header { border-color:#1e293b !important; }
+  html.dark #rvBg h3, html.dark #rvBg .rv-x, html.dark #rvBg .rv-nav, html.dark #rvBg .rv-bar button, html.dark #rvBg .rv-bar a, html.dark #rvBg .rv-zl { color:#ffffff !important; }
+  html.dark #rvBg .rv-sub { color:#cbd5e1 !important; }
+  html.dark #rvBg .rv-x, html.dark #rvBg .rv-bar button, html.dark #rvBg .rv-bar a { background:#1e293b !important; border-color:#475569 !important; }
+  html.dark #rvBg .rv-bar .rv-dl { background:#0F766E !important; border-color:#14b8a6 !important; }
+  html.dark #rvBg .rv-stage { background:#020617 !important; }
+  html.dark #rvBg .rv-msg { color:#e2e8f0 !important; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================
