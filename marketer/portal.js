@@ -7,7 +7,11 @@
   'use strict';
   var API = String(window.RD_API_URL || '').trim();
   var $ = function (id) { return document.getElementById(id); };
-  var TOKEN = '', KEY = '', D = null, BASE = 'https://rdbookingms.com/', LIM = { resorts: 10, sections: 8, photos: 12 };
+  var TOKEN = '', KEY = '', D = null, BASE = 'https://rdbookingms.com/', LIM = { resorts: 10, sections: 1, photos: 30, total: 30, batch: 3 };
+  // 2026-12-11 (update 63): one photo folder per resort, 30 photos at most, 3 per pick
+  var PH_DIR = 'Resort Gallery';
+  function phMax() { return (LIM && LIM.total) || 30; }
+  function phBatch() { return (LIM && LIM.batch) || 3; }
   var SUGGEST = ['Dining Area', 'Living Room', 'Pool Area', 'Bedrooms', 'Kitchen', 'Bathrooms', 'Outdoor Area', 'Amenities'];
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
   try { TOKEN = sessionStorage.getItem('rd_mk_tok') || ''; KEY = localStorage.getItem('rd_mk_key') || ''; } catch (e) {}
@@ -774,7 +778,10 @@
   /* ---------- resort editor ---------- */
   var ED = null, DIRTY = false;
   function edOpen(r) {
-    ED = r ? JSON.parse(JSON.stringify(r)) : { id: '', name: '', desc: '', loc: '', hi: '', guests: 0, beds: 0, amen: [], addr: '', map: '', rates: [], logo: null, sec: [{ n: 'Pool Area', p: [] }, { n: 'Bedrooms', p: [] }] };
+    ED = r ? JSON.parse(JSON.stringify(r)) : { id: '', name: '', desc: '', loc: '', hi: '', guests: 0, beds: 0, amen: [], addr: '', map: '', rates: [], logo: null, lm: 'b', sec: [] };
+    // update 63: every older section goes into the one folder, in order
+    var allP = []; (ED.sec || []).forEach(function (s) { (s && s.p || []).forEach(function (p) { allP.push(p); }); });
+    ED.sec = [{ n: PH_DIR, p: allP }]; ED.lm = /^[badn]$/.test(ED.lm || '') ? ED.lm : 'b'; lmSync();
     DIRTY = false;
     $('edT').textContent = r ? 'Edit resort' : 'Add a resort';
     $('eName').value = ED.name; $('eLoc').value = ED.loc || ''; $('eDesc').value = ED.desc || ''; msg('eMsg', '');
@@ -845,7 +852,22 @@
   $('eAm').addEventListener('click', function (e) { var b = e.target.closest('[data-amx]'); if (b) { ED.amen.splice(+b.getAttribute('data-amx'), 1); DIRTY = true; amRender(); } });
   $('eAmSug').addEventListener('click', function (e) { var b = e.target.closest('[data-ams]'); if (b) amAdd(b.getAttribute('data-ams')); });
   function edLogo() { $('eLogo').innerHTML = ED.logo ? img(ED.logo.t) : 'No logo'; fillImgs($('eLogo')); $('eLogoX').hidden = !ED.logo; }
+  function lmSync() { Array.prototype.forEach.call($('eLm').querySelectorAll('[data-lm]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-lm') === ED.lm)); b.tabIndex = b.getAttribute('data-lm') === ED.lm ? 0 : -1; }); }
+  $('eLm').addEventListener('click', function (e) { var b = e.target.closest('[data-lm]'); if (!b || !ED) return; ED.lm = b.getAttribute('data-lm'); DIRTY = true; lmSync(); });
+  $('eLm').addEventListener('keydown', function (e) { var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (!d || !ED) return; e.preventDefault(); var L = ['b', 'a', 'd', 'n'], i = (L.indexOf(ED.lm) + d + 4) % 4; ED.lm = L[i]; DIRTY = true; lmSync(); $('eLm').querySelector('[data-lm="' + ED.lm + '"]').focus(); });
+  function phMeter() {
+    var n = ED.sec[0].p.length, M = phMax();
+    $('ePhT').textContent = n + ' / ' + M + ' photos used'; $('ePhB').style.width = Math.min(100, n / M * 100) + '%';
+    $('ePhM').className = 'ph-meter' + (n >= M ? ' full' : n >= M - 5 ? ' near' : '');
+  }
   function edSecs() {
+    if (!ED.sec.length) ED.sec = [{ n: PH_DIR, p: [] }];
+    $('eSecN').textContent = ''; phMeter(); $('eChips').innerHTML = '';
+    $('eSecs').innerHTML = '<div class="fold1">\ud83d\udcc2 <b>' + PH_DIR + '</b><span>One folder for all of this resort\'s photos. Drag photos to change their order (on a phone, hold a photo or use its grip). The first photo is the cover.</span></div>' +
+      '<div class="thumbs" data-ts="0">' + thumbsHtml(0) + '</div>';
+    fillImgs($('eSecs'));
+  }
+  function edSecsOld() {
     var tot = 0; ED.sec.forEach(function (s) { tot += s.p.length; });
     $('eSecN').textContent = ED.sec.length + ' of ' + LIM.sections + ' · ' + tot + ' photo' + (tot === 1 ? '' : 's');
     $('eSecs').innerHTML = ED.sec.map(function (s, si) {
@@ -877,7 +899,8 @@
         (pi ? '' : ', cover') + '. Drag, or press the left and right arrows, to move it.">' + img(p.t) +
         '<span class="grip">' + GRIP + '</span><span class="num" aria-hidden="true">' + (pi + 1) + '</span>' +
         '<button class="tx" type="button" data-px="' + si + ':' + pi + '" aria-label="Remove photo ' + (pi + 1) + '">&times;</button></div>';
-    }).join('') + (s.p.length < LIM.photos ? '<label class="addph"><input type="file" accept="image/*" multiple data-pa="' + si + '">+ Add photos</label>' : '');
+    }).join('') + (s.p.length < phMax() ? '<label class="addph"><input type="file" accept="image/*" multiple data-pa="' + si + '">+ Add photos<small>Up to ' + Math.min(phBatch(), phMax() - s.p.length) + ' at a time \u00b7 ' + (phMax() - s.p.length) + ' left</small></label>'
+      : '<div class="addph off" aria-disabled="true">' + phMax() + ' / ' + phMax() + '<small>Limit reached. Remove a photo to add another.</small></div>');      // update 63
   }
   // redraws one section's photos; the others slide to their new places (FLIP)
   function thumbsRedraw(si, ghostAt, focusAt) {
@@ -958,9 +981,12 @@
   });
   $('eSecs').addEventListener('change', function (e) {
     var si = e.target.getAttribute('data-pa'); if (si === null) return;
-    var s = ED.sec[+si], files = e.target.files, room = LIM.photos - s.p.length;
-    if (files.length > room) toast('Only ' + room + ' more photo' + (room === 1 ? '' : 's') + ' fit in this section.');
-    uploadMany(files, room, function (p) { s.p.push(p); DIRTY = true; }).then(function (errs) { if (ED) edSecs(); msg('eMsg', errs.length ? errs.join(' ') : '', errs.length ? 'err' : ''); });
+    var s = ED.sec[+si], files = Array.prototype.slice.call(e.target.files || []), left = phMax() - s.p.length, room = Math.min(phBatch(), left), note = '';
+    e.target.value = '';
+    if (left <= 0) { msg('eMsg', 'This resort already has ' + phMax() + ' photos. Remove one to add another.', 'err'); return; }      // update 63
+    if (files.length > phBatch() && left >= phBatch()) note = 'You picked ' + files.length + ' photos. Only ' + phBatch() + ' can be added at a time, so the first ' + phBatch() + ' were added. Add the rest in the next batch.';
+    else if (files.length > room) note = 'Only ' + room + ' more photo' + (room === 1 ? '' : 's') + ' fit (' + phMax() + ' per resort). The other ' + (files.length - room) + ' were not added.';
+    uploadMany(files, room, function (p) { s.p.push(p); DIRTY = true; }).then(function (errs) { if (ED) edSecs(); msg('eMsg', errs.length ? errs.join(' ') : note, errs.length ? 'err' : note ? 'ok' : ''); });
   });
   $('eChips').addEventListener('click', function (e) {
     var b = e.target.closest('[data-add]'); if (!b || ED.sec.length >= LIM.sections) return;

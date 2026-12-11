@@ -284,11 +284,22 @@
   function notes(desc) {
     return String(desc || '').split(/\r?\n/).map(function (l) { return l.replace(/^\s*(?:\(?\d{1,2}[.)]|[-\u2022*\u2013\u2014\u25CF\u25AA])\s*/, '').trim(); }).filter(Boolean);
   }
+  /* 2026-12-11 (update 63): the description with the Marketer's marker: b bullet, a arrow, d dash, n none.
+   * Lines with text get the marker; an empty line stays an empty line (no marker); n = the text exactly as typed. */
+  function tipsHtml(r) {
+    var raw = String(r.desc || '').replace(/\r/g, '').replace(/^\s*\n+|\n+\s*$/g, ''), lm = /^[badn]$/.test(r.lm || '') ? r.lm : 'b';
+    if (lm === 'n') return '<p class="mk-p mk-plain">' + esc(raw) + '</p>';
+    var lines = raw.split('\n').map(function (l) { return l.replace(/^\s*(?:\(?\d{1,2}[.)]|[-\u2022*\u2013\u2014\u25CF\u25AA\u2192])\s*/, '').trim(); });
+    if (lines.filter(Boolean).length === 1) return '<p class="mk-p">' + esc(lines.filter(Boolean)[0]) + '</p>';
+    return '<ul class="mk-bul m-' + lm + '">' + lines.map(function (t) { return t ? '<li>' + esc(t) + '</li>' : '<li class="gap" aria-hidden="true"></li>'; }).join('') + '</ul>';
+  }
+  // every photo of the resort in one list (older pages had several sections), at most PH_MAX on the page
+  var PH_MAX = 30;
+  function allPhotos(r) { var L = []; (r.sec || []).forEach(function (s) { (s.p || []).forEach(function (p) { L.push(p); }); }); return L.slice(0, PH_MAX); }
   function resortHTML(r) {
-    var g = num(r.guests), b = num(r.beds), n = count(r), am = amen(r), f = firstPhoto(r), tips = notes(r.desc), secs = r.sec || [];
+    var g = num(r.guests), b = num(r.beds), n = count(r), am = amen(r), f = firstPhoto(r), tips = notes(r.desc), PH = allPhotos(r);
     var meta = [r.loc ? ICON.pin + esc(r.loc) : '', g ? ICON.users + 'Up to ' + g + ' guests' : '', b ? ICON.bed + plural(b, 'bedroom') : ''].filter(Boolean);
-    var cards = (tips.length ? '<section class="mk-card2"><h3>Things to Know</h3>' + (tips.length === 1 ? '<p class="mk-p">' + esc(tips[0]) + '</p>' :
-        '<ul class="mk-bul">' + tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>') + '</section>' : '') +
+    var cards = (tips.length ? '<section class="mk-card2"><h3>Things to Know</h3>' + tipsHtml(r) + '</section>' : '') +      // update 63
       (am.length || r.hi ? '<section class="mk-card2"><h3>Amenities &amp; Features</h3><ul class="mk-amen">' + (r.hi && am.map(function (x) { return x.toLowerCase(); }).indexOf(String(r.hi).toLowerCase()) < 0 ? [r.hi] : []).concat(am)
         .map(function (x) { return '<li>' + ICON.check + esc(x) + '</li>'; }).join('') + '</ul></section>' : '');
     return '<a class="mk-back" href="#" data-back><span aria-hidden="true">&larr;</span> Back to All Resorts</a>' +
@@ -297,17 +308,10 @@
         '<div class="mk-rbtns">' + (rates(r).length ? '<button class="mk-seer" type="button" data-rates>' + ICON.tag + 'See Rates</button>' : '') +
         (hasContact() ? '<button class="mk-inq" type="button" data-inq>Inquire About This Resort <b aria-hidden="true">&rarr;</b></button>' : '') + '</div></div>' +
       (cards ? '<div class="mk-two' + (tips.length && (am.length || r.hi) ? '' : ' one') + '">' + cards + '</div>' : '') +
-      (secs.length ? '<div class="mk-photos"><div class="mk-ph-head"><h3>Photo Gallery</h3><span>' + plural(n, 'photo') + '</span></div>' +
-        (secs.length > 1 ? '<div class="mk-tabs" role="tablist" aria-label="Photo sections"><button type="button" role="tab" data-jump="-1" class="on" aria-selected="true">All Photos (' + n + ')</button>' +
-          secs.map(function (s, si) { return '<button type="button" role="tab" data-jump="' + si + '" aria-selected="false">' + esc(s.n) + ' (' + s.p.length + ')</button>'; }).join('') + '</div>' : '') +
-        secs.map(function (s, si) {
-          return '<section class="mk-sec" data-sec="' + si + '"><h3>' + esc(s.n) + ' <small>' + plural(s.p.length, 'photo') + '</small></h3><div class="mk-car">' +
-            '<div class="mk-track" data-s="' + si + '">' + s.p.map(function (p, pi) {
-              return '<button class="mk-slide" type="button" data-s="' + si + '" data-i="' + pi + '" aria-label="' + esc(s.n) + ', photo ' + (pi + 1) + ' of ' + s.p.length + ', tap to enlarge">' + imgTag(p[0], '', '', p[1]) +
-                '<span class="mk-idx">' + (pi + 1) + '/' + s.p.length + '</span><span class="mk-zoom">' + ICON.zoom + 'Tap to enlarge</span></button>'; }).join('') + '</div>' +
-            (s.p.length > 1 ? '<button class="mk-arr l" type="button" data-arr="-1" aria-label="Previous photo">&lsaquo;</button><button class="mk-arr r" type="button" data-arr="1" aria-label="Next photo">&rsaquo;</button>' : '') +
-            '</div>' + (s.p.length > 1 ? '<div class="mk-dots">' + s.p.map(function (x, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</div>' : '') + '</section>';
-        }).join('') + '</div>' : '<div class="mk-empty">Photos are coming soon.</div>') +
+      (PH.length ? '<div class="mk-photos"><div class="mk-ph-head"><h3>Photo Gallery</h3><span>' + plural(PH.length, 'photo') + '</span></div>' +      // update 63: 5 x 6 grid
+        '<div class="mk-pgrid">' + PH.map(function (p, i) {
+          return '<button class="mk-gp" type="button" data-gi="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' + PH.length + ', tap to enlarge">' + imgTag(p[0], '') + '</button>'; }).join('') +
+        '</div></div>' : '<div class="mk-empty">Photos are coming soon.</div>') +
       (hasContact() ? '<div class="mk-ask" id="mkAsk"><div><b>Interested in ' + esc(r.name) + '?</b><span>Message ' + esc(D.name) + ' for rates and details.</span></div><nav class="mk-ct">' + contacts(D.contacts || {}, r.name) + '</nav></div>' : '');
   }
   /* ---------- update 73: resort address with Maps, and rates ---------- */
@@ -436,7 +440,7 @@
     if (t.closest('[data-back]')) { e.preventDefault(); if (history.length > 1 && location.hash) history.back(); else location.hash = ''; return; }
     var a = t.closest('[data-arr]');
     if (a) { var tr = a.parentNode.querySelector('.mk-track'), w = tr.firstElementChild.getBoundingClientRect().width + 10; tr.scrollBy({ left: w * Number(a.getAttribute('data-arr')), behavior: 'smooth' }); return; }
-    var s = t.closest('.mk-slide'); if (s && CUR) lbOpen(CUR.sec[+s.getAttribute('data-s')], +s.getAttribute('data-i'));
+    var gp = t.closest('[data-gi]'); if (gp && CUR) lbOpen({ n: CUR.name, p: allPhotos(CUR) }, +gp.getAttribute('data-gi'));      // update 63
   });
   root.addEventListener('input', function (e) { if (e.target && e.target.id === 'mkQ') { Q = e.target.value.trim(); list(); } });
   window.addEventListener('hashchange', function () { if (D) { lbClose(); shClose(); rvClose(); route(); } });
@@ -445,25 +449,38 @@
   /* ---------- full-screen photo with pinch-to-zoom ---------- */
   var LB = document.createElement('div'), SEC = null, IDX = 0, Z = { s: 1, x: 0, y: 0 };
   LB.className = 'mk-lb'; LB.hidden = true; LB.setAttribute('role', 'dialog'); LB.setAttribute('aria-modal', 'true'); LB.setAttribute('aria-label', 'Photo');
-  LB.innerHTML = '<div class="mk-lb-top"><span id="mkLbN"></span><button type="button" id="mkLbX" aria-label="Close">&times;</button></div>' +
+  LB.innerHTML = '<div class="mk-lb-top"><span id="mkLbN"></span><div class="mk-lb-strip" id="mkLbStr" aria-label="Previous and next photos"></div><button type="button" id="mkLbX" aria-label="Close">&times;</button></div>' +
     '<div class="mk-lb-stage" id="mkLbS"><img id="mkLbI" alt=""><button class="mk-lb-nav l" type="button" id="mkLbP" aria-label="Previous photo">&lsaquo;</button><button class="mk-lb-nav r" type="button" id="mkLbNx" aria-label="Next photo">&rsaquo;</button></div>' +
-    '<div class="mk-lb-cap">Pinch or double-tap to zoom</div>';
+    '<div class="mk-lb-cap">Swipe or use \u2039 \u203a \u00b7 pinch or double-tap to zoom</div><div class="mk-lb-wrap" id="mkLbW" aria-live="polite"></div>';
   document.body.appendChild(LB);
   var $ = function (id) { return document.getElementById(id); }, IMG = $('mkLbI'), STAGE = $('mkLbS');
   function apply() { IMG.style.transform = 'translate(' + Z.x + 'px,' + Z.y + 'px) scale(' + Z.s + ')'; }
   function reset() { Z = { s: 1, x: 0, y: 0 }; IMG.style.transformOrigin = '50% 50%'; IMG.style.transform = ''; }
   function lbShow() {
     var p = SEC.p[IDX]; reset();
-    $('mkLbN').textContent = SEC.n + ' · ' + (IDX + 1) + ' / ' + SEC.p.length;
     IMG.src = PICS[p[0]] || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
     want(p[0], function (d) { if (SEC && SEC.p[IDX] === p && !PICS[p[1]]) IMG.src = d; });
     want(p[1], function (d) { if (SEC && SEC.p[IDX] === p) IMG.src = d; });
-    var n = SEC.p[IDX + 1]; if (n) want(n[1], function () {});
-    $('mkLbP').hidden = IDX === 0; $('mkLbNx').hidden = IDX >= SEC.p.length - 1;
+    var L = SEC.p.length, pi = (IDX - 1 + L) % L, ni = (IDX + 1) % L;
+    want(SEC.p[ni][1], function () {});
+    $('mkLbP').hidden = $('mkLbNx').hidden = L < 2;      // update 63: it loops, so both stay
+    $('mkLbN').textContent = (IDX + 1) + ' / ' + L;
+    var st = $('mkLbStr');
+    st.innerHTML = L < 2 ? '' : [[pi, 'p', 'Previous photo, '], [IDX, 'c', 'This photo, '], [ni, 'n', 'Next photo, ']].map(function (x) {
+      return '<button type="button" class="' + x[1] + '"' + (x[1] === 'c' ? ' aria-current="true"' : ' data-lj="' + x[0] + '"') + ' aria-label="' + x[2] + (x[0] + 1) + ' of ' + L + '"><img alt="" src="' + (PICS[SEC.p[x[0]][0]] || BLANK) + '" data-sid="' + esc(SEC.p[x[0]][0]) + '"></button>';
+    }).join('');
+    Array.prototype.forEach.call(st.querySelectorAll('img[data-sid]'), function (im) { var id = im.getAttribute('data-sid'); if (!PICS[id]) want(id, function (d) { im.src = d; }); });
   }
   function lbOpen(sec, i) { SEC = sec; IDX = i; LB.hidden = false; document.body.style.overflow = 'hidden'; lbShow(); $('mkLbX').focus(); }
   function lbClose() { if (LB.hidden) return; LB.hidden = true; document.body.style.overflow = ''; SEC = null; }
-  function go(d) { if (!SEC) return; var j = IDX + d; if (j < 0 || j >= SEC.p.length) return; IDX = j; lbShow(); }
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', wrapT = 0;
+  function go(d) {      // update 63: past the last photo is the first one, before the first is the last
+    if (!SEC || SEC.p.length < 2) return;
+    var L = SEC.p.length, j = IDX + d, note = j >= L ? 'Back to the first photo' : j < 0 ? 'Jumped to the last photo' : '';
+    IDX = (j % L + L) % L; lbShow();
+    var w = $('mkLbW'); if (note) { w.textContent = note; w.classList.add('on'); clearTimeout(wrapT); wrapT = setTimeout(function () { w.classList.remove('on'); }, 1400); }
+  }
+  $('mkLbStr').addEventListener('click', function (e) { var b = e.target.closest('[data-lj]'); if (!b || !SEC) return; var j = +b.getAttribute('data-lj'); go(j === (IDX + 1) % SEC.p.length ? 1 : -1); });
   $('mkLbX').onclick = lbClose; $('mkLbP').onclick = function () { go(-1); }; $('mkLbNx').onclick = function () { go(1); };
   document.addEventListener('keydown', function (e) {
     if (LB.hidden) return;

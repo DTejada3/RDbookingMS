@@ -341,3 +341,28 @@ html.dark .mk-rv-ok { background:#064E3B; border-color:#047857; color:#D1FAE5; }
 .mk-num svg { width:20px; height:20px; color:var(--p); } .mk-num:hover { border-color:var(--p); background:var(--pl); }
 .mk-ct button { font-family:inherit; font-size:14px; font-weight:600; line-height:1; cursor:pointer; }
 @media (max-width:700px) { .mk-rbtns { width:100%; } .mk-rcard { flex-wrap:wrap; } }
+
+/* 2026-12-11 (update 63): Things to Know markers, the 5 x 6 photo grid, the viewer's top strip and loop */
+.mk-bul.m-a li::before, .mk-bul.m-d li::before { width:auto; height:auto; border-radius:0; background:none; top:0; left:1px; color:var(--p); font-weight:800; }
+.mk-bul.m-a li::before { content:"\2192"; }
+.mk-bul.m-d li::before { content:"\2013"; }
+.mk-bul li.gap { height:.9em; padding:0; margin:0; }
+.mk-bul li.gap::before { content:none; display:none; }
+.mk-plain { white-space:pre-line; overflow-wrap:anywhere; }
+.mk-bul li { white-space:pre-line; overflow-wrap:anywhere; }
+.mk-pgrid { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; }
+.mk-gp { position:relative; aspect-ratio:1; border:0; padding:0; border-radius:12px; overflow:hidden; cursor:zoom-in; background:var(--line); }
+.mk-gp img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .25s; }
+.mk-gp:hover img { transform:scale(1.05); }
+.mk-gp:focus-visible { outline:3px solid var(--p); outline-offset:2px; }
+@media (max-width:640px) { .mk-pgrid { grid-template-columns:repeat(3, 1fr); gap:5px; } .mk-gp { border-radius:9px; } }
+.mk-lb-top { gap:10px; }
+.mk-lb-top #mkLbN { min-width:64px; font-weight:600; }
+.mk-lb-strip { flex:1; display:flex; justify-content:center; align-items:center; gap:8px; min-width:0; }
+.mk-lb-strip button { border:0; padding:0; background:none; border-radius:8px; overflow:hidden; cursor:pointer; flex:0 0 auto; }
+.mk-lb-strip img { display:block; width:54px; height:40px; object-fit:cover; opacity:.55; transition:opacity .15s; }
+.mk-lb-strip button:hover img { opacity:.9; }
+.mk-lb-strip .c { box-shadow:0 0 0 2px #fff, 0 0 0 4px #0F766E; cursor:default; }
+.mk-lb-strip .c img { width:70px; height:52px; opacity:1; }
+.mk-lb-wrap { position:fixed; top:78px; left:50%; transform:translateX(-50%); background:rgba(15,118,110,.94); color:#fff; padding:6px 14px; border-radius:999px; font-size:13px; font-weight:600; opacity:0; transition:opacity .2s; pointer-events:none; z-index:3; }
+.mk-lb-wrap.on { opacity:1; }
