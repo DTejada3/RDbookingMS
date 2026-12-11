@@ -7,10 +7,21 @@
   'use strict';
   var API = String(window.RD_API_URL || '').trim();
   var $ = function (id) { return document.getElementById(id); };
-  var TOKEN = '', KEY = '', D = null, BASE = 'https://rdbookingms.com/', LIM = { resorts: 10, sections: 1, photos: 30, total: 30, batch: 3 };
+  var TOKEN = '', KEY = '', D = null, BASE = 'https://rdbookingms.com/', LIM = { resorts: 10, sections: 1, photos: 50, total: 50, batch: 3 };      // Code 64: 50 photos (the server says)
   // 2026-12-11 (update 63): one photo folder per resort, 30 photos at most, 3 per pick
   var PH_DIR = 'Resort Gallery';
-  function phMax() { return (LIM && LIM.total) || 30; }
+  /* 2026-12-11 (Code 64): the phone keyboard never opens by itself. TOUCH = a touch screen (no fine pointer); fx(el) focuses
+   * a text box only on a computer, else scrolls to it and outlines it for a moment; noKb() leaves a text box (view or pop-up change). */
+  var TOUCH = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
+  function isTxt(el) { return !!el && (/^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range|color)$/i.test(el.type || ''))); }
+  function fx(el, sel) {
+    if (!el) return;
+    if (!TOUCH || !isTxt(el)) { el.focus(); if (sel && el.select) el.select(); return; }
+    noKb(); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { el.scrollIntoView(); }
+    el.classList.remove('tap-me'); void el.offsetWidth; el.classList.add('tap-me'); setTimeout(function () { el.classList.remove('tap-me'); }, 2200);
+  }
+  function noKb() { var a = document.activeElement; if (isTxt(a)) a.blur(); }
+  function phMax() { return (LIM && LIM.total) || 50; }
   function phBatch() { return (LIM && LIM.batch) || 3; }
   var SUGGEST = ['Dining Area', 'Living Room', 'Pool Area', 'Bedrooms', 'Kitchen', 'Bathrooms', 'Outdoor Area', 'Amenities'];
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
@@ -195,7 +206,7 @@
   });
   $('qOther').onclick = function () {
     ls('rd_mk_me', null); ls('rd_mk_key', null); KEY = ''; $('siKey').value = ''; $('siPin').value = '';
-    formShow(); msg('siMsg', ''); $('siKey').focus();
+    formShow(); msg('siMsg', ''); fx($('siKey'));
   };
   $('btnOut').onclick = function () { signOut(''); };
 
@@ -286,7 +297,7 @@
   var TABS = ['prof', 'res', 'sub', 'set'];
   function tab(t, focus) {
     if (TABS.indexOf(t) < 0) t = 'res';
-    ls('rd_mk_tab', t);
+    ls('rd_mk_tab', t); noKb();
     TABS.forEach(function (x) { var b = $('tb_' + x), on = x === t; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; $('pn_' + x).hidden = !on; });
     if (focus) $('tb_' + t).focus();
     window.scrollTo(0, 0);
@@ -323,10 +334,10 @@
   // Security & Settings: change the 6-digit PIN (Booking App changePin; it turns biometric login off)
   $('pnGo').onclick = function () {
     var o = $('pnOld').value.trim(), n = $('pnNew').value.trim(), n2 = $('pnNew2').value.trim();
-    if (!/^\d{6}$/.test(o)) { msg('pnMsg', 'Enter your current 6-digit PIN.', 'err'); $('pnOld').focus(); return; }
-    if (!/^\d{6}$/.test(n)) { msg('pnMsg', 'The new PIN must be exactly 6 digits.', 'err'); $('pnNew').focus(); return; }
-    if (n !== n2) { msg('pnMsg', 'The two new PINs do not match.', 'err'); $('pnNew2').focus(); return; }
-    if (n === o) { msg('pnMsg', 'The new PIN is the same as the current one.', 'err'); $('pnNew').focus(); return; }
+    if (!/^\d{6}$/.test(o)) { msg('pnMsg', 'Enter your current 6-digit PIN.', 'err'); fx($('pnOld')); return; }
+    if (!/^\d{6}$/.test(n)) { msg('pnMsg', 'The new PIN must be exactly 6 digits.', 'err'); fx($('pnNew')); return; }
+    if (n !== n2) { msg('pnMsg', 'The two new PINs do not match.', 'err'); fx($('pnNew2')); return; }
+    if (n === o) { msg('pnMsg', 'The new PIN is the same as the current one.', 'err'); fx($('pnNew')); return; }
     $('pnGo').disabled = true; msg('pnMsg', 'Changing your PIN...');
     api('changePin', [o, n, KEY]).then(function (r) {
       if (!r || !r.ok) throw new Error((r && r.message) || 'Your PIN was not changed.');
@@ -462,7 +473,7 @@
   var TPL_DEF = ["Please fill out this information:","------------------------------","Resort:","Name:","Contact #:","Address:","Date:","Time In-Out:","# of pax:","DP:","Bank:","Balance:"].join('\n');
   function tplCount() { $('pTplN').textContent = $('pTpl').value.length + ' / 1000'; }
   $('pTpl').addEventListener('input', tplCount);
-  $('pTplReset').onclick = function () { $('pTpl').value = TPL_DEF; tplCount(); $('pTpl').focus(); };
+  $('pTplReset').onclick = function () { $('pTpl').value = TPL_DEF; tplCount(); fx($('pTpl')); };
   function fillProfile() {
     var P = D.profile; PHOTO = P.photo || null;
     $('pName').value = P.name || ''; $('pSlug').value = P.slug || ''; $('pBio').value = P.bio || ''; $('pArea').value = P.area || ''; $('pFb').value = P.fb || '';
@@ -506,7 +517,7 @@
   function xphBtn() { $('pXphAdd').hidden = $('pXph').children.length >= XPH_MAX; }
   function xphFill(list) { $('pXph').innerHTML = ''; (list || []).slice(0, XPH_MAX).forEach(function (v) { xphRow(v); }); xphBtn(); }
   function xphGet() { return Array.prototype.map.call($('pXph').querySelectorAll('input'), function (i) { return i.value.trim(); }).filter(Boolean); }
-  $('pXphAdd').onclick = function () { xphRow('').querySelector('input').focus(); };
+  $('pXphAdd').onclick = function () { fx(xphRow('').querySelector('input')); };
 
   /* ---------- update 73: Public Link Preview Card (its own save: mkSaveCard) ----------
    * A 1200 x 630 JPEG framed with the crop tool. Only "Save Preview Card" changes it, so profile and resort saves never
@@ -518,43 +529,64 @@
    * update 60: OV = the "Overlay Profile Picture in Center" switch (OV0 = as saved: a card that is its own banner has no
    * overlay). COMP.same = the saved banner as it is (switch turned off on a saved card: nothing to upload). */
   var CARD = null, CBASE = null, NEWB = null, COMP = null, CARD_DIRTY = false, OV = true, OV0 = true, REDO = 0;
+  /* 2026-12-11 (Code 64): POS = where the profile photo sits {x, y} (its center, 0-1 of the card; POS0 = as saved, profile.cardPos);
+   * it is dragged on the card (cardEdit) and sent with mkSaveCard. CBUSY: while the card is drawn, uploaded or saved, the overlay
+   * switch, Center and dragging are locked (cardLock). */
+  var POS = { x: 0.5, y: 0.5 }, POS0 = { x: 0.5, y: 0.5 }, CBUSY = 0, PRX = 164 / 1200, PRY = 164 / 630;
+  function posFix(p) { p = p || {}; var x = +p.x, y = +p.y; return { x: Math.min(1 - PRX, Math.max(PRX, isFinite(x) ? x : 0.5)), y: Math.min(1 - PRY, Math.max(PRY, isFinite(y) ? y : 0.5)) }; }
+  function posSame(a, b) { return Math.abs(a.x - b.x) < 0.001 && Math.abs(a.y - b.y) < 0.001; }
+  function posOut(p) { return { x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 }; }
+  function cardLock(on, text) {
+    CBUSY = Math.max(0, CBUSY + (on ? 1 : -1)); var b = CBUSY > 0;
+    $('cardOv').disabled = b; $('cardOvW').classList.toggle('lock', b); $('cardOvW').setAttribute('aria-busy', b ? 'true' : 'false');
+    $('cardCtr').disabled = b || posSame(POS, { x: 0.5, y: 0.5 }); $('cardImg').classList.toggle('busy', b);
+    $('cardOvSt').hidden = !b; if (b) $('cardOvSt').textContent = text || 'Working on your card...';
+  }
   function cardFill() {
     var P = (D && D.profile) || {}; CARD = P.card || null; CBASE = P.cardBase || P.card || null; NEWB = null; COMP = null; CARD_DIRTY = false;
     OV0 = CARD ? !!(P.cardBase && P.cardBase.f !== CARD.f) : true; OV = OV0; $('cardOv').checked = OV;
+    POS0 = posFix(P.cardPos); POS = { x: POS0.x, y: POS0.y };
     cardDraw();
   }
   function cardRedo() {      // update 60: the card drawn again for the switch and the banner (shown at once, saved with Save Preview Card)
     var src = NEWB ? Promise.resolve(NEWB.full) : CBASE ? picData(CBASE.f) : null, seq = ++REDO, on = OV && !!PHOTO;
     if (!src) { cardDraw(); return; }
-    if (!NEWB && on === OV0) { COMP = null; CARD_DIRTY = false; cardDraw(); return; }      // back to the saved card
-    $('cardSave').disabled = true;
-    src.then(function (s) { return (on ? composeFrom(s, PHOTO.f) : Promise.resolve(null)).then(function (m) { return m || NEWB || { full: s, same: true }; }); })
-      .then(function (m) { if (seq !== REDO) return; COMP = m; CARD_DIRTY = true; $('cardLive').hidden = true; cardDraw(); },
-        function (e) { if (seq !== REDO) return; cardDraw(); msg('cardMsg', e.message, 'err'); });
+    if (!NEWB && on === OV0 && (!on || posSame(POS, POS0))) { COMP = null; CARD_DIRTY = false; cardDraw(); return; }      // back to the saved card
+    $('cardSave').disabled = true; cardLock(true, 'Drawing your card...');
+    var pos = { x: POS.x, y: POS.y };
+    src.then(function (s) { return (on ? composeFrom(s, PHOTO.f, pos) : Promise.resolve(null)).then(function (m) { return m || NEWB || { full: s, same: true }; }); })
+      .then(function (m) { cardLock(false); if (seq !== REDO) return; COMP = m; CARD_DIRTY = true; $('cardLive').hidden = true; cardDraw(); },
+        function (e) { cardLock(false); if (seq !== REDO) return; cardDraw(); msg('cardMsg', e.message, 'err'); });
   }
-  $('cardOv').addEventListener('change', function () { OV = this.checked; msg('cardMsg', ''); cardRedo(); });
+  $('cardOv').addEventListener('change', function () { if (CBUSY) { this.checked = OV; return; } OV = this.checked; msg('cardMsg', ''); cardRedo(); });
   function cardDraw() {
     var P = (D && D.profile) || {}, box = $('cardImg'), n = D && D.resorts ? D.resorts.length : 0;
     $('cardTitle').textContent = ($('pName').value.trim() || P.name || 'Your name') + ' \u00b7 Resorts';
     $('cardDesc').textContent = 'Resort Marketer \u00b7 ' + n + ' resort' + (n === 1 ? '' : 's');
     box.className = 'lp-img';
-    if (COMP) box.innerHTML = '<img alt="" src="' + COMP.full + '">';
+    var bsrc = OV && PHOTO ? (NEWB ? NEWB.full : CBASE ? null : '') : '';      // Code 64: the banner with a draggable photo on top
+    if (bsrc !== '') { box.className = 'lp-img ovedit'; box.innerHTML = (bsrc ? '<img alt="" src="' + bsrc + '">' : img(CBASE.f)) +
+      '<span class="ovh" id="cardOvH" role="slider" tabindex="0" aria-label="Profile photo position on the card. Drag it, or use the arrow keys." aria-valuetext="' + posText() + '" style="left:' + POS.x * 100 + '%;top:' + POS.y * 100 + '%">' + img(PHOTO.t) + '</span>' +
+      '<span class="ovhint">Drag the photo to place it</span>'; }
+    else if (COMP) box.innerHTML = '<img alt="" src="' + COMP.full + '">';
     else if (CARD) box.innerHTML = img(CARD.f);
     else if (PHOTO) { box.className = 'lp-img round'; box.innerHTML = img(PHOTO.t); }
     else box.textContent = initials(P.name || '');
     fillImgs(box);
     $('cardX').hidden = !(CARD || COMP); $('cardSave').disabled = !CARD_DIRTY;
-    $('cardOvW').hidden = !PHOTO; $('cardOvNo').hidden = !!PHOTO || !(CARD || COMP);      // update 60: the switch only with a profile photo
+    $('cardOvW').hidden = !PHOTO; $('cardOvNo').hidden = !!PHOTO || !(CARD || COMP);
+    $('cardCtrW').hidden = !(OV && PHOTO && (NEWB || CBASE)); $('cardCtr').disabled = !!CBUSY || posSame(POS, { x: 0.5, y: 0.5 });      // update 60: the switch only with a profile photo
     $('cardSt').textContent = CARD_DIRTY ? 'Not saved yet. Press Save Preview Card.' : CARD ? 'Your preview card is saved.' : PHOTO ? 'No preview card saved: your profile photo is used.' : 'No preview card or profile photo yet: the first photo of your resorts is used.';
   }
   function picData(id) { return new Promise(function (ok, no) { var t = setTimeout(function () { no(new Error('A picture could not be loaded. Please try again.')); }, 20000); want(id, function (d) { clearTimeout(t); ok(d); }); }); }
   function loadImg(src) { return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { no(new Error('A picture could not be read.')); }; i.src = src; }); }
-  function compose(bg, pic) {      // -> {full: 1200 x 630 JPEG, thumb: 600 x 315}
+  function posText() { var h = POS.x < 0.4 ? 'left' : POS.x > 0.6 ? 'right' : 'center', v = POS.y < 0.43 ? 'top' : POS.y > 0.57 ? 'bottom' : 'middle'; return v === 'middle' && h === 'center' ? 'Center' : v + ' ' + h; }
+  function compose(bg, pic, pos) {      // -> {full: 1200 x 630 JPEG, thumb: 600 x 315}; Code 64: pos = where the photo's center goes
     var c = document.createElement('canvas'); c.width = 1200; c.height = 630; var x = c.getContext('2d');
     var s = Math.max(1200 / bg.width, 630 / bg.height), w = bg.width * s, h = bg.height * s;
     x.drawImage(bg, (1200 - w) / 2, (630 - h) / 2, w, h);
     if (pic) {
-      var cx = 600, cy = 315, R = 150;
+      var pp = posFix(pos), cx = Math.round(pp.x * 1200), cy = Math.round(pp.y * 630), R = 150;
       x.save(); x.shadowColor = 'rgba(15,23,42,.45)'; x.shadowBlur = 30; x.shadowOffsetY = 10;
       x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, R + 14, 0, Math.PI * 2); x.fill(); x.restore();      // white ring with a soft shadow
       x.fillStyle = '#0F766E'; x.beginPath(); x.arc(cx, cy, R + 7, 0, Math.PI * 2); x.fill();      // teal ring
@@ -564,14 +596,14 @@
     var t = document.createElement('canvas'); t.width = 600; t.height = 315; t.getContext('2d').drawImage(c, 0, 0, 600, 315);
     return { full: c.toDataURL('image/jpeg', 0.88), thumb: t.toDataURL('image/jpeg', 0.8) };
   }
-  function composeFrom(bannerSrc, photoId) {      // null when there is no profile photo (the banner is used as it is)
+  function composeFrom(bannerSrc, photoId, pos) {      // null when there is no profile photo (the banner is used as it is)
     if (!photoId) return Promise.resolve(null);
-    return Promise.all([loadImg(bannerSrc), picData(photoId).then(loadImg)]).then(function (a) { return compose(a[0], a[1]); });
+    return Promise.all([loadImg(bannerSrc), picData(photoId).then(loadImg)]).then(function (a) { return compose(a[0], a[1], pos); });
   }
   function up(p) { return api('mkUpload', [TOKEN, p.full, p.thumb]).then(function (r) { if (!r.ok) throw new Error(r.message); PICS[r.f] = p.full; PICS[r.t] = p.thumb; return { f: r.f, t: r.t }; }); }
-  function cardPut(card, base, label) {
+  function cardPut(card, base, label, pos) {
     busy(label || 'Saving your preview card...');
-    return api('mkSaveCard', [TOKEN, card, base]).then(function (r) { busy(''); if (!r.ok) throw new Error(r.message); D = r.data; cardFill(); cardLive(r.kick); return r; });
+    return api('mkSaveCard', [TOKEN, card, base, pos === undefined ? null : pos]).then(function (r) { busy(''); if (!r.ok) throw new Error(r.message); D = r.data; cardFill(); cardLive(r.kick); return r; });
   }
   function cardLive(kick) {      // the link as it will look, with Refresh Facebook preview and Copy share link
     var P = (D && D.profile) || {}, box = $('cardLiveImg');
@@ -585,6 +617,31 @@
     $('cardLive').hidden = false;
   }
   $('cardCopy').onclick = function () { copyLink(); };
+  (function () {      // Code 64: drag the profile photo on the card (mouse, touch, pen) or move it with the arrow keys; dropping redraws the card
+    var box = $('cardImg'), DG = null;
+    function place(h) { h.style.left = POS.x * 100 + '%'; h.style.top = POS.y * 100 + '%'; h.setAttribute('aria-valuetext', posText()); }
+    function done() { $('cardCtr').disabled = posSame(POS, { x: 0.5, y: 0.5 }); cardRedo(); }
+    box.addEventListener('pointerdown', function (e) {
+      var h = e.target.closest('.ovh'); if (!h || CBUSY || e.button > 0) return;
+      e.preventDefault(); var b = box.getBoundingClientRect();
+      DG = { h: h, id: e.pointerId, dx: e.clientX - (b.left + POS.x * b.width), dy: e.clientY - (b.top + POS.y * b.height), moved: false };
+      try { h.setPointerCapture(e.pointerId); } catch (x) {} h.classList.add('drag'); box.classList.add('moved');
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (!DG || e.pointerId !== DG.id) return;
+      var b = box.getBoundingClientRect(); POS = posFix({ x: (e.clientX - DG.dx - b.left) / b.width, y: (e.clientY - DG.dy - b.top) / b.height }); DG.moved = true; place(DG.h);
+    });
+    function up(e) { if (!DG || (e && e.pointerId !== DG.id)) return; var m = DG.moved; DG.h.classList.remove('drag'); DG = null; if (m) done(); }
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    var kt = null;
+    box.addEventListener('keydown', function (e) {
+      var h = e.target.closest('.ovh'); if (!h || CBUSY) return;
+      var st = e.shiftKey ? 0.05 : 0.01, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st * 1200 / 630], ArrowDown: [0, st * 1200 / 630] }[e.key];
+      if (!mv) return; e.preventDefault(); POS = posFix({ x: POS.x + mv[0], y: POS.y + mv[1] }); place(h);
+      clearTimeout(kt); kt = setTimeout(done, 450);
+    });
+    $('cardCtr').onclick = function () { if (CBUSY) return; POS = { x: 0.5, y: 0.5 }; var h = $('cardOvH'); if (h) place(h); done(); };
+  })();
   $('cardIn').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
     msg('cardMsg', '');
@@ -597,19 +654,21 @@
   $('cardX').onclick = function () { CARD = null; CBASE = null; NEWB = null; COMP = null; CARD_DIRTY = true; $('cardLive').hidden = true; cardDraw(); };
   $('cardSave').onclick = function () {
     msg('cardMsg', '');
-    var fail = function (e) { busy(''); msg('cardMsg', 'Could not save: ' + e.message, 'err'); };
-    if (!COMP) { cardPut(null, null).then(function () { msg('cardMsg', 'Preview card removed. Your profile photo is used.', 'ok'); toast('Preview card removed'); }, fail); return; }
+    if (CBUSY) return;
+    var fail = function (e) { busy(''); cardLock(false); msg('cardMsg', 'Could not save: ' + e.message, 'err'); };
+    cardLock(true, 'Saving your preview card...');
+    if (!COMP) { cardPut(null, null).then(function () { cardLock(false); msg('cardMsg', 'Preview card removed. Your profile photo is used.', 'ok'); toast('Preview card removed'); }, fail); return; }
     busy('Uploading your preview card...');
     (NEWB ? up(NEWB) : Promise.resolve(CBASE)).then(function (b) { return COMP === NEWB || COMP.same ? [b, b] : up(COMP).then(function (m) { return [m, b]; }); })      // update 60: a saved banner is not uploaded again
-      .then(function (a) { return cardPut(a[0], a[1]); })
-      .then(function () { msg('cardMsg', 'Preview card saved.', 'ok'); toast('Preview card saved'); }, fail);
+      .then(function (a) { return cardPut(a[0], a[1], undefined, COMP.same || COMP === NEWB ? null : posOut(POS)); })
+      .then(function () { cardLock(false); msg('cardMsg', 'Preview card saved.', 'ok'); toast('Preview card saved'); }, fail);
   };
   function cardRegen(kick) {      // a new (or no) profile photo: the card is drawn again from the saved banner
     var b = CBASE; if (!b || !OV0) return;      // update 60: not when the overlay is switched off
-    var make = PHOTO ? picData(b.f).then(function (src) { return composeFrom(src, PHOTO.f); }) : Promise.resolve(null);
-    busy('Updating your preview card...');
-    make.then(function (m) { return m ? up(m) : b; }).then(function (card) { return cardPut(card, b, 'Updating your preview card...'); })
-      .then(function () { toast('Preview card updated'); }, function (e) { busy(''); cardLive(kick); msg('cardMsg', 'Your preview card could not be updated: ' + e.message, 'err'); });
+    var make = PHOTO ? picData(b.f).then(function (src) { return composeFrom(src, PHOTO.f, POS0); }) : Promise.resolve(null);
+    busy('Updating your preview card...'); cardLock(true, 'Updating your preview card...');
+    make.then(function (m) { return m ? up(m) : b; }).then(function (card) { return cardPut(card, b, 'Updating your preview card...', PHOTO ? posOut(POS0) : null); })
+      .then(function () { cardLock(false); toast('Preview card updated'); }, function (e) { busy(''); cardLock(false); cardLive(kick); msg('cardMsg', 'Your preview card could not be updated: ' + e.message, 'err'); });
   }
   $('pName').addEventListener('input', function () { if (D) cardDraw(); });
   function pageUrl(s) { return BASE + s + '/resorts'; }
@@ -658,8 +717,8 @@
     var p = { name: $('pName').value.trim(), slug: D && D.profile.slug ? D.profile.slug : slugify($('pSlug').value), bio: $('pBio').value.trim(), area: $('pArea').value.trim(), fb: $('pFb').value.trim(), phone: $('pPhone').value.trim(),
               email: $('pEmail').value.trim(), on: $('pOn').checked, photo: PHOTO, xph: xphGet(),
               dpTpl: $('pTpl').value.replace(/\r/g, '').trim() === TPL_DEF ? '' : $('pTpl').value.replace(/\r/g, '').trim(), dpOn: $('pDpOn').checked };      // 2026-12-11
-    if (!p.name) { msg('pMsg', 'Please enter your marketer name.', 'err'); $('pName').focus(); return; }
-    if (!p.slug) { msg('pMsg', 'Create your public link first (at the top).', 'err'); $('pSlug').focus(); return; }
+    if (!p.name) { msg('pMsg', 'Please enter your marketer name.', 'err'); fx($('pName')); return; }
+    if (!p.slug) { msg('pMsg', 'Create your public link first (at the top).', 'err'); fx($('pSlug')); return; }
     if (!(D && D.profile.slug)) {      // update 53: first save, so the link gets locked: ask first
       $('lkUrl').textContent = pageUrl(p.slug).replace(/^https:\/\//, ''); $('lkBg').hidden = false; LK_P = p;
       setTimeout(function () { $('lkNo').focus(); }, 30); return;
@@ -667,7 +726,7 @@
     saveProfile(p);
   };
   var LK_P = null;
-  $('lkNo').onclick = function () { $('lkBg').hidden = true; LK_P = null; $('pSlug').focus(); };
+  $('lkNo').onclick = function () { $('lkBg').hidden = true; LK_P = null; fx($('pSlug')); };
   $('lkYes').onclick = function () { $('lkBg').hidden = true; var p = LK_P; LK_P = null; if (p) saveProfile(p); };
   $('lkBg').onclick = function (e) { if (e.target === this) $('lkNo').onclick(); };
   function saveProfile(p) {
@@ -675,7 +734,7 @@
     api('mkSaveProfile', [TOKEN, p]).then(function (r) {
       busy('');
       if (r.code === 'locked') { msg('pMsg', r.message, 'err'); load(); return; }
-      if (!r.ok) { msg('pMsg', r.message, 'err'); var f = { name: 'pName', slug: 'pSlug', fb: 'pFb', email: 'pEmail' }[r.field]; if (f) $(f).focus(); return; }
+      if (!r.ok) { msg('pMsg', r.message, 'err'); var f = { name: 'pName', slug: 'pSlug', fb: 'pFb', email: 'pEmail' }[r.field]; if (f) fx($(f)); return; }
       var ph0 = (D && D.profile.photo && D.profile.photo.f) || '';      // update 59: a new profile photo redraws the preview card
       D = r.data; fillProfile(); meSave(); msg('pMsg', D.profile.on ? 'Saved. Your page is live.' : 'Saved. Your page is hidden for now.', 'ok'); toast('Profile saved');
       if (((D.profile.photo && D.profile.photo.f) || '') !== ph0 && CBASE) cardRegen(r.kick);
@@ -789,7 +848,7 @@
     ED.amen = Array.isArray(ED.amen) ? ED.amen.slice() : []; amRender();
     $('eAddr').value = ED.addr || ''; $('eMap').value = ED.map || ''; rtFill(ED.rates || []);      // update 73
     edLogo(); edSecs();
-    $('edBg').hidden = false; document.body.style.overflow = 'hidden'; setTimeout(function () { $('eName').focus(); }, 50);
+    $('edBg').hidden = false; document.body.style.overflow = 'hidden'; setTimeout(function () { fx($('eName')); }, 50);
   }
   function edClose(force) {
     if (!force && DIRTY && !confirm('Leave without saving? Photos you added here are not kept.')) return;
@@ -809,7 +868,7 @@
     var q = function (c) { return d.querySelector('.' + c); };
     q('g1').value = x.g1 || ''; q('g2').value = x.g2 || ''; q('p1').value = x.lo || ''; q('p2').value = x.hi || '';
     q('dsel').value = custom ? '*' : (x.d || RT_DAYS[0]); q('dtxt').hidden = !custom; q('dtxt').value = custom ? x.d : '';
-    q('dsel').onchange = function () { q('dtxt').hidden = this.value !== '*'; if (this.value === '*') q('dtxt').focus(); DIRTY = true; };
+    q('dsel').onchange = function () { q('dtxt').hidden = this.value !== '*'; if (this.value === '*') fx(q('dtxt')); DIRTY = true; };
     d.addEventListener('input', function () { DIRTY = true; });
     d.querySelector('.xbtn').onclick = function () { d.remove(); DIRTY = true; rtBtn(); };
     $('eRates').appendChild(d); rtBtn(); return d;
@@ -818,7 +877,7 @@
   function rtFill(list) { $('eRates').innerHTML = ''; (list || []).slice(0, RT_MAX).forEach(rtRow); rtBtn(); }
   $('eRateAdd').onclick = function () { var last = $('eRates').lastElementChild, x = {};
     if (last) { var g2 = +last.querySelector('.g2').value; if (g2) x.g1 = g2 + 1; }
-    rtRow(x).querySelector(x.g1 ? '.g2' : '.g1').focus(); DIRTY = true; };
+    fx(rtRow(x).querySelector(x.g1 ? '.g2' : '.g1')); DIRTY = true; };
   function rtGet() {
     var list = [], err = '';
     Array.prototype.forEach.call($('eRates').children, function (d, i) {
@@ -847,7 +906,7 @@
     String(v || '').split(',').forEach(function (a) { a = a.replace(/\s+/g, ' ').trim().slice(0, 30); if (a && !amHas(a) && ED.amen.length < AM_MAX) ED.amen.push(a); });
     DIRTY = true; amRender();
   }
-  $('eAmAdd').onclick = function () { amAdd($('eAmIn').value); $('eAmIn').value = ''; $('eAmIn').focus(); };
+  $('eAmAdd').onclick = function () { amAdd($('eAmIn').value); $('eAmIn').value = ''; fx($('eAmIn')); };
   $('eAmIn').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); $('eAmAdd').onclick(); } });
   $('eAm').addEventListener('click', function (e) { var b = e.target.closest('[data-amx]'); if (b) { ED.amen.splice(+b.getAttribute('data-amx'), 1); DIRTY = true; amRender(); } });
   $('eAmSug').addEventListener('click', function (e) { var b = e.target.closest('[data-ams]'); if (b) amAdd(b.getAttribute('data-ams')); });
@@ -991,7 +1050,7 @@
   $('eChips').addEventListener('click', function (e) {
     var b = e.target.closest('[data-add]'); if (!b || ED.sec.length >= LIM.sections) return;
     ED.sec.push({ n: b.getAttribute('data-add') || 'Photos', p: [] }); DIRTY = true; edSecs();
-    var ins = $('eSecs').querySelectorAll('input[data-sn]'), last = ins[ins.length - 1]; if (last) { last.focus(); if (!b.getAttribute('data-add')) last.select(); }
+    var ins = $('eSecs').querySelectorAll('input[data-sn]'), last = ins[ins.length - 1]; if (last) fx(last, !b.getAttribute('data-add'));
   });
   $('eLogoIn').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
@@ -1010,9 +1069,9 @@
     ED.name = $('eName').value.trim(); ED.loc = $('eLoc').value.trim(); ED.desc = $('eDesc').value.trim();
     if ($('eAmIn').value.trim()) { amAdd($('eAmIn').value); $('eAmIn').value = ''; }      // typed but not added yet
     ED.hi = $('eHi').value.trim(); ED.guests = Math.max(0, Math.min(999, Math.floor(+$('eGuests').value || 0))); ED.beds = Math.max(0, Math.min(99, Math.floor(+$('eBeds').value || 0)));
-    if (!ED.name) { msg('eMsg', 'Please enter the resort name.', 'err'); $('eName').focus(); return; }
+    if (!ED.name) { msg('eMsg', 'Please enter the resort name.', 'err'); fx($('eName')); return; }
     ED.addr = $('eAddr').value.trim(); ED.map = $('eMap').value.trim();      // update 73
-    if (ED.map && !mapOk(ED.map)) { msg('eMsg', 'The map must be a Google Maps link or coordinates like 14.1913, 121.1626.', 'err'); $('eMap').focus(); return; }
+    if (ED.map && !mapOk(ED.map)) { msg('eMsg', 'The map must be a Google Maps link or coordinates like 14.1913, 121.1626.', 'err'); fx($('eMap')); return; }
     var rr = rtGet(); if (rr.err) { msg('eMsg', rr.err, 'err'); return; } ED.rates = rr.list;
     busy('Saving the resort...');
     api('mkSaveResort', [TOKEN, ED]).then(function (r) {
@@ -1366,7 +1425,7 @@
     // pop-ups and the editor: opening one is a step, closing it gives the step back
     var obs = new MutationObserver(function (list) {
       list.forEach(function (m) {
-        var el = m.target, id = el.id; if (!armed || !POPS[id]) return;
+        var el = m.target, id = el.id; if (!el.hidden) noKb(); if (!armed || !POPS[id]) return;
         var st = STEPS.filter(function (s) { return s.pop === id; })[0];
         if (!el.hidden && !st && !(queue.some(function (s) { return s.pop === id; }))) push({ pop: id, undo: POPS[id] });
         else if (el.hidden && st) take(st);
@@ -1383,5 +1442,5 @@
 
   /* ---------- start ---------- */
   if (TOKEN) load().then(function () { if (!D) signOut(''); });
-  else if (!quickShow()) { formShow(); if (KEY) $('siPin').focus(); else $('siKey').focus(); }      // 2026-12-11: a remembered key opens the quick sign-in
+  else if (!quickShow()) { formShow(); if (KEY) fx($('siPin')); else fx($('siKey')); }      // 2026-12-11: a remembered key opens the quick sign-in
 })();

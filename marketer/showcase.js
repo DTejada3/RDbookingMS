@@ -294,7 +294,7 @@
     return '<ul class="mk-bul m-' + lm + '">' + lines.map(function (t) { return t ? '<li>' + esc(t) + '</li>' : '<li class="gap" aria-hidden="true"></li>'; }).join('') + '</ul>';
   }
   // every photo of the resort in one list (older pages had several sections), at most PH_MAX on the page
-  var PH_MAX = 30;
+  var PH_MAX = 50;      // 2026-12-11 (Code 64): 50 photos per resort (was 30)
   function allPhotos(r) { var L = []; (r.sec || []).forEach(function (s) { (s.p || []).forEach(function (p) { L.push(p); }); }); return L.slice(0, PH_MAX); }
   /* 2026-12-11 (website): the photos in pages of PG_PER (3 x 3). On a computer the pages are display:contents, so it is one
    * 5-column grid; below 768 px each page is a swipeable 3 x 3 grid with dots and "Page 1 of N" (pagesWire). */
@@ -334,9 +334,9 @@
         '<div class="mk-rtext"><h2>' + esc(r.name) + '</h2>' + (r.hi ? '<span class="mk-rtag">\u2605 ' + esc(r.hi) + '</span>' : '') + (meta.length ? '<p class="mk-meta">' + meta.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>' : '') + addrHtml(r) + '</div>' +
         '<div class="mk-rbtns">' + (rates(r).length ? '<button class="mk-seer" type="button" data-rates>' + ICON.tag + 'See Rates</button>' : '') +
         (hasContact() ? '<button class="mk-inq" type="button" data-inq>Inquire About This Resort <b aria-hidden="true">&rarr;</b></button>' : '') + '</div></div>' +
-      (cards ? '<div class="mk-two' + (tips.length && (am.length || r.hi) ? '' : ' one') + '">' + cards + '</div>' : '') +
-      (PH.length ? '<div class="mk-photos"><div class="mk-ph-head"><h3>Photo Gallery</h3><span>' + plural(PH.length, 'photo') + '</span></div>' +      // update 63: 5 x 6 grid
+      (PH.length ? '<div class="mk-photos mk-ph1"><div class="mk-ph-head"><h3>Photo Gallery</h3><span>' + plural(PH.length, 'photo') + '</span></div>' +      // update 63: 5 x 6 grid
         pagesHtml(PH) + '</div>' : '<div class="mk-empty">Photos are coming soon.</div>') +
+      (cards ? '<div class="mk-two mk-two2' + (tips.length && (am.length || r.hi) ? '' : ' one') + '">' + cards + '</div>' : '') +
       (hasContact() ? '<div class="mk-ask" id="mkAsk"><div><b>Interested in ' + esc(r.name) + '?</b><span>Message ' + esc(D.name) + ' for rates and details.</span></div><nav class="mk-ct">' + contacts(D.contacts || {}, r.name) + '</nav></div>' : '');
   }
   /* ---------- update 73: resort address with Maps, and rates ---------- */
@@ -380,7 +380,7 @@
     }
     SH.querySelector('#mkShT').textContent = title; SH.querySelector('#mkShP').textContent = sub || ''; SH.querySelector('#mkShP').hidden = !sub;
     SH.querySelector('#mkShL').className = ''; SH.querySelector('#mkShL').innerHTML = body;
-    SH.hidden = false; document.body.style.overflow = 'hidden'; SH.querySelector('.mk-sh-x').focus();
+    noKb(); SH.hidden = false; document.body.style.overflow = 'hidden'; SH.querySelector('.mk-sh-x').focus();
     return SH.querySelector('#mkShL');
   }
   function seeRates() {
@@ -435,7 +435,9 @@
     return '<footer class="mk-foot">Page by ' + esc(D.name) + ' <i>&bull;</i> Verified Resort Marketer <i>&bull;</i> Powered by <a href="/">RD Booking Management System</a></footer>';
   }
   var LIST_Y = 0;
+  function noKb() { var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.blur(); }      // 2026-12-11: the phone keyboard only opens on a tap
   function route() {
+    noKb();
     var id = decodeURIComponent((location.hash || '').replace(/^#/, '')), r = D.resorts.filter(function (x) { return x.id === id; })[0];
     var main = root.querySelector('.mk-main'), was = CUR;
     if (!was && r) LIST_Y = window.scrollY;
@@ -518,7 +520,7 @@
     }).join('');
     Array.prototype.forEach.call(st.querySelectorAll('img[data-sid]'), function (im) { var id = im.getAttribute('data-sid'); if (!PICS[id]) want(id, function (d) { im.src = d; }); });
   }
-  function lbOpen(sec, i) { SEC = sec; IDX = i; LB.hidden = false; document.body.style.overflow = 'hidden'; lbShow(); $('mkLbX').focus(); }
+  function lbOpen(sec, i) { noKb(); SEC = sec; IDX = i; LB.hidden = false; document.body.style.overflow = 'hidden'; lbShow(); $('mkLbX').focus(); }
   function lbClose() { if (LB.hidden) return; LB.hidden = true; document.body.style.overflow = ''; SEC = null; }
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', wrapT = 0;
   function go(d) {      // update 63: past the last photo is the first one, before the first is the last

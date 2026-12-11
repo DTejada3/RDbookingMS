@@ -415,3 +415,7 @@ html.dark .mk-rtag { background:#78350F; color:#FDE68A; }
 .mk-cp svg { width:17px; height:17px; }
 .mk-cp.ok { border-color:#10B981; color:#059669; background:#ECFDF5; }
 .mk-cfoot { text-align:center; font-size:12px !important; margin:12px 0 0 !important; }
+
+/* 2026-12-11 (Code 64): the Photo Gallery comes right after the resort header, then Things to Know and Amenities */
+.mk-photos.mk-ph1 { margin:0 0 24px; }
+.mk-two.mk-two2 { margin:0 0 26px; }

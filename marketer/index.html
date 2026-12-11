@@ -303,6 +303,23 @@
   .ov .tr::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.3); transition:transform .18s; }
   .ov input:checked + .tr { background:var(--p); } .ov input:checked + .tr::after { transform:translateX(20px); }
   .ov input:focus-visible + .tr { outline:3px solid #5EEAD4; outline-offset:2px; }
+  /* 2026-12-11 (Code 64): the photo is dragged on the card; the switch is locked while the card is drawn or saved; text boxes are outlined instead of opening the keyboard */
+  .lp-img.ovedit { position:relative; display:block; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .lp-img.ovedit > img { position:absolute; inset:0; }
+  .ovh { position:absolute; width:27.33%; aspect-ratio:1; transform:translate(-50%, -50%); border-radius:50%; background:#fff; padding:1.17%; box-shadow:0 6px 18px rgba(15,23,42,.45); cursor:grab; touch-action:none; z-index:1; }
+  .ovh img { width:100%; height:100%; border-radius:50%; object-fit:cover; border:3px solid #0F766E; box-sizing:border-box; pointer-events:none; -webkit-user-drag:none; }
+  .ovh.drag { cursor:grabbing; outline:3px dashed #fff; outline-offset:4px; }
+  .ovh:focus-visible { outline:3px solid #5EEAD4; outline-offset:4px; }
+  .ovhint { position:absolute; left:8px; bottom:8px; background:rgba(15,23,42,.72); color:#fff; font-size:11.5px; font-weight:600; padding:4px 9px; border-radius:99px; pointer-events:none; }
+  .lp-img.moved .ovhint { display:none; }
+  .lp-img.busy .ovh { cursor:wait; opacity:.85; }
+  .ov.lock { cursor:not-allowed; opacity:.6; } .ov.lock .tr { filter:grayscale(1); }
+  .ovspin { display:none; flex:none; width:18px; height:18px; margin-left:auto; border:2.5px solid #CBD5E1; border-top-color:var(--p); border-radius:50%; animation:ovsp .8s linear infinite; }
+  .ov.lock .ovspin { display:inline-block; } @keyframes ovsp { to { transform:rotate(360deg); } }
+  .ovst { margin:6px 2px 0; font-size:13px; font-weight:600; color:var(--p); } .ovst[hidden] { display:none; }
+  .ovctr { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; } .ovctr[hidden] { display:none; } .ovctr span { font-size:12.5px; color:var(--muted); flex:1; min-width:180px; }
+  .tap-me { animation:tapme 1.1s ease-out 2; } @keyframes tapme { 0% { box-shadow:0 0 0 0 rgba(15,118,110,.55); } 100% { box-shadow:0 0 0 10px rgba(15,118,110,0); } }
+  @media (prefers-reduced-motion: reduce) { .ovspin, .tap-me { animation:none; } .tap-me { outline:3px solid #5EEAD4; } }
   .ov .tx b { display:block; font-size:14.5px; } .ov .tx span { display:block; font-size:12.5px; color:var(--muted); }
   #cardOvNo { margin-top:14px; }
   .lpl { margin-top:12px; background:var(--pl); border:1px solid var(--line); border-radius:12px; padding:12px; }      /* update 59: the live link preview after saving */
@@ -418,7 +435,9 @@
       <h2 id="hCard">Public Link Preview Card <small class="opt">optional</small></h2>
       <p class="hint" style="margin-top:0">The picture people see when your link is shared on Messenger, Facebook, Viber or WhatsApp. Upload a banner (best at 1200 &times; 630). Your profile photo can be shown in a circle in the middle. Without a banner, your profile photo is used.</p>
       <div class="lp" id="cardLp"><div class="lp-img" id="cardImg"></div><div class="lp-t"><small>RDBOOKINGMS.COM</small><b id="cardTitle"></b><span id="cardDesc"></span></div></div>
-      <label class="ov" id="cardOvW" hidden><input type="checkbox" id="cardOv" checked><span class="tr" aria-hidden="true"></span><span class="tx"><b>Overlay Profile Picture in Center</b><span>Your profile photo in a circle in the middle of the banner</span></span></label>
+      <label class="ov" id="cardOvW" hidden><input type="checkbox" id="cardOv" checked><span class="tr" aria-hidden="true"></span><span class="tx"><b>Overlay Profile Picture in Center</b><span>Your profile photo in a circle on the banner. Drag it to move it.</span></span><span class="ovspin" aria-hidden="true"></span></label>
+      <p class="ovst" id="cardOvSt" role="status" aria-live="polite" hidden></p>
+      <div class="ovctr" id="cardCtrW" hidden><button class="btn sm" type="button" id="cardCtr">Center the photo</button><span>Drag the round photo on the card, or select it and use the arrow keys.</span></div>
       <p class="hint" id="cardOvNo" hidden>Add a profile photo above to show it in the middle of your card.</p>
       <div class="card-acts"><label class="btn sm" for="cardIn">Upload image</label><input type="file" id="cardIn" accept="image/*" hidden>
         <button class="btn sm bad" type="button" id="cardX" hidden>Remove</button>
@@ -551,6 +570,6 @@
 <div class="ex-bg" id="exBg" hidden role="dialog" aria-modal="true" aria-labelledby="exT"><div class="ex-card"><div class="ex-ic" aria-hidden="true">&#127965;&#65039;</div><h2 id="exT">Exit RD Marketer?</h2><p>Are you sure you want to leave the app?</p><div class="ex-btns"><button class="btn ex-cancel" type="button" id="exNo">Cancel</button><button class="btn ex-go" type="button" id="exGo">Exit</button></div></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="/marketer/portal.js?v=8d90d200a8"></script>
+<script src="/marketer/portal.js?v=75eef5dee5"></script>
 </body>
 </html>
