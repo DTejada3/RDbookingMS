@@ -124,6 +124,89 @@
     return out;
   }
 
+  /* ---------- 2026-12-11: resort emoji loader (same look as the Marketer portal). Taps, scrolling and keys are blocked
+   * while it shows; it lifts itself after LD_MAX ms so a slow photo never traps the guest. ---------- */
+  var LD_POOL = ['\uD83C\uDFD6\uFE0F', '\uD83C\uDFCA', '\uD83C\uDF34', '\uD83C\uDF0A', '\uD83C\uDF79', '\u2600\uFE0F', '\uD83C\uDFDD\uFE0F', '\uD83D\uDC1A'];
+  var LD_MAX = 12000;
+  var LD = (function () {
+    var el = null, on = false, tick = 0, cap = 0, poll = 0, w = 4, last = -1, seq = 0;
+    function make() {
+      el = document.createElement('div'); el.className = 'mk-busy'; el.id = 'mkBusy'; el.hidden = true;
+      el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-busy', 'true'); el.setAttribute('aria-labelledby', 'mkBusyT'); el.tabIndex = -1;
+      el.innerHTML = '<div class="ld-box"><div class="ld-emo" aria-hidden="true"><span id="mkBusyE"></span></div><div class="ld-bar" aria-hidden="true"><i id="mkBusyB"></i></div>' +
+        '<div class="ld-t" id="mkBusyT"></div><div class="ld-s" id="mkBusyS"></div></div><div class="ld-btm" aria-hidden="true"><i id="mkBusyB2"></i></div>';
+      document.body.appendChild(el);
+      ['keydown', 'click', 'submit', 'touchmove', 'wheel'].forEach(function (t) {
+        document.addEventListener(t, function (e) { if (on && e.isTrusted && !(t === 'click' && e.target === el)) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, passive: false });
+      });
+    }
+    function emo() {
+      var i; do { i = Math.floor(Math.random() * LD_POOL.length); } while (i === last && LD_POOL.length > 1); last = i;
+      var e = document.getElementById('mkBusyE'); e.classList.add('out'); setTimeout(function () { e.textContent = LD_POOL[i]; e.classList.remove('out'); }, 250);
+    }
+    function bar(v) { w = v; document.getElementById('mkBusyB').style.width = v + '%'; document.getElementById('mkBusyB2').style.width = v + '%'; }
+    function show(t, s) {
+      if (!el) make();
+      document.getElementById('mkBusyT').textContent = t || 'Loading...'; document.getElementById('mkBusyS').textContent = s || '';
+      if (!on) { on = true; last = Math.floor(Math.random() * LD_POOL.length); document.getElementById('mkBusyE').textContent = LD_POOL[last]; bar(4); el.hidden = false; document.documentElement.classList.add('mk-busy-on');
+        clearInterval(tick); tick = setInterval(function () { emo(); bar(w + (92 - w) * .22); }, 1000); try { el.focus({ preventScroll: true }); } catch (x) {} }
+      clearTimeout(cap); cap = setTimeout(hide, LD_MAX);
+      return ++seq;
+    }
+    function hide() {
+      clearTimeout(cap); clearInterval(tick); clearInterval(poll); if (!on) return;
+      bar(100); on = false;
+      setTimeout(function () { if (!on) { el.hidden = true; document.documentElement.classList.remove('mk-busy-on'); } }, 250);
+    }
+    /* waits for the pictures on screen in box (at most n) to arrive, then hides */
+    function until(box, n) {
+      var my = seq;
+      var imgs = Array.prototype.filter.call(box.querySelectorAll('img[data-id]'), function (i) { var r = i.getBoundingClientRect(); return r.top < (window.innerHeight || 800) && r.bottom > 0; }).slice(0, n || 6);
+      clearInterval(poll);
+      function done() { return imgs.every(function (i) { return !i.classList.contains('mk-sk') || !i.isConnected; }); }
+      if (done()) { hide(); return; }
+      var total = imgs.length;
+      poll = setInterval(function () {
+        if (my !== seq) { clearInterval(poll); return; }
+        var left = imgs.filter(function (i) { return i.classList.contains('mk-sk') && i.isConnected; }).length;
+        bar(Math.max(w, 30 + 62 * (total - left) / total));
+        if (!left) hide();
+      }, 150);
+    }
+    return { show: show, hide: hide, until: until, on: function () { return on; } };
+  })();
+  /* 2026-12-11: the guest details template (after the down payment). The Marketer sets it in the portal; empty = this
+   * default (the same text is in portal.js). A "Resort:" line gets the resort the guest has open. */
+  var TPL_DEF = ["Please fill out this information:","------------------------------","Resort:","Name:","Contact #:","Address:","Date:","Time In-Out:","# of pax:","DP:","Bank:","Balance:"].join('\n');
+  function dpText() {
+    var t = String((D && D.dpTpl) || TPL_DEF);
+    if (CUR) t = t.replace(/^([ \t]*Resort[ \t]*:)[ \t]*$/im, '$1 ' + CUR.name);
+    return t;
+  }
+  function dpBar() {
+    if (!D || D.dpOn === false) return '';
+    return '<div class="mk-dp" role="note"><div class="mk-dp-in"><span class="i" aria-hidden="true">\uD83D\uDCB3</span>' +
+      '<span class="t"><b>Paid your down payment?</b>Send your guest details to confirm<span class="mk-dp-l"> your booking</span>.</span>' +
+      '<button type="button" data-dpcopy>Copy Details Template</button></div></div>';
+  }
+  function copyText(t) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return oldCopy(t); });
+    return Promise.resolve(oldCopy(t));
+  }
+  function oldCopy(t) {
+    var a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); return ok;
+  }
+  var dpT = 0;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-dpcopy]') : null; if (!b) return;
+    copyText(dpText()).then(function (ok) {
+      if (!ok) { window.prompt('Copy these details:', dpText()); return; }
+      b.textContent = 'Copied!'; b.classList.add('ok'); toast('Copied! Paste it in your message.');
+      clearTimeout(dpT); dpT = setTimeout(function () { b.textContent = 'Copy Details Template'; b.classList.remove('ok'); }, 2000);
+    });
+  });
+
   /* ---------- page ---------- */
   var D = null, Q = '', TAG = '';
   root.innerHTML = '<div class="mk-top"><div class="mk-top-in"><div class="mk-id"><div class="mk-av mk-sk"></div><div class="mk-who"><div class="mk-sk" style="height:18px;width:60%"></div></div></div></div></div>' +
@@ -153,7 +236,7 @@
   function smsHref(n, q) { return 'sms:' + dial(n) + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(q); }
   function header() {
     var n = D.resorts.length, area = baseArea();
-    return '<header class="mk-top"><div class="mk-top-in">' +
+    return '<header class="mk-top">' + dpBar() + '<div class="mk-top-in">' +      // 2026-12-11: down-payment bar
       '<div class="mk-id"><div class="mk-av">' + (D.photo ? imgTag(D.photo, D.name) : esc(initials(D.name))) + '</div>' +
       '<div class="mk-who"><div class="mk-badges"><span class="mk-ver">' + ICON.badge + 'Verified</span><span class="mk-tag">Resort Marketer</span></div>' +
       '<h1>' + esc(D.name) + '</h1><p class="mk-meta">' + (area ? '<span>' + ICON.pin + esc(area) + '</span>' : '') + '<span>' + plural(n, 'resort') + '</span><span id="mkRate"></span></p></div></div>' +      // update 56: rating badge
@@ -311,6 +394,7 @@
     if (r) { eager(main); Array.prototype.forEach.call(main.querySelectorAll('.mk-track'), dots); } else { list(); rvSection(); }
     window.scrollTo(0, r ? 0 : (was ? LIST_Y : 0));
     CUR = r || null;
+    if (r && r !== was) { LD.show('Opening ' + r.name + '...', 'Getting the photos ready'); LD.until(main, 4); }      // 2026-12-11
   }
   function dots(tr) {
     var d = tr.parentNode.nextElementSibling, l = tr.parentNode.querySelector('.mk-arr.l'), r = tr.parentNode.querySelector('.mk-arr.r');
@@ -599,8 +683,9 @@
     document.title = 'Page not available';
   }
   if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) { notFound(); return; }
+  LD.show('Loading resorts...', 'Getting the photos ready');      // 2026-12-11
   api('getMarketerPage', [SLUG]).then(function (r) {
-    if (!r || !r.found) { notFound(r && r.busy ? r.message : ''); return; }
+    if (!r || !r.found) { LD.hide(); notFound(r && r.busy ? r.message : ''); return; }
     D = r;
     root.innerHTML = header() + '<main class="mk-main"></main>' + foot();
     lazy(root.querySelector('.mk-top'));
@@ -608,5 +693,6 @@
     if (!md) { md = document.createElement('meta'); md.name = 'description'; document.head.appendChild(md); }
     md.content = (D.bio || ('Resorts promoted by ' + D.name)).slice(0, 160);
     route(); rvLoad();      // update 56
-  }, function (e) { notFound('The page could not load (' + e.message + '). Please refresh.'); });
+    if (!CUR) LD.until(root, 6);      // 2026-12-11: until the pictures on screen are in (an opened resort waits in route)
+  }, function (e) { LD.hide(); notFound('The page could not load (' + e.message + '). Please refresh.'); });
 })();

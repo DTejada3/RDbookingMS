@@ -453,10 +453,17 @@
   });
   function avatar(el, photo, name) { el.innerHTML = photo ? img(photo.t) : esc(initials(name)); fillImgs(el); }
   var PHOTO = null;      // the profile photo being edited ({f,t}; null = none)
+  /* 2026-12-11: the guest details template (after the down payment). Empty on the server = this default
+   * (the same text is in showcase.js), so a later change of the default reaches everyone who never edited it. */
+  var TPL_DEF = ["Please fill out this information:","------------------------------","Resort:","Name:","Contact #:","Address:","Date:","Time In-Out:","# of pax:","DP:","Bank:","Balance:"].join('\n');
+  function tplCount() { $('pTplN').textContent = $('pTpl').value.length + ' / 1000'; }
+  $('pTpl').addEventListener('input', tplCount);
+  $('pTplReset').onclick = function () { $('pTpl').value = TPL_DEF; tplCount(); $('pTpl').focus(); };
   function fillProfile() {
     var P = D.profile; PHOTO = P.photo || null;
     $('pName').value = P.name || ''; $('pSlug').value = P.slug || ''; $('pBio').value = P.bio || ''; $('pArea').value = P.area || ''; $('pFb').value = P.fb || '';
     $('pPhone').value = P.phone || ''; $('pEmail').value = P.email || ''; $('pOn').checked = P.on !== false;
+    $('pTpl').value = P.dpTpl || TPL_DEF; $('pDpOn').checked = P.dpOn !== false; tplCount();      // 2026-12-11
     xphFill(P.xph || []); cardFill();      // update 73
     $('tName').textContent = P.name || 'Your marketer name';
     avatar($('tAv'), PHOTO, P.name); avatar($('pPhoto'), PHOTO, P.name);
@@ -645,7 +652,8 @@
   $('pPhotoX').onclick = function () { PHOTO = null; avatar($('pPhoto'), null, $('pName').value); this.hidden = true; cardDraw(); msg('pMsg', 'Press Save profile to remove the photo.'); };
   $('pSave').onclick = function () {
     var p = { name: $('pName').value.trim(), slug: D && D.profile.slug ? D.profile.slug : slugify($('pSlug').value), bio: $('pBio').value.trim(), area: $('pArea').value.trim(), fb: $('pFb').value.trim(), phone: $('pPhone').value.trim(),
-              email: $('pEmail').value.trim(), on: $('pOn').checked, photo: PHOTO, xph: xphGet() };
+              email: $('pEmail').value.trim(), on: $('pOn').checked, photo: PHOTO, xph: xphGet(),
+              dpTpl: $('pTpl').value.replace(/\r/g, '').trim() === TPL_DEF ? '' : $('pTpl').value.replace(/\r/g, '').trim(), dpOn: $('pDpOn').checked };      // 2026-12-11
     if (!p.name) { msg('pMsg', 'Please enter your marketer name.', 'err'); $('pName').focus(); return; }
     if (!p.slug) { msg('pMsg', 'Create your public link first (at the top).', 'err'); $('pSlug').focus(); return; }
     if (!(D && D.profile.slug)) {      // update 53: first save, so the link gets locked: ask first
