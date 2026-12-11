@@ -5198,6 +5198,7 @@
     $('regPromoBox').hidden = !(SIGNUP && SIGNUP.promo && SIGNUP.promo.on) && !$('regPromo').value;     // shown while the provider has an active promo code
     $('regRole').hidden = !(SIGNUP && SIGNUP.marketer && SIGNUP.marketer.on);      // update 69: offered by the provider
     if ($('regRole').hidden) { var o0 = document.querySelector('input[name=regRole][value=Owner]'); if (o0) o0.checked = true; }
+    else if (SIGNUP_MK) { var m0 = document.querySelector('input[name=regRole][value=Marketer]'); if (m0) m0.checked = true; SIGNUP_MK = false; }      // update 72: chosen once
     regRoleSync_();
   }
   // update 69: Resort Owner (the booking app) or Resort Marketer (profile + photo showcase at /marketer)
@@ -5207,6 +5208,8 @@
     $('regNameLbl').textContent = mk ? 'Marketer name' : 'Business name';
     $('regName').setAttribute('autocomplete', mk ? 'name' : 'organization');
     $('regRoleNote').hidden = !mk;
+    if (licMode === 'reg' && !$('regRole').hidden) { $('licTitle').textContent = mk ? 'Start your free Resort Marketer demo' : 'Start your free 7-day demo';      // update 72
+      if (!(LIC && LIC.hosted === false)) $('licText').textContent = mk ? 'Tell us who you are. Your license key is emailed to you - sign in with it at rdbookingms.com/marketer. One demo per email address.' : 'Tell us who you are. Your license key is emailed to you - enter it here and the app opens. One demo per email address.'; }
     // update 71: the referral program is for Resort Owners only, so a Marketer sign-up has no referral code
     var rfOn = !!(SIGNUP && SIGNUP.referral && SIGNUP.referral.on);
     $('regReferralBanner').hidden = $('regReferralBox').hidden = mk || !rfOn;
@@ -5237,6 +5240,15 @@
   }
   // self-registration: the admin system adds this business, makes its key and starts the one-time demo
   var regOpenedAt = 0;      // update 47: when the demo form was opened (robots send it at once)
+  // update 72: "Start a free demo" on /marketer opens rdbookingms.com/?signup=marketer: the sign-up form at once, Resort Marketer chosen
+  var SIGNUP_MK = /[?&]signup=marketer(&|$)/.test(location.search);
+  function signupMkOpen_() {
+    if (!SIGNUP_MK || TOKEN || PROVIDER) return false;
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}      // a reload or Back to sign-in acts normally
+    regOpenedAt = Date.now(); licMode = 'reg'; licMsg(''); $('licRenew').innerHTML = '';
+    $('licScreen').style.display = 'flex'; licGate(activateState_()); loadSignupInfo();      // over the PIN screen the page shows at start
+    return true;
+  }
   function doRegister() {
     var n = $('regName').value.trim(), em = $('regEmail').value.trim();
     var role = regRole_();      // update 69
@@ -6105,6 +6117,7 @@
   }
   /** First open of the app: the remembered answer shows the PIN screen at once, the real one follows. */
   function bootStart_() {
+    if (signupMkOpen_()) return;      // update 72
     var sh = licShell_();
     if (!sh) { bootLicense(false); return; }
     LIC_SHELL = true; PC_WAIT = true;

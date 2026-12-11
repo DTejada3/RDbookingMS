@@ -215,6 +215,33 @@
   .inst div { flex:1; min-width:0; } .inst b { display:block; font-size:15px; } .inst span { font-size:13px; color:var(--muted); }
   .inst .xbtn { width:32px; height:32px; font-size:16px; flex:0 0 auto; }
   .steps { text-align:left; margin:8px 0 0; padding-left:22px; font-size:15px; line-height:1.6; } .steps svg { width:18px; height:18px; vertical-align:-3px; }
+  /* 2026-12-11 (tabs): Profile & Link / My Resorts / Subscription / Security & Settings */
+  .tabs { max-width:880px; margin:0 auto; padding:0 12px; display:flex; gap:2px; overflow-x:auto; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tabs button { flex:1 1 0; position:relative; display:flex; align-items:center; justify-content:center; gap:8px; min-height:48px; padding:8px 10px; border:0; border-bottom:3px solid transparent; background:none; color:var(--muted); font-weight:600; font-size:14.5px; cursor:pointer; white-space:nowrap; }
+  .tabs button svg { width:20px; height:20px; flex:0 0 auto; }
+  .tabs button:hover { color:var(--ink); }
+  .tabs button[aria-selected=true] { color:var(--p); border-bottom-color:var(--p); }
+  .tabs button:focus-visible { outline:2px solid var(--p); outline-offset:-2px; border-radius:8px; }
+  .tabs .ts { display:none; }
+  .tabs button.due::after { content:''; position:absolute; top:10px; right:calc(50% - 64px); width:9px; height:9px; border-radius:50%; background:#F59E0B; box-shadow:0 0 0 2px var(--card); }
+  .pane > .card:first-child { margin-top:2px; }
+  .use-n { font-size:15px; margin:4px 0 8px; } .use-n b { font-size:28px; color:var(--p); margin-right:4px; }
+  .meter { height:10px; border-radius:99px; background:var(--line); overflow:hidden; } .meter b { display:block; height:100%; background:var(--p); border-radius:99px; } .meter.full b { background:#F59E0B; }
+  ol.steps { margin:8px 0 0; padding-left:22px; color:var(--muted); } ol.steps li { margin:0 0 8px; } ol.steps b { color:var(--ink); }
+  .grid3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:0 12px; }
+  .acc { display:flex; align-items:center; justify-content:space-between; gap:12px; } .acc code { display:block; font-size:15px; margin-top:2px; letter-spacing:.5px; }
+  @media (max-width:699px) {
+    .tabs { position:fixed; left:0; right:0; bottom:0; z-index:30; max-width:none; gap:2px; padding:5px 6px calc(5px + env(safe-area-inset-bottom)); background:var(--card); border-top:1px solid var(--line); box-shadow:0 -6px 18px rgba(15,23,42,.07); }
+    .tabs button { flex-direction:column; gap:3px; min-height:56px; padding:6px 2px; border-bottom:0; border-radius:12px; font-size:12px; }
+    .tabs button svg { width:22px; height:22px; }
+    .tabs button[aria-selected=true] { background:var(--pl); }
+    .tabs button.due::after { top:6px; right:calc(50% - 20px); }
+    .tabs .tl { display:none; } .tabs .ts { display:block; }
+    main { padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
+    .inst { bottom:calc(84px + env(safe-area-inset-bottom)); } .toast { bottom:calc(86px + env(safe-area-inset-bottom)); }
+    .grid3 { grid-template-columns:1fr; }
+  }
 </style>
 </head>
 <body>
@@ -231,7 +258,7 @@
     <button class="btn pri" id="siGo" type="submit">Sign in</button>
     <div class="msg" id="siMsg" role="status" aria-live="polite"></div>
     <div id="siRenew"></div>
-    <div class="si-alt">No account yet? <a href="/">Start a free demo</a> and choose <b>Resort Marketer</b>.<br>Forgot your PIN? Contact us and we will email you a temporary PIN.<br><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+    <div class="si-alt">No account yet? <a href="/?signup=marketer" id="siDemo">Start a free demo</a> as a Resort Marketer.<br>Forgot your PIN? Contact us and we will email you a temporary PIN.<br><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
   </form>
   <!-- 2026-12-11: quick sign-in on a device that remembers the key: biometrics (when on) and the PIN keypad -->
   <div class="si-card" id="siQuick" hidden>
@@ -257,9 +284,12 @@
     <div class="av" id="tAv"></div>
     <div class="who"><b id="tName"></b><span><span class="pill">Marketer</span><span id="tPlan"></span></span></div>
     <button class="btn sm" id="btnOut" type="button">Sign out</button>
-  </div></header>
+  </div>
+  <!-- 2026-12-11 (tabs): one workspace at a time; top tabs on computers, a bottom bar on phones -->
+  <nav class="tabs" id="mkTabs" role="tablist" aria-label="Marketer page"><button type="button" role="tab" id="tb_prof" data-tab="prof" aria-controls="pn_prof" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="tl">Profile &amp; Link</span><span class="ts">Profile</span></button><button type="button" role="tab" id="tb_res" data-tab="res" aria-controls="pn_res" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span class="tl">My Resorts</span><span class="ts">Resorts</span></button><button type="button" role="tab" id="tb_sub" data-tab="sub" aria-controls="pn_sub" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg><span class="tl">Subscription</span><span class="ts">Plan</span></button><button type="button" role="tab" id="tb_set" data-tab="set" aria-controls="pn_set" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="tl">Security &amp; Settings</span><span class="ts">Settings</span></button></nav>
+</header>
   <main>
-    <div class="card plan" id="planCard" hidden></div>
+    <div class="pane" id="pn_prof" role="tabpanel" aria-labelledby="tb_prof" data-pane="prof" hidden>
     <section class="card" aria-labelledby="hProf">
       <h2 id="hProf">Profile</h2>
       <div class="prow">
@@ -285,12 +315,8 @@
       <div style="margin-top:14px"><button class="btn pri" type="button" id="pSave">Save profile</button></div>
       <div class="msg" id="pMsg" role="status" aria-live="polite"></div>
     </section>
-    <section class="card" aria-labelledby="hDev" id="devCard">
-      <h2 id="hDev">This device</h2>
-      <div class="dv-row" id="bioRow"><div class="dv-ico" id="bioRowIco"></div><div><b id="bioRowT">Biometric login</b><span id="bioRowS">Checking this device...</span></div><button class="btn sm" type="button" id="bioRowBtn" hidden>Turn on</button></div>
-      <div class="dv-list" id="bioDevs"></div>
-      <div class="dv-row" id="instRow" hidden><div class="dv-ico"><img src="/marketer/icon-192.png" alt=""></div><div><b>RD Marketer app</b><span id="instRowS">Open your Marketer page from your home screen.</span></div><button class="btn sm" type="button" id="instRowBtn">Install</button></div>
-    </section>
+    </div>
+    <div class="pane" id="pn_res" role="tabpanel" aria-labelledby="tb_res" data-pane="res" hidden>
     <section class="card" aria-labelledby="hRes">
       <h2 id="hRes">My resorts <small id="rCount"></small></h2>
       <div id="rList"></div>
@@ -298,6 +324,39 @@
       <div style="margin-top:12px"><button class="btn pri" type="button" id="rAdd">+ Add a resort</button></div>
       <div class="msg" id="rMsg" role="status" aria-live="polite"></div>
     </section>
+    </div>
+    <div class="pane" id="pn_sub" role="tabpanel" aria-labelledby="tb_sub" data-pane="sub" hidden>
+    <div class="card plan" id="planCard" hidden></div>
+    <section class="card" id="subUse" aria-label="Resort slots" hidden></section>
+    <section class="card" aria-labelledby="hHow">
+      <h2 id="hHow">How renewal works</h2>
+      <ol class="steps"><li><b>Choose a plan</b> and any extra resorts you need.</li><li><b>Scan the QR code</b> with GCash, Maya or your bank app and pay the total.</li><li><b>Send the receipt</b> screenshot with the reference number.</li><li><b>We confirm it</b> within 48 hours and extend your plan. Your page stays on while we check.</li></ol>
+    </section>
+    </div>
+    <div class="pane" id="pn_set" role="tabpanel" aria-labelledby="tb_set" data-pane="set" hidden>
+    <section class="card" aria-labelledby="hDev" id="devCard">
+      <h2 id="hDev">Sign-in on this device</h2>
+      <div class="dv-row" id="bioRow"><div class="dv-ico" id="bioRowIco"></div><div><b id="bioRowT">Biometric login</b><span id="bioRowS">Checking this device...</span></div><button class="btn sm" type="button" id="bioRowBtn" hidden>Turn on</button></div>
+      <div class="dv-list" id="bioDevs"></div>
+      <div class="dv-row" id="instRow" hidden><div class="dv-ico"><img src="/marketer/icon-192.png" alt=""></div><div><b>RD Marketer app</b><span id="instRowS">Open your Marketer page from your home screen.</span></div><button class="btn sm" type="button" id="instRowBtn">Install</button></div>
+    </section>
+    <section class="card" aria-labelledby="hPin" id="pinCard">
+      <h2 id="hPin">Change your PIN</h2>
+      <p class="hint" style="margin-top:0">Your 6-digit PIN signs you in to this page. After a change, biometric login has to be turned on again.</p>
+      <div class="grid3">
+        <div><label for="pnOld">Current PIN</label><input type="password" class="pin" id="pnOld" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="••••••"></div>
+        <div><label for="pnNew">New PIN</label><input type="password" class="pin" id="pnNew" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="••••••"></div>
+        <div><label for="pnNew2">Repeat new PIN</label><input type="password" class="pin" id="pnNew2" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="••••••"></div>
+      </div>
+      <div style="margin-top:14px"><button class="btn pri" type="button" id="pnGo">Change PIN</button></div>
+      <div class="msg" id="pnMsg" role="status" aria-live="polite"></div>
+    </section>
+    <section class="card" aria-labelledby="hAcc">
+      <h2 id="hAcc">Account</h2>
+      <div class="acc"><div><span class="hint" style="margin:0">License key</span><code id="acKey"></code></div><button class="btn sm" type="button" id="acOut">Sign out</button></div>
+      <p class="hint">Forgot your PIN? Contact us and we will email you a temporary PIN. · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
+    </section>
+    </div>
   </main>
 </div>
 

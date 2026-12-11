@@ -219,15 +219,68 @@
     return api('mkGet', [TOKEN]).then(function (r) {
       busy(''); D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM; INFO = r;
       $('siScreen').hidden = true; $('app').hidden = false;
-      plan(r); fillProfile(); renderResorts();
+      plan(r); fillProfile(); renderResorts(); tabStart();      // 2026-12-11 (tabs)
       meSave(); Bio.afterLoad(FROM_PIN); FROM_PIN = false; Install.later();      // 2026-12-11
     }, function (e) { busy(''); if (TOKEN) msg('siMsg', 'Could not open your page: ' + e.message, 'err'); });
   }
+  /* ---------- 2026-12-11 (tabs): one workspace at a time ----------
+   * Profile & Link, My Resorts, Subscription, Security & Settings. Top tabs on computers, a bottom bar on phones (CSS).
+   * The open tab is kept per device (localStorage rd_mk_tab); a page with no public name yet opens on Profile & Link. */
+  var TABS = ['prof', 'res', 'sub', 'set'];
+  function tab(t, focus) {
+    if (TABS.indexOf(t) < 0) t = 'res';
+    ls('rd_mk_tab', t);
+    TABS.forEach(function (x) { var b = $('tb_' + x), on = x === t; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; $('pn_' + x).hidden = !on; });
+    if (focus) $('tb_' + t).focus();
+    window.scrollTo(0, 0);
+  }
+  function tabStart() {
+    var s = ls('rd_mk_tab');
+    $('acKey').textContent = KEY ? KEY.replace(/^(.{3}).*(.{4})$/, '$1••••••••$2') : '';
+    tab(!(D && D.profile && D.profile.slug) ? 'prof' : TABS.indexOf(s) >= 0 ? s : 'res');
+  }
+  $('mkTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) tab(b.getAttribute('data-tab')); });
+  $('mkTabs').addEventListener('keydown', function (e) {
+    var i = TABS.indexOf((document.activeElement && document.activeElement.getAttribute('data-tab')) || ''), n = -1;
+    if (i < 0) return;
+    if (e.key === 'ArrowRight') n = (i + 1) % 4; else if (e.key === 'ArrowLeft') n = (i + 3) % 4; else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = 3;
+    if (n >= 0) { e.preventDefault(); tab(TABS[n], true); }
+  });
+  document.addEventListener('click', function (e) { var g = e.target.closest && e.target.closest('[data-goto]'); if (g) { e.preventDefault(); tab(g.getAttribute('data-goto')); } });
+  // Subscription: how many resort slots the plan has and how many are used
+  function subUse() {
+    var box = $('subUse'), used = D && D.resorts ? D.resorts.length : 0, lim = (LIM && LIM.resorts) || 0;
+    if (!lim) { box.hidden = true; return; }
+    var left = Math.max(0, lim - used), pct = Math.min(100, Math.round(used / lim * 100));
+    box.hidden = false;
+    box.innerHTML = '<h2 style="margin:0">Resort slots</h2><div class="use-n"><b>' + used + '</b>of ' + lim + ' used</div>' +
+      '<div class="meter' + (left ? '' : ' full') + '" role="img" aria-label="' + used + ' of ' + lim + ' resort slots used"><b style="width:' + pct + '%"></b></div>' +
+      '<p class="hint">' + (left ? left + ' slot' + (left === 1 ? '' : 's') + ' left on your plan.' : 'All slots are used. Add extra resorts when you renew, or choose a plan with more.') + '</p>' +
+      '<button class="btn sm" type="button" data-goto="res">Manage my resorts</button>';
+  }
+  // Security & Settings: change the 6-digit PIN (Booking App changePin; it turns biometric login off)
+  $('pnGo').onclick = function () {
+    var o = $('pnOld').value.trim(), n = $('pnNew').value.trim(), n2 = $('pnNew2').value.trim();
+    if (!/^\d{6}$/.test(o)) { msg('pnMsg', 'Enter your current 6-digit PIN.', 'err'); $('pnOld').focus(); return; }
+    if (!/^\d{6}$/.test(n)) { msg('pnMsg', 'The new PIN must be exactly 6 digits.', 'err'); $('pnNew').focus(); return; }
+    if (n !== n2) { msg('pnMsg', 'The two new PINs do not match.', 'err'); $('pnNew2').focus(); return; }
+    if (n === o) { msg('pnMsg', 'The new PIN is the same as the current one.', 'err'); $('pnNew').focus(); return; }
+    $('pnGo').disabled = true; msg('pnMsg', 'Changing your PIN...');
+    api('changePin', [o, n, KEY]).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.message) || 'Your PIN was not changed.');
+      $('pnOld').value = $('pnNew').value = $('pnNew2').value = '';
+      var had = Bio.reset();
+      msg('pnMsg', 'Your PIN was changed. Use the new PIN the next time you sign in.' + (had ? ' Biometric login was turned off; turn it on again above.' : ''), 'ok');
+      toast('PIN changed');
+    }).catch(function (e) { msg('pnMsg', e.message, 'err'); }).then(function () { $('pnGo').disabled = false; });
+  };
+  $('acOut').onclick = function () { signOut(''); };
   function plan(r) {
     var c = $('planCard'), left = r.daysLeft;
     $('tPlan').textContent = r.lifetime ? 'Lifetime' : (r.tier || '') + (left != null ? ' · ' + (left <= 0 ? 'last day today' : left + ' day' + (left === 1 ? '' : 's') + ' left') : '');
     var soon = !r.lifetime && left != null && left <= 7;
     c.hidden = false; c.className = 'card plan' + (soon ? (left <= 2 ? ' bad' : ' warn') : '');
+    $('tb_sub').classList.toggle('due', soon);      // 2026-12-11 (tabs): a dot on Subscription when the plan ends soon
     var used = D && D.resorts ? D.resorts.length : 0, lim = r.limits && r.limits.resorts;
     // update 56: Subscription & Renewal, always shown; pay by QR from here
     c.innerHTML = '<div class="sub-row"><div class="sub-ic" aria-hidden="true">&#9733;</div><div class="sub-t"><h2 style="margin:0">' + (soon ? (r.tier === 'Demo' ? 'Your free demo ends soon' : 'Your plan ends soon') : 'Subscription') + '</h2>' +
@@ -486,7 +539,7 @@
     var L = D.resorts;
     $('rCount').textContent = L.length + ' of ' + LIM.resorts;
     $('rAdd').hidden = L.length >= LIM.resorts;
-    limitBox(L.length);
+    limitBox(L.length); subUse();
     if (!L.length) { $('rList').innerHTML = '<div class="empty">No resorts yet. Add the first resort you promote, with its logo and photos.</div>'; return; }
     $('rList').innerHTML = L.map(function (r, i) {
       var cv = r.sec && r.sec[0] && r.sec[0].p[0] ? r.sec[0].p[0].t : r.logo ? r.logo.t : '', n = count(r), ns = (r.sec || []).length;
@@ -949,7 +1002,8 @@
       panel();
       if (fromPin && !rec() && ls('rd_mk_bio_no') !== KEY) can().then(function (ok) { if (ok) setTimeout(function () { if (!$('app').hidden && $('crBg').hidden) ask(true); }, 700); });
     }
-    return { quick: quick, afterLoad: afterLoad, panel: panel };
+    function reset() { var had = !!rec(); forget(); panel(); return had; }      // 2026-12-11 (tabs): after a PIN change
+    return { quick: quick, afterLoad: afterLoad, panel: panel, reset: reset };
   })();
 
   /* ---------- 2026-12-11: install as the "RD Marketer" app (manifest.webmanifest, sw.js, icons in /marketer/) ----------
