@@ -503,9 +503,25 @@
   /* update 59: the card is a composite: the banner full size (1200 x 630) with the profile photo in a circle in the middle.
    * CBASE = the saved banner {f,t} (an older card without one is its own banner); NEWB = a banner just cropped {full, thumb};
    * COMP = the composite to save {full, thumb} (the banner itself when there is no profile photo). A new profile photo redraws
-   * the card from the banner (cardRegen). Saving starts the link preview update on the server (about 2 minutes). */
-  var CARD = null, CBASE = null, NEWB = null, COMP = null, CARD_DIRTY = false;
-  function cardFill() { var P = (D && D.profile) || {}; CARD = P.card || null; CBASE = P.cardBase || P.card || null; NEWB = null; COMP = null; CARD_DIRTY = false; cardDraw(); }
+   * the card from the banner (cardRegen). Saving starts the link preview update on the server (about 2 minutes).
+   * update 60: OV = the "Overlay Profile Picture in Center" switch (OV0 = as saved: a card that is its own banner has no
+   * overlay). COMP.same = the saved banner as it is (switch turned off on a saved card: nothing to upload). */
+  var CARD = null, CBASE = null, NEWB = null, COMP = null, CARD_DIRTY = false, OV = true, OV0 = true, REDO = 0;
+  function cardFill() {
+    var P = (D && D.profile) || {}; CARD = P.card || null; CBASE = P.cardBase || P.card || null; NEWB = null; COMP = null; CARD_DIRTY = false;
+    OV0 = CARD ? !!(P.cardBase && P.cardBase.f !== CARD.f) : true; OV = OV0; $('cardOv').checked = OV;
+    cardDraw();
+  }
+  function cardRedo() {      // update 60: the card drawn again for the switch and the banner (shown at once, saved with Save Preview Card)
+    var src = NEWB ? Promise.resolve(NEWB.full) : CBASE ? picData(CBASE.f) : null, seq = ++REDO, on = OV && !!PHOTO;
+    if (!src) { cardDraw(); return; }
+    if (!NEWB && on === OV0) { COMP = null; CARD_DIRTY = false; cardDraw(); return; }      // back to the saved card
+    $('cardSave').disabled = true;
+    src.then(function (s) { return (on ? composeFrom(s, PHOTO.f) : Promise.resolve(null)).then(function (m) { return m || NEWB || { full: s, same: true }; }); })
+      .then(function (m) { if (seq !== REDO) return; COMP = m; CARD_DIRTY = true; $('cardLive').hidden = true; cardDraw(); },
+        function (e) { if (seq !== REDO) return; cardDraw(); msg('cardMsg', e.message, 'err'); });
+  }
+  $('cardOv').addEventListener('change', function () { OV = this.checked; msg('cardMsg', ''); cardRedo(); });
   function cardDraw() {
     var P = (D && D.profile) || {}, box = $('cardImg'), n = D && D.resorts ? D.resorts.length : 0;
     $('cardTitle').textContent = ($('pName').value.trim() || P.name || 'Your name') + ' \u00b7 Resorts';
@@ -517,6 +533,7 @@
     else box.textContent = initials(P.name || '');
     fillImgs(box);
     $('cardX').hidden = !(CARD || COMP); $('cardSave').disabled = !CARD_DIRTY;
+    $('cardOvW').hidden = !PHOTO; $('cardOvNo').hidden = !!PHOTO || !(CARD || COMP);      // update 60: the switch only with a profile photo
     $('cardSt').textContent = CARD_DIRTY ? 'Not saved yet. Press Save Preview Card.' : CARD ? 'Your preview card is saved.' : PHOTO ? 'No preview card saved: your profile photo is used.' : 'No preview card or profile photo yet: the first photo of your resorts is used.';
   }
   function picData(id) { return new Promise(function (ok, no) { var t = setTimeout(function () { no(new Error('A picture could not be loaded. Please try again.')); }, 20000); want(id, function (d) { clearTimeout(t); ok(d); }); }); }
@@ -563,8 +580,7 @@
     Crop.open(f, { ratio: 630 / 1200, out: 1200, small: 600, rect: true, title: 'Position your banner' }).then(function (c) {
       if (!c) return;
       NEWB = { full: c.full, thumb: c.thumb };
-      busy('Making your preview card...');
-      return composeFrom(c.full, PHOTO && PHOTO.f).then(function (m) { busy(''); COMP = m || NEWB; CARD_DIRTY = true; $('cardLive').hidden = true; cardDraw(); });
+      cardRedo();      // update 60: with or without the overlay, as the switch says
     }).catch(function (e) { busy(''); msg('cardMsg', e.message, 'err'); });
   });
   $('cardX').onclick = function () { CARD = null; CBASE = null; NEWB = null; COMP = null; CARD_DIRTY = true; $('cardLive').hidden = true; cardDraw(); };
@@ -573,12 +589,12 @@
     var fail = function (e) { busy(''); msg('cardMsg', 'Could not save: ' + e.message, 'err'); };
     if (!COMP) { cardPut(null, null).then(function () { msg('cardMsg', 'Preview card removed. Your profile photo is used.', 'ok'); toast('Preview card removed'); }, fail); return; }
     busy('Uploading your preview card...');
-    up(NEWB).then(function (b) { return COMP === NEWB ? [b, b] : up(COMP).then(function (m) { return [m, b]; }); })
+    (NEWB ? up(NEWB) : Promise.resolve(CBASE)).then(function (b) { return COMP === NEWB || COMP.same ? [b, b] : up(COMP).then(function (m) { return [m, b]; }); })      // update 60: a saved banner is not uploaded again
       .then(function (a) { return cardPut(a[0], a[1]); })
       .then(function () { msg('cardMsg', 'Preview card saved.', 'ok'); toast('Preview card saved'); }, fail);
   };
   function cardRegen(kick) {      // a new (or no) profile photo: the card is drawn again from the saved banner
-    var b = CBASE; if (!b) return;
+    var b = CBASE; if (!b || !OV0) return;      // update 60: not when the overlay is switched off
     var make = PHOTO ? picData(b.f).then(function (src) { return composeFrom(src, PHOTO.f); }) : Promise.resolve(null);
     busy('Updating your preview card...');
     make.then(function (m) { return m ? up(m) : b; }).then(function (card) { return cardPut(card, b, 'Updating your preview card...'); })

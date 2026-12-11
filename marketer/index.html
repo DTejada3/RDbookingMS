@@ -280,6 +280,14 @@
   .lp-t { padding:9px 12px 11px; } .lp-t small { display:block; color:var(--muted); font-size:11.5px; letter-spacing:.4px; } .lp-t b { display:block; font-size:15px; } .lp-t span { display:block; color:var(--muted); font-size:13px; }
   .cr-stage.rect .cr-mask { background:none; box-shadow:inset 0 0 0 10px rgba(15,23,42,.62); }
   .cr-stage.rect .cr-ring, .cr-stage.rect .cr-grid { border-radius:6px; }
+  .ov { display:flex; align-items:center; gap:12px; margin-top:14px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--pl); cursor:pointer; user-select:none; }      /* update 60: overlay switch */
+  .ov[hidden] { display:none; } .ov input { position:absolute; opacity:0; width:1px; height:1px; }
+  .ov .tr { flex:none; width:46px; height:26px; border-radius:99px; background:#CBD5E1; position:relative; transition:background .18s; }
+  .ov .tr::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.3); transition:transform .18s; }
+  .ov input:checked + .tr { background:var(--p); } .ov input:checked + .tr::after { transform:translateX(20px); }
+  .ov input:focus-visible + .tr { outline:3px solid #5EEAD4; outline-offset:2px; }
+  .ov .tx b { display:block; font-size:14.5px; } .ov .tx span { display:block; font-size:12.5px; color:var(--muted); }
+  #cardOvNo { margin-top:14px; }
   .lpl { margin-top:12px; background:var(--pl); border:1px solid var(--line); border-radius:12px; padding:12px; }      /* update 59: the live link preview after saving */
   .lpl h3 { font-size:14px; margin:6px 0 8px; color:var(--p); } .lpl-ok { display:block; color:var(--ok); font-size:14px; }
   .card-acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center; } .card-acts #cardSave { margin-left:auto; }
@@ -385,8 +393,10 @@
     <!-- update 73: link preview card, saved with its own button (never by Save profile or a resort save) -->
     <section class="card" aria-labelledby="hCard" id="cardCard">
       <h2 id="hCard">Public Link Preview Card <small class="opt">optional</small></h2>
-      <p class="hint" style="margin-top:0">The picture people see when your link is shared on Messenger, Facebook, Viber or WhatsApp. Upload a banner (best at 1200 &times; 630): your profile photo is placed in a circle in the middle. Without a banner, your profile photo is used.</p>
+      <p class="hint" style="margin-top:0">The picture people see when your link is shared on Messenger, Facebook, Viber or WhatsApp. Upload a banner (best at 1200 &times; 630). Your profile photo can be shown in a circle in the middle. Without a banner, your profile photo is used.</p>
       <div class="lp" id="cardLp"><div class="lp-img" id="cardImg"></div><div class="lp-t"><small>RDBOOKINGMS.COM</small><b id="cardTitle"></b><span id="cardDesc"></span></div></div>
+      <label class="ov" id="cardOvW" hidden><input type="checkbox" id="cardOv" checked><span class="tr" aria-hidden="true"></span><span class="tx"><b>Overlay Profile Picture in Center</b><span>Your profile photo in a circle in the middle of the banner</span></span></label>
+      <p class="hint" id="cardOvNo" hidden>Add a profile photo above to show it in the middle of your card.</p>
       <div class="card-acts"><label class="btn sm" for="cardIn">Upload image</label><input type="file" id="cardIn" accept="image/*" hidden>
         <button class="btn sm bad" type="button" id="cardX" hidden>Remove</button>
         <button class="btn pri sm" type="button" id="cardSave" disabled>Save Preview Card</button></div>
@@ -516,6 +526,6 @@
 <div class="ex-bg" id="exBg" hidden role="dialog" aria-modal="true" aria-labelledby="exT"><div class="ex-card"><div class="ex-ic" aria-hidden="true">&#127965;&#65039;</div><h2 id="exT">Exit RD Marketer?</h2><p>Are you sure you want to leave the app?</p><div class="ex-btns"><button class="btn ex-cancel" type="button" id="exNo">Cancel</button><button class="btn ex-go" type="button" id="exGo">Exit</button></div></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="/marketer/portal.js?v=af181894fd"></script>
+<script src="/marketer/portal.js?v=afbe365687"></script>
 </body>
 </html>
