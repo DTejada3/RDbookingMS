@@ -296,6 +296,33 @@
   // every photo of the resort in one list (older pages had several sections), at most PH_MAX on the page
   var PH_MAX = 30;
   function allPhotos(r) { var L = []; (r.sec || []).forEach(function (s) { (s.p || []).forEach(function (p) { L.push(p); }); }); return L.slice(0, PH_MAX); }
+  /* 2026-12-11 (website): the photos in pages of PG_PER (3 x 3). On a computer the pages are display:contents, so it is one
+   * 5-column grid; below 768 px each page is a swipeable 3 x 3 grid with dots and "Page 1 of N" (pagesWire). */
+  var PG_PER = 9;
+  function pagesHtml(PH) {
+    var P = Math.ceil(PH.length / PG_PER), h = '<div class="mk-pgrid" data-pages="' + P + '">';
+    for (var k = 0; k < P; k++) {
+      h += '<div class="mk-pg" role="group" aria-label="Photos, page ' + (k + 1) + ' of ' + P + '">' + PH.slice(k * PG_PER, (k + 1) * PG_PER).map(function (p, j) {
+        var i = k * PG_PER + j;
+        return '<button class="mk-gp" type="button" data-gi="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' + PH.length + ', tap to enlarge">' + imgTag(p[0], '') + '</button>'; }).join('') + '</div>';
+    }
+    h += '</div>';
+    if (P > 1) h += '<div class="mk-pnav"><button type="button" data-pgo="-1" aria-label="Previous photos" disabled>&lsaquo;</button><span class="mk-ptxt" aria-live="polite">Page 1 of ' + P + '</span>' +
+      '<button type="button" data-pgo="1" aria-label="More photos">&rsaquo;</button></div><div class="mk-pdots" aria-hidden="true">' +
+      Array.apply(null, Array(P)).map(function (x, k) { return '<i' + (k ? '' : ' class="on"') + '></i>'; }).join('') + '</div><p class="mk-phint">Swipe for more photos \u00b7 tap one to open it full size</p>';
+    return h;
+  }
+  function pagesWire(box) {
+    var g = box.querySelector('.mk-pgrid'), nav = box.querySelector('.mk-pnav'); if (!g || !nav) return;
+    var P = +g.getAttribute('data-pages'), dots = box.querySelectorAll('.mk-pdots i'), bs = nav.querySelectorAll('[data-pgo]'), txt = nav.querySelector('.mk-ptxt'), at = -1;
+    function sync() {
+      var k = Math.max(0, Math.min(P - 1, Math.round(g.scrollLeft / Math.max(1, g.clientWidth)))); if (k === at) return; at = k;
+      txt.textContent = 'Page ' + (k + 1) + ' of ' + P; bs[0].disabled = k === 0; bs[1].disabled = k === P - 1;
+      Array.prototype.forEach.call(dots, function (d, j) { d.className = j === k ? 'on' : ''; });
+    }
+    g.addEventListener('scroll', sync, { passive: true }); g.__page = function (d) { g.scrollTo({ left: Math.max(0, Math.min(P - 1, at + d)) * g.clientWidth, behavior: 'smooth' }); };
+    sync();
+  }
   function resortHTML(r) {
     var g = num(r.guests), b = num(r.beds), n = count(r), am = amen(r), f = firstPhoto(r), tips = notes(r.desc), PH = allPhotos(r);
     var meta = [r.loc ? ICON.pin + esc(r.loc) : '', g ? ICON.users + 'Up to ' + g + ' guests' : '', b ? ICON.bed + plural(b, 'bedroom') : ''].filter(Boolean);
@@ -304,14 +331,12 @@
         .map(function (x) { return '<li>' + ICON.check + esc(x) + '</li>'; }).join('') + '</ul></section>' : '');
     return '<a class="mk-back" href="#" data-back><span aria-hidden="true">&larr;</span> Back to All Resorts</a>' +
       '<div class="mk-rcard"><span class="mk-rlogo">' + (r.logo ? imgTag(r.logo, '') : f ? imgTag(f[0], '') : esc(initials(r.name))) + '</span>' +
-        '<div class="mk-rtext"><h2>' + esc(r.name) + '</h2>' + (meta.length ? '<p class="mk-meta">' + meta.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>' : '') + addrHtml(r) + '</div>' +
+        '<div class="mk-rtext"><h2>' + esc(r.name) + '</h2>' + (r.hi ? '<span class="mk-rtag">\u2605 ' + esc(r.hi) + '</span>' : '') + (meta.length ? '<p class="mk-meta">' + meta.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>' : '') + addrHtml(r) + '</div>' +
         '<div class="mk-rbtns">' + (rates(r).length ? '<button class="mk-seer" type="button" data-rates>' + ICON.tag + 'See Rates</button>' : '') +
         (hasContact() ? '<button class="mk-inq" type="button" data-inq>Inquire About This Resort <b aria-hidden="true">&rarr;</b></button>' : '') + '</div></div>' +
       (cards ? '<div class="mk-two' + (tips.length && (am.length || r.hi) ? '' : ' one') + '">' + cards + '</div>' : '') +
       (PH.length ? '<div class="mk-photos"><div class="mk-ph-head"><h3>Photo Gallery</h3><span>' + plural(PH.length, 'photo') + '</span></div>' +      // update 63: 5 x 6 grid
-        '<div class="mk-pgrid">' + PH.map(function (p, i) {
-          return '<button class="mk-gp" type="button" data-gi="' + i + '" aria-label="Photo ' + (i + 1) + ' of ' + PH.length + ', tap to enlarge">' + imgTag(p[0], '') + '</button>'; }).join('') +
-        '</div></div>' : '<div class="mk-empty">Photos are coming soon.</div>') +
+        pagesHtml(PH) + '</div>' : '<div class="mk-empty">Photos are coming soon.</div>') +
       (hasContact() ? '<div class="mk-ask" id="mkAsk"><div><b>Interested in ' + esc(r.name) + '?</b><span>Message ' + esc(D.name) + ' for rates and details.</span></div><nav class="mk-ct">' + contacts(D.contacts || {}, r.name) + '</nav></div>' : '');
   }
   /* ---------- update 73: resort address with Maps, and rates ---------- */
@@ -345,6 +370,11 @@
       SH.addEventListener('click', function (e) {
         var pk = e.target.closest('[data-pick]'); if (pk) { pick(pk.getAttribute('data-pick'), pk.getAttribute('data-r')); return; }
         if (e.target.closest('[data-inq]')) { inquire(); return; }
+        var cp = e.target.closest('[data-cp]');
+        if (cp) { copyText(cp.getAttribute('data-cp')).then(function (ok) {
+          if (!ok) { window.prompt('Copy this:', cp.getAttribute('data-cp')); return; }
+          cp.classList.add('ok'); cp.innerHTML = OK_SVG; toast('Copied: ' + cp.getAttribute('data-cp'));
+          setTimeout(function () { cp.classList.remove('ok'); cp.innerHTML = CP_SVG; }, 1600); }); return; }
         if (e.target === SH || e.target.closest('.mk-sh-x') || e.target.closest('#mkShL a')) shClose();
       });
     }
@@ -368,13 +398,29 @@
   function hasContact() { var c = D.contacts || {}; return !!(c.fb || c.email || phones(c).length); }
   /* Inquire: one way to reach the marketer opens it straight away; several open a small sheet with the choices */
   var SH = null;
+  /* 2026-12-11 (website): Inquire = a sheet of links (Facebook / Messenger, Call and Text for every mobile number, Email), each with Copy */
+  var CP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+    OK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+  function inqRow(icon, label, href, text, copy, ext) {
+    return '<div class="mk-ci"><span class="mk-ci-ic">' + icon + '</span><div class="mk-ci-t"><small>' + esc(label) + '</small><a href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : ' target="_top"') + '>' + esc(text) + '</a></div>' +
+      '<button class="mk-cp" type="button" data-cp="' + esc(copy) + '" aria-label="Copy ' + esc(label) + ': ' + esc(text) + '">' + CP_SVG + '</button></div>';
+  }
+  function inqHtml(resort) {
+    var c = D.contacts || {}, nums = phones(c), many = nums.length > 1, h = '';
+    var q = 'Hi ' + D.name + ', I saw ' + (resort ? resort + ' on ' : '') + 'your resorts page and I would like to ask about it.';
+    if (c.fb) { var ms = /m\.me|messenger\.com/i.test(c.fb); h += '<h4 class="mk-cg">Message</h4>' + inqRow(ms ? ICON.msgr : ICON.fb, ms ? 'Messenger' : 'Facebook', c.fb, c.fb.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''), c.fb, true); }
+    if (nums.length) {
+      h += '<h4 class="mk-cg">Call</h4>' + nums.map(function (n, i) { return inqRow(ICON.call, many ? 'Mobile ' + (i + 1) : 'Mobile', 'tel:' + dial(n), n, n); }).join('');
+      h += '<h4 class="mk-cg">Text</h4>' + nums.map(function (n, i) { return inqRow(ICON.text, (many ? 'Text mobile ' + (i + 1) : 'Text') + ' (message ready)', smsHref(n, q), n, n); }).join('');
+    }
+    if (c.email) h += '<h4 class="mk-cg">Email</h4>' + inqRow(ICON.mail, 'Email (subject ready)', 'mailto:' + c.email + '?subject=' + encodeURIComponent('Resort inquiry' + (resort ? ': ' + resort : '')) + '&body=' + encodeURIComponent(q), c.email, c.email);
+    return '<div class="mk-who2"><span class="mk-who2-av">' + (D.photo ? imgTag(D.photo, '') : esc(initials(D.name))) + '</span><div><b>' + esc(D.name) + '</b><small>Verified Resort Marketer' + (baseArea() ? ' \u00b7 ' + esc(baseArea()) : '') + '</small></div></div>' +
+      h + '<p class="mk-cfoot">Only the contact details ' + esc(D.name) + ' filled in are shown.</p>';
+  }
   function inquire() {
     if (!CUR) return;
-    var box = document.createElement('div'); box.innerHTML = contacts(D.contacts || {}, CUR.name);
-    var links = box.querySelectorAll('a, button');
-    if (links.length === 1 && links[0].tagName === 'A') { links[0].click(); return; }
-    if (links.length === 1) { pick(links[0].getAttribute('data-pick'), CUR.name); return; }
-    sheet('Inquire about ' + CUR.name, 'Choose how to reach ' + D.name + '. Your message mentions this resort.', box.innerHTML);
+    var l = sheet('Inquire about ' + CUR.name, 'Tap a link to contact ' + D.name + ', or copy it. Calls, texts and emails mention this resort.', inqHtml(CUR.name));
+    l.className = 'mk-inqs'; eager(l);
   }
   function shClose() { if (SH && !SH.hidden) { SH.hidden = true; document.body.style.overflow = ''; } }
   function jump(si) {
@@ -395,7 +441,7 @@
     if (!was && r) LIST_Y = window.scrollY;
     main.innerHTML = r ? resortHTML(r) : tools();
     document.title = (r ? r.name + ' - ' : '') + D.name + ' · Resorts';
-    if (r) { eager(main); Array.prototype.forEach.call(main.querySelectorAll('.mk-track'), dots); } else { list(); rvSection(); }
+    if (r) { eager(main); pagesWire(main); } else { list(); rvSection(); }
     window.scrollTo(0, r ? 0 : (was ? LIST_Y : 0));
     CUR = r || null;
     if (r && r !== was) { LD.show('Opening ' + r.name + '...', 'Getting the photos ready'); LD.until(main, 4); }      // 2026-12-11
@@ -428,6 +474,7 @@
     var t = e.target.closest ? e.target : null; if (!t) return;
     if (t.closest('[data-share]')) { share(); return; }
     if (t.closest('[data-inq]')) { inquire(); return; }
+    var pgo = t.closest('[data-pgo]'), pgr = root.querySelector('.mk-pgrid'); if (pgo) { if (pgr && pgr.__page) pgr.__page(+pgo.getAttribute('data-pgo')); return; }
     if (t.closest('[data-rates]')) { seeRates(); return; }      // update 73
     var pk = t.closest('[data-pick]'); if (pk) { pick(pk.getAttribute('data-pick'), pk.getAttribute('data-r')); return; }
     if (t.closest('[data-rate]')) { rvStart('rate'); return; }      // update 56
