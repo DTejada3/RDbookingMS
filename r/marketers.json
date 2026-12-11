@@ -11,6 +11,15 @@
    "c": "1tPoXGLp3TTuuskMe3LiGpCj0zcLdVMGq",
    "w": 1200,
    "h": 630
+  },
+  "demo-account": {
+   "u": 1797015895607,
+   "name": "DEMO Account",
+   "desc": "See the resorts DEMO Account promotes, with photos and contact details.",
+   "photo": "",
+   "v": "",
+   "checked": 1797015905907,
+   "c": ""
   }
  }
 }
