@@ -1,5 +1,5 @@
 {
- "tpl": "d3d9cea82c58d0ab-m3",
+ "tpl": "ba79fc7ef5631622-m3",
  "pages": {
   "ronwin-carlos": {
    "u": 1796981966030,
@@ -22,6 +22,15 @@
    "c": "1A84D2M_FKpVLZdlkRsISYbmUlTAs-rAu",
    "w": 1200,
    "h": 630
+  },
+  "juan-dela-cruz": {
+   "u": 1797022313761,
+   "name": "Juan Dela Cruz",
+   "desc": "See the resorts Juan Dela Cruz promotes, with photos and contact details.",
+   "photo": "",
+   "v": "",
+   "checked": 1797022326801,
+   "c": ""
   }
  }
 }
