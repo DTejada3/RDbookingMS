@@ -6,10 +6,12 @@
  *    so updates show up on the next visit. If the connection is slow or down, the saved copy opens.
  *  - app.css / app.js / gas-bridge.js carry a version (?v=...) and are kept until the next update.
  *  - Calls to the booking server (script.google.com) are never cached or touched.
- *  - Pages in sub-folders (the partner page and the Admin panel) are left alone: always loaded fresh.
+ *  - Pages in sub-folders (the partner page, the Admin panel, RD Marketer) are left alone: always loaded fresh.
+ *  - 2026-12-11: /app/ is the same page for the installed RD Booking app (manifest scope /app/, so the app no longer
+ *    covers /marketer/ or /admin/). It is served and kept like the page at /.
  */
-const BUILD = 'ee9494463a';
-const ASSETS = ["./","app.css?v=d858743b7a","app.js?v=d5a01025bf","gas-bridge.js?v=0571e91bfe","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
+const BUILD = '7ff71da3f6';
+const ASSETS = ["./","app.css?v=d858743b7a","app.js?v=2d85bf320a","gas-bridge.js?v=0571e91bfe","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
 const CACHE = 'rdb-' + BUILD;
 const RUNTIME = 'rdb-runtime';
 const CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
@@ -55,9 +57,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
 
   if (url.origin === self.location.origin) {
-    if (url.pathname.indexOf('/', 1) > 0) return;                     // /partners/, /admin/ ...: not part of the booking app, never cached
+    const appPage = /^\/app\/(index\.html)?$/.test(url.pathname);      // the installed app's page (2026-12-11)
+    if (!appPage && url.pathname.indexOf('/', 1) > 0) return;         // /partners/, /admin/, /marketer/ ...: not part of the booking app, never cached
     if (req.mode === 'navigate') {
-      if (!/^\/([^/]*\.html)?$/.test(url.pathname)) return;           // a resort's public page (/<page name>): always from the website, never the app
+      if (!appPage && !/^\/([^/]*\.html)?$/.test(url.pathname)) return;           // a resort's public page (/<page name>): always from the website, never the app
       event.respondWith(networkFirst(req, pageKey(url), 1500)); return;
     }
     if (url.searchParams.has('v')) { event.respondWith(cacheFirst(req, CACHE)); return; }   // versioned: safe to keep

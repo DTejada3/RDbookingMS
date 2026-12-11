@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Online resort bookings, confirmations, availability calendar, expenses and financial reports.">
+<link rel="canonical" href="https://rdbookingms.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RD Booking Management System">
+<meta property="og:title" content="RD Booking Management System">
+<meta property="og:description" content="Online resort bookings, confirmations, availability calendar, expenses and financial reports.">
+<meta property="og:url" content="https://rdbookingms.com/">
+<meta property="og:image" content="https://rdbookingms.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="RD Booking Management System logo">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="RD Booking Management System">
+<meta name="twitter:description" content="Online resort bookings, confirmations, availability calendar, expenses and financial reports.">
+<meta name="twitter:image" content="https://rdbookingms.com/og-image.jpg">
+<script src="/config.js"></script>
+<script src="/gas-bridge.js?v=0571e91bfe"></script>
+<script src="/analytics.js" defer></script>
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0F766E">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="RD Booking">
+<base target="_top">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RD Booking Management System</title>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet"></noscript>
+<script>
+  // The receipt-image tool (html2canvas) loads after the page is ready instead of delaying it.
+  (function () {
+    var url = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', loading = null, stub;
+    function load() {
+      if (!loading) loading = new Promise(function (resolve, reject) {
+        var s = document.createElement('script'); s.src = url; s.async = true; s.crossOrigin = 'anonymous';
+        s.onload = function () { window.html2canvas !== stub ? resolve() : reject(new Error('The image tool did not start.')); };
+        s.onerror = function () { s.remove(); loading = null; reject(new Error('The image tool could not load. Check your connection and try again.')); };
+        document.head.appendChild(s);
+      });
+      return loading;
+    }
+    stub = window.html2canvas = function () {
+      var args = arguments, self = this;
+      return load().then(function () { return window.html2canvas.apply(self, args); });
+    };
+    addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
+  })();
+</script>
+<link rel="stylesheet" href="/app.css?v=d858743b7a">
+<script>
+  /* ---------- DARK MODE (update 44) ----------
+   * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
+   * The dark colors are worked out here from the page's own styles, so every screen, pop-up and card follows and
+   * new styles need no extra work: for each style rule with colors, a twin rule "html.dark <selector>" is added
+   * right after it with light backgrounds made dark, dark text made light and borders dimmed. Strong colors
+   * (teal buttons, amber, rose) are kept. Receipts are paper: the twin rules skip everything inside .receipt.
+   * Runs before UiTheme, so the Modern theme's twins are taken out and put back together with the theme. */
+  window.DarkMode = (function () {
+    var KEY = 'rd_dark', root = document.documentElement, rootStyle = null;
+    function on() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+    function hsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, s = 0, d = mx - mn;
+      if (d) {
+        s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+        h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h *= 60;
+      }
+      return [h, s, l];
+    }
+    function css(h, s, l, a) {
+      return 'hsla(' + Math.round(h) + ',' + Math.round(s * 100) + '%,' + Math.round(l * 100) + '%,' + (a === undefined ? 1 : a) + ')';
+    }
+    function parse(c) {                                        // '#fff', '#0f766e', 'rgb(1, 2, 3)', 'rgba(1,2,3,.5)', 'white'
+      c = c.trim().toLowerCase();
+      if (c === 'white') return [255, 255, 255, 1];
+      if (c === 'black') return [0, 0, 0, 1];
+      var m = /^#([0-9a-f]{3,8})$/.exec(c);
+      if (m) {
+        var x = m[1];
+        if (x.length === 3 || x.length === 4) x = x.replace(/./g, '$&$&');
+        if (x.length !== 6 && x.length !== 8) return null;
+        return [parseInt(x.substr(0, 2), 16), parseInt(x.substr(2, 2), 16), parseInt(x.substr(4, 2), 16), x.length === 8 ? parseInt(x.substr(6, 2), 16) / 255 : 1];
+      }
+      m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,\/]+([\d.]+%?))?\s*\)$/.exec(c);
+      if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : (/%$/.test(m[4]) ? parseFloat(m[4]) / 100 : +m[4])];
+      return null;
+    }
+    // role: 'text' (color), 'bg' (backgrounds), 'line' (borders), 'any' (custom properties, svg fill/stroke)
+    function flip(c, role, name) {
+      var p = parse(c); if (!p) return null;
+      var a = p[3], t = hsl(p[0], p[1], p[2]), h = t[0], s = t[1], l = t[2];
+      var chroma = (Math.max(p[0], p[1], p[2]) - Math.min(p[0], p[1], p[2])) / 255;   // near-whites have a high HSL s but little color
+      var neutral = s < .18 || chroma < .16 || l >= .86 || l <= .16;
+      // custom properties: light ones (page, cards, lines, tints) turn dark; dark ones stay, because "color:var(--x)"
+      // is resolved and lightened where it is used, except --ink and --muted, which inline styles use for text
+      if (role === 'any' && /^--/.test(name || '') && l < .5 && !/^--(ink|muted)$/.test(name)) return null;
+      if (neutral) {
+        if (l >= .5) {
+          if (role === 'text') return null;                                         // light text stays light
+          var tint = s >= .18 && l < .995;
+          return css(tint ? h : 222, tint ? s * .45 : .3, (tint ? .12 : .09) + (1 - l) * .75, a);
+        }
+        if (role === 'bg' || role === 'line') return null;                          // dark backgrounds stay dark
+        return css(h, Math.min(s, .25), .93 - l * .5, a);                           // dark text becomes light
+      }
+      if (role === 'text' && l < .45) return css(h, Math.min(s, .75), .72, a);      // strong dark text (links, titles)
+      return null;                                                                  // strong colors stay as they are
+    }
+    function resolveVar(v) {
+      var m = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/.exec(v.trim()); if (!m) return null;
+      rootStyle = rootStyle || getComputedStyle(root);
+      return rootStyle.getPropertyValue(m[1]).trim() || null;
+    }
+    var COLOR = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|\b(?:white|black)\b/g;
+    function roleOf(p) {
+      if (p === 'color' || p === '-webkit-text-fill-color' || p === 'caret-color' || p === 'text-decoration-color') return 'text';
+      if (p === 'background-color' || p === 'background-image') return 'bg';
+      if (/^border(-\w+)*-color$/.test(p) || p === 'outline-color' || p === 'column-rule-color') return 'line';
+      if (p.indexOf('--') === 0 || p === 'fill' || p === 'stroke') return 'any';
+      return '';
+    }
+    // A twin repeats EVERY color declaration of its rule (changed or not): twins are all more specific than the
+    // normal rules, so a twin that left a color out would let a less specific rule's twin win over it.
+    function shorthandOf(st, p) {                              // 'border:1px solid var(--line)' reads as '' for its parts
+      var m = /^border-(top|right|bottom|left)-color$/.exec(p), list = [];
+      if (/^background-/.test(p)) list = ['background'];
+      else if (m) list = ['border-' + m[1], 'border', 'border-color'];
+      else if (p === 'outline-color') list = ['outline'];
+      for (var i = 0; i < list.length; i++) if (st.getPropertyValue(list[i])) return list[i];
+      return '';
+    }
+    function darkDecls(st) {
+      var out = [], done = {};
+      for (var i = 0; i < st.length; i++) {
+        var p = st[i], role = roleOf(p); if (!role) continue;
+        var v = st.getPropertyValue(p), nv = null;
+        if (!v) {                                               // part of a shorthand that uses var(): repeat the shorthand
+          var sh = shorthandOf(st, p);
+          if (sh && !done[sh]) { done[sh] = 1; out.push(sh + ':' + st.getPropertyValue(sh) + (st.getPropertyPriority(sh) ? ' !important' : '')); }
+          continue;
+        }
+        if (/var\(/.test(v)) {
+          if (role === 'text') { var rv = resolveVar(v); nv = rv ? flip(rv, 'text') : null; }   // other variables follow the html.dark :root twin
+        } else {
+          var ch = false;
+          nv = v.replace(COLOR, function (c) { var f = flip(c, role, p); if (f) { ch = true; return f; } return c; });
+          if (!ch) nv = null;
+        }
+        out.push(p + ':' + (nv || v) + (st.getPropertyPriority(p) ? ' !important' : ''));
+      }
+      return out.length ? out.join(';') : '';
+    }
+    function splitSel(s) {                                     // split on commas that are not inside ( )
+      var out = [], depth = 0, cur = '';
+      for (var i = 0; i < s.length; i++) {
+        var ch = s[i];
+        if (ch === '(') depth++; else if (ch === ')') depth--;
+        if (ch === ',' && !depth) { out.push(cur); cur = ''; } else cur += ch;
+      }
+      out.push(cur); return out;
+    }
+    var PSEUDO = /(::?(?:before|after|first-letter|first-line|placeholder|selection|marker|backdrop|-webkit-[\w-]+|-moz-[\w-]+))+$/;
+    function darkSel(sel) {
+      return splitSel(sel).map(function (s) {
+        s = s.trim();
+        var pm = PSEUDO.exec(s), pe = pm ? pm[0] : '', base = pm ? s.slice(0, pm.index) : s;
+        if (/^:root\b/.test(base)) base = 'html.dark' + base.slice(5);
+        else if (/^html(?=$|[.:#\[\s>~+])/.test(base)) base = 'html.dark' + base.slice(4);
+        else base = 'html.dark ' + base;
+        return base + ':not(.receipt, .receipt *)' + pe;
+      }).join(', ');
+    }
+    function walk(list) {
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i];
+        if (r.type === 1) {                                     // style rule
+          if (!r.style.length || /html\.dark/.test(r.selectorText)) continue;
+          var d = darkDecls(r.style); if (!d) continue;
+          try { (r.parentRule || r.parentStyleSheet).insertRule(darkSel(r.selectorText) + '{' + d + '}', i + 1); i++; } catch (e) {}
+        } else if (r.type === 4 || r.type === 12) {               // @media, @supports
+          if (/prefers-color-scheme/.test(r.conditionText || '')) continue;
+          walk(r.cssRules);
+        }
+      }
+    }
+    function make() {
+      for (var i = 0; i < document.styleSheets.length; i++) {
+        var s = document.styleSheets[i], r = null;
+        try { r = s.cssRules; } catch (e) { r = null; }
+        if (!r) continue;
+        for (var j = 0; j < r.length; j++) if (r[j].selectorText === '#ui-theme-start') { walk(r); return; }
+      }
+    }
+    function set(d) {
+      try { if (d) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) {}
+      root.classList.toggle('dark', !!d);
+      return !!d;
+    }
+    try { make(); } catch (e) {}
+    root.classList.toggle('dark', on());
+    return { on: on, set: set, toggle: function () { return set(!on()); } };
+  })();
+
+  /* ---------- INTERFACE CHOICE (update 41) ----------
+   * Modern (the update 39 theme) or Classic (the look before it). The choice is kept on this device (localStorage rd_ui).
+   * Classic takes the theme rules (everything after #ui-theme-start in the stylesheet) out of the page and keeps
+   * them, so switching back puts them in again without reloading. Runs in <head>, before the page is drawn. */
+  window.UiTheme = (function () {
+    var KEY = 'rd_ui', root = document.documentElement, kept = null;
+    function mode() { try { return localStorage.getItem(KEY) === 'classic' ? 'classic' : 'modern'; } catch (e) { return 'modern'; } }
+    function find() {
+      for (var i = 0; i < document.styleSheets.length; i++) {
+        var s = document.styleSheets[i], r = null;
+        try { r = s.cssRules; } catch (e) { r = null; }
+        if (!r) continue;
+        for (var j = 0; j < r.length; j++) if (r[j].selectorText === '#ui-theme-start') return { sheet: s, at: j };
+      }
+      return null;
+    }
+    function css(classic) {
+      var f = find(); if (!f) return;
+      var rules = f.sheet.cssRules;
+      if (classic && !kept) {
+        kept = [];
+        for (var i = f.at + 1; i < rules.length; i++) kept.push(rules[i].cssText);
+        for (var k = rules.length - 1; k > f.at; k--) f.sheet.deleteRule(k);
+      } else if (!classic && kept) {
+        for (var n = 0; n < kept.length; n++) { try { f.sheet.insertRule(kept[n], f.sheet.cssRules.length); } catch (e) {} }
+        kept = null;
+      }
+    }
+    function apply(m) {
+      var classic = m === 'classic';
+      if (window.PhoneFit) PhoneFit.reset();          // its copied phone rules must not be kept with the theme
+      css(classic);
+      root.classList.toggle('ui-classic', classic);
+      if (window.PhoneFit) PhoneFit.refresh();
+    }
+    function set(m) {
+      m = m === 'classic' ? 'classic' : 'modern';
+      try { if (m === 'classic') localStorage.setItem(KEY, 'classic'); else localStorage.removeItem(KEY); } catch (e) {}
+      apply(m);
+      return m;
+    }
+    try { apply(mode()); } catch (e) {}
+    return { mode: mode, set: set, classic: function () { return mode() === 'classic'; } };
+  })();
+
+  /* ---------- PHONE FIT ----------
+   * Some phones open pages in "Desktop site" mode (Chrome: menu > Desktop site; Safari: Request Desktop Website).
+   * The browser then ignores the viewport tag, lays the page out 980px wide and shrinks it: tiny text, desktop columns.
+   * When that happens on a touch screen, this scales the page back to the real screen width and turns on the
+   * phone layout rules (the @media max-width rules below) for that width. Normal phones and computers are untouched.
+   * Keep this block when updating Index.html. */
+  (function () {
+    var root = document.documentElement, applied = 1, added = [], units = [], timer = null;
+    var UNIT = /(-?\d*\.?\d+)((?:d|s|l)?v(?:h|w|min|max))\b/g;
+    function deviceWidth() {
+      var w = (window.screen && screen.width > 0) ? screen.width : Infinity, vv = window.visualViewport;
+      if (vv && vv.width > 0 && vv.scale > 0) w = Math.min(w, vv.width * vv.scale);
+      return w;
+    }
+    function touchScreen() {
+      return (navigator.maxTouchPoints || 0) > 0 || !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    }
+    function sheets(fn) {
+      for (var i = 0; i < document.styleSheets.length; i++) {
+        var s = document.styleSheets[i], r = null;
+        try { r = s.cssRules; } catch (e) { r = null; }        // other sites' stylesheets (fonts) cannot be read: skipped
+        if (r) fn(s, r);
+      }
+    }
+    function widthRuleMatches(text, w) {                      // only pure width conditions, e.g. (max-width: 620px)
+      var parts = String(text).toLowerCase().split(/\s+and\s+/), ok = parts.length > 0;
+      for (var i = 0; i < parts.length; i++) {
+        var m = /^\s*\(\s*(max|min)-width\s*:\s*(\d*\.?\d+)px\s*\)\s*$/.exec(parts[i]);
+        if (!m) return false;
+        if (m[1] === 'max' ? w > +m[2] : w < +m[2]) ok = false;
+      }
+      return ok;
+    }
+    function scaleUnits(rules, z) {                          // 100vh/94vw etc. would otherwise be multiplied by the zoom
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (r.cssRules && !r.style) { scaleUnits(r.cssRules, z); continue; }
+        if (!r.style) continue;
+        for (var k = 0; k < r.style.length; k++) {
+          var p = r.style[k], v = r.style.getPropertyValue(p);
+          if (!UNIT.test(v)) continue;
+          UNIT.lastIndex = 0;
+          units.push([r.style, p, v, r.style.getPropertyPriority(p)]);
+          r.style.setProperty(p, v.replace(UNIT, function (_, n, u) { return (+(n / z).toFixed(4)) + u; }), r.style.getPropertyPriority(p));
+        }
+      }
+    }
+    function reset() {
+      while (added.length) { var a = added.pop(); try { var list = a[0].cssRules; for (var i = list.length - 1; i >= 0; i--) if (list[i] === a[1]) { a[0].deleteRule(i); break; } } catch (e) {} }
+      while (units.length) { var u = units.pop(); try { u[0].setProperty(u[1], u[2], u[3]); } catch (e) {} }
+      root.style.zoom = ''; root.classList.remove('phone-fit'); applied = 1;
+    }
+    function fit() {
+      // Desktop site mode lays the page out ~980px wide. A page whose content is merely wider than the screen also makes
+      // innerWidth grow (Android widens the viewport to the content), so the layout width is clientWidth x the zoom in use.
+      var layout = Math.round(Math.min(window.innerWidth || Infinity, (root.clientWidth || window.innerWidth) * applied)), device = Math.round(deviceWidth());
+      var need = touchScreen() && device > 0 && device < 1024 && layout > device * 1.15;
+      var zoom = need ? layout / device : 1;
+      if (Math.abs(zoom - applied) < 0.02) return;
+      reset();
+      if (!need) return;
+      sheets(function (sheet, rules) {
+        for (var i = rules.length - 1; i >= 0; i--) {         // copy each phone rule right after its @media block (same order)
+          var r = rules[i];
+          if (!r.media || !r.cssRules || (window.matchMedia && matchMedia(r.media.mediaText).matches) || !widthRuleMatches(r.media.mediaText, device)) continue;
+          for (var j = r.cssRules.length - 1; j >= 0; j--) {
+            try { sheet.insertRule(r.cssRules[j].cssText, i + 1); added.push([sheet, sheet.cssRules[i + 1]]); } catch (e) {}
+          }
+        }
+        scaleUnits(rules, zoom);
+      });
+      root.style.zoom = String(zoom); root.classList.add('phone-fit'); applied = zoom;
+    }
+    function later() { clearTimeout(timer); timer = setTimeout(fit, 150); }
+    window.PhoneFit = {
+      refresh: fit,
+      reset: reset,                                           // used by UiTheme before it takes rules out or puts them back
+      active: function () { return applied !== 1; },
+      // receipt images are drawn from the page: drawing happens at normal scale, then the fit returns
+      suspend: function () { var z = root.style.zoom; if (!z) return function () {}; root.style.zoom = ''; return function () { root.style.zoom = z; }; }
+    };
+    try { fit(); } catch (e) {}
+    addEventListener('DOMContentLoaded', function () { try { fit(); } catch (e) {} });
+    addEventListener('load', function () { try { fit(); } catch (e) {} });
+    addEventListener('resize', later);
+    addEventListener('orientationchange', later);
+  })();
+</script>
+<script>
+  /* ---------- install as an app (update 48) ----------
+   * Chrome and Edge offer to install the app with a "beforeinstallprompt" event, which can come before the main
+   * program has started, so it is kept here for the Install app button (the Install part of the main script). */
+  window.__bip = null;
+  window.RD_TIMING = true;      // update 49: the website's server bridge measures each server call; showPerfLog shows it as "SEEN BY THE APP"
+  addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); window.__bip = e;
+    try { localStorage.removeItem('rd_inst_done'); } catch (x) {}          // offered again: it is not installed (any more)
+    try { document.dispatchEvent(new Event('rd-bip')); } catch (x) {}
+  });
+  addEventListener('appinstalled', function () {
+    window.__bip = null;
+    try { localStorage.setItem('rd_inst_done', '1'); } catch (x) {}
+    try { document.dispatchEvent(new Event('rd-installed')); } catch (x) {}
+  });
+</script>
+</head>
+<body>
+<!-- puzzle loader shapes (update 42), used by #loadBlock and the subscription check screen -->
+<svg class="pz-defs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><defs><clipPath id="pzc0"><path d="M0,0 L140,0 L140,47.6 C140,56 131.6,58.8 124.6,53.2 C114.8,46.2 102.2,54.6 102.2,70 C102.2,85.4 114.8,93.8 124.6,86.8 C131.6,81.2 140,84 140,92.4 L140,140 L92.4,140 C84,140 81.2,148.4 86.8,155.4 C93.8,165.2 85.4,177.8 70,177.8 C54.6,177.8 46.2,165.2 53.2,155.4 C58.8,148.4 56,140 47.6,140 L0,140 L0,0Z"/></clipPath><clipPath id="pzc1"><path d="M140,0 L280,0 L280,47.6 C280,56 288.4,58.8 295.4,53.2 C305.2,46.2 317.8,54.6 317.8,70 C317.8,85.4 305.2,93.8 295.4,86.8 C288.4,81.2 280,84 280,92.4 L280,140 L232.4,140 C224,140 221.2,131.6 226.8,124.6 C233.8,114.8 225.4,102.2 210,102.2 C194.6,102.2 186.2,114.8 193.2,124.6 C198.8,131.6 196,140 187.6,140 L140,140 L140,92.4 C140,84 131.6,81.2 124.6,86.8 C114.8,93.8 102.2,85.4 102.2,70 C102.2,54.6 114.8,46.2 124.6,53.2 C131.6,58.8 140,56 140,47.6 L140,0Z"/></clipPath><clipPath id="pzc2"><path d="M280,0 L420,0 L420,140 L372.4,140 C364,140 361.2,148.4 366.8,155.4 C373.8,165.2 365.4,177.8 350,177.8 C334.6,177.8 326.2,165.2 333.2,155.4 C338.8,148.4 336,140 327.6,140 L280,140 L280,92.4 C280,84 288.4,81.2 295.4,86.8 C305.2,93.8 317.8,85.4 317.8,70 C317.8,54.6 305.2,46.2 295.4,53.2 C288.4,58.8 280,56 280,47.6 L280,0Z"/></clipPath><clipPath id="pzc3"><path d="M0,140 L47.6,140 C56,140 58.8,148.4 53.2,155.4 C46.2,165.2 54.6,177.8 70,177.8 C85.4,177.8 93.8,165.2 86.8,155.4 C81.2,148.4 84,140 92.4,140 L140,140 L140,187.6 C140,196 148.4,198.8 155.4,193.2 C165.2,186.2 177.8,194.6 177.8,210 C177.8,225.4 165.2,233.8 155.4,226.8 C148.4,221.2 140,224 140,232.4 L140,280 L0,280 L0,140Z"/></clipPath><clipPath id="pzc4"><path d="M140,140 L187.6,140 C196,140 198.8,131.6 193.2,124.6 C186.2,114.8 194.6,102.2 210,102.2 C225.4,102.2 233.8,114.8 226.8,124.6 C221.2,131.6 224,140 232.4,140 L280,140 L280,187.6 C280,196 271.6,198.8 264.6,193.2 C254.8,186.2 242.2,194.6 242.2,210 C242.2,225.4 254.8,233.8 264.6,226.8 C271.6,221.2 280,224 280,232.4 L280,280 L140,280 L140,232.4 C140,224 148.4,221.2 155.4,226.8 C165.2,233.8 177.8,225.4 177.8,210 C177.8,194.6 165.2,186.2 155.4,193.2 C148.4,198.8 140,196 140,187.6 L140,140Z"/></clipPath><clipPath id="pzc5"><path d="M280,140 L327.6,140 C336,140 338.8,148.4 333.2,155.4 C326.2,165.2 334.6,177.8 350,177.8 C365.4,177.8 373.8,165.2 366.8,155.4 C361.2,148.4 364,140 372.4,140 L420,140 L420,280 L280,280 L280,232.4 C280,224 271.6,221.2 264.6,226.8 C254.8,233.8 242.2,225.4 242.2,210 C242.2,194.6 254.8,186.2 264.6,193.2 C271.6,198.8 280,196 280,187.6 L280,140Z"/></clipPath><path id="pzo0" d="M0,0 L140,0 L140,47.6 C140,56 131.6,58.8 124.6,53.2 C114.8,46.2 102.2,54.6 102.2,70 C102.2,85.4 114.8,93.8 124.6,86.8 C131.6,81.2 140,84 140,92.4 L140,140 L92.4,140 C84,140 81.2,148.4 86.8,155.4 C93.8,165.2 85.4,177.8 70,177.8 C54.6,177.8 46.2,165.2 53.2,155.4 C58.8,148.4 56,140 47.6,140 L0,140 L0,0Z"/><path id="pzo1" d="M140,0 L280,0 L280,47.6 C280,56 288.4,58.8 295.4,53.2 C305.2,46.2 317.8,54.6 317.8,70 C317.8,85.4 305.2,93.8 295.4,86.8 C288.4,81.2 280,84 280,92.4 L280,140 L232.4,140 C224,140 221.2,131.6 226.8,124.6 C233.8,114.8 225.4,102.2 210,102.2 C194.6,102.2 186.2,114.8 193.2,124.6 C198.8,131.6 196,140 187.6,140 L140,140 L140,92.4 C140,84 131.6,81.2 124.6,86.8 C114.8,93.8 102.2,85.4 102.2,70 C102.2,54.6 114.8,46.2 124.6,53.2 C131.6,58.8 140,56 140,47.6 L140,0Z"/><path id="pzo2" d="M280,0 L420,0 L420,140 L372.4,140 C364,140 361.2,148.4 366.8,155.4 C373.8,165.2 365.4,177.8 350,177.8 C334.6,177.8 326.2,165.2 333.2,155.4 C338.8,148.4 336,140 327.6,140 L280,140 L280,92.4 C280,84 288.4,81.2 295.4,86.8 C305.2,93.8 317.8,85.4 317.8,70 C317.8,54.6 305.2,46.2 295.4,53.2 C288.4,58.8 280,56 280,47.6 L280,0Z"/><path id="pzo3" d="M0,140 L47.6,140 C56,140 58.8,148.4 53.2,155.4 C46.2,165.2 54.6,177.8 70,177.8 C85.4,177.8 93.8,165.2 86.8,155.4 C81.2,148.4 84,140 92.4,140 L140,140 L140,187.6 C140,196 148.4,198.8 155.4,193.2 C165.2,186.2 177.8,194.6 177.8,210 C177.8,225.4 165.2,233.8 155.4,226.8 C148.4,221.2 140,224 140,232.4 L140,280 L0,280 L0,140Z"/><path id="pzo4" d="M140,140 L187.6,140 C196,140 198.8,131.6 193.2,124.6 C186.2,114.8 194.6,102.2 210,102.2 C225.4,102.2 233.8,114.8 226.8,124.6 C221.2,131.6 224,140 232.4,140 L280,140 L280,187.6 C280,196 271.6,198.8 264.6,193.2 C254.8,186.2 242.2,194.6 242.2,210 C242.2,225.4 254.8,233.8 264.6,226.8 C271.6,221.2 280,224 280,232.4 L280,280 L140,280 L140,232.4 C140,224 148.4,221.2 155.4,226.8 C165.2,233.8 177.8,225.4 177.8,210 C177.8,194.6 165.2,186.2 155.4,193.2 C148.4,198.8 140,196 140,187.6 L140,140Z"/><path id="pzo5" d="M280,140 L327.6,140 C336,140 338.8,148.4 333.2,155.4 C326.2,165.2 334.6,177.8 350,177.8 C365.4,177.8 373.8,165.2 366.8,155.4 C361.2,148.4 364,140 372.4,140 L420,140 L420,280 L280,280 L280,232.4 C280,224 271.6,221.2 264.6,226.8 C254.8,233.8 242.2,225.4 242.2,210 C242.2,194.6 254.8,186.2 264.6,193.2 C271.6,198.8 280,196 280,187.6 L280,140Z"/><clipPath id="pzcAll"><rect width="420" height="280" rx="6"/></clipPath></defs></svg>
+<!-- one-time note about what this app keeps on the device (update 47) -->
+<div class="store-note" id="storeNote" role="region" aria-label="Storage notice" hidden><p>This app saves your license key, sign-in and display choices on this device so it works. No advertising or tracking cookies. <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p><button type="button" id="btnStoreOk">OK</button></div>
+<!-- install as an app (update 48): the card (Android, computers, in-app browsers, Mac Safari); its text is set by the script -->
+<div class="inst-card" id="instCard" role="region" aria-label="Install the app" hidden>
+  <div class="ic-top"><div class="ic-ico" id="instIco"></div><div class="ic-txt"><b id="instTitle"></b><span id="instSub"></span></div><button type="button" class="ic-x" id="btnInstX" aria-label="Close">&times;</button></div>
+  <div class="ic-btns"><button type="button" class="ic-no" id="btnInstNo">Not now</button><button type="button" class="ic-go" id="btnInstGo"></button></div>
+</div>
+<!-- ================= SUBSCRIPTION / LICENSE KEY GATE ================= -->
+<div id="licScreen">
+  <div class="pin-card">
+    <div class="pin-lock" id="licIcon"><svg class="pz" viewBox="-40 -40 500 360" aria-hidden="true" focusable="false"><g class="pz-p" style="--dx:-70px;--dy:-60px;--r:-14deg;--d:0.00s"><g clip-path="url(#pzc0)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo0" class="pz-o"/></g><g class="pz-p" style="--dx:0px;--dy:-80px;--r:10deg;--d:0.33s"><g clip-path="url(#pzc1)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo1" class="pz-o"/></g><g class="pz-p" style="--dx:70px;--dy:-60px;--r:16deg;--d:0.11s"><g clip-path="url(#pzc2)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo2" class="pz-o"/></g><g class="pz-p" style="--dx:-70px;--dy:60px;--r:12deg;--d:0.55s"><g clip-path="url(#pzc3)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo3" class="pz-o"/></g><g class="pz-p" style="--dx:0px;--dy:80px;--r:-10deg;--d:0.22s"><g clip-path="url(#pzc4)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo4" class="pz-o"/></g><g class="pz-p" style="--dx:70px;--dy:60px;--r:-16deg;--d:0.44s"><g clip-path="url(#pzc5)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo5" class="pz-o"/></g><image class="pz-full" clip-path="url(#pzcAll)" href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></svg><span class="pz-alt">&#8987;</span></div>
+    <h1 id="licTitle">Checking your subscription...</h1>
+    <p id="licText">One moment please.</p>
+    <div class="lic-acct" id="licAcct"></div>
+    <div id="licRenew"></div>
+    <div id="licKeyBox" style="display:none;text-align:left">
+      <label for="licKey">License key</label>
+      <input id="licKey" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="BK-XXXX-XXXX-XXXX" required>
+      <button class="primary" id="btnLicAct" type="button">Activate</button>
+    </div>
+    <a class="pin-back lic-alt" id="lnkLicDemo" style="display:none">No license key yet? Start a free 7-day demo</a>
+    <div id="licRegBox" style="display:none;text-align:left">
+      <fieldset class="reg-role" id="regRole" hidden><legend>I am a</legend>
+        <label><input type="radio" name="regRole" value="Owner" checked><b>Resort Owner</b><small>Bookings, receipts and reports for my resorts</small></label>
+        <label><input type="radio" name="regRole" value="Marketer"><b>Resort Marketer</b><small>A profile and photo showcase of the resorts I promote</small></label>
+      </fieldset>
+      <p class="reg-role-note" id="regRoleNote" hidden>Marketer accounts sign in at rdbookingms.com/marketer. The referral program is for Resort Owners only.</p>
+      <label for="regName" id="regNameLbl">Business name</label>
+      <input id="regName" maxlength="100" autocomplete="organization" required>
+      <label for="regEmail">Your email address</label>
+      <input id="regEmail" type="email" inputmode="email" maxlength="120" autocomplete="email" autocapitalize="off" spellcheck="false" required>
+      <label for="regPhone">Phone (optional)</label>
+      <input id="regPhone" type="tel" maxlength="40" autocomplete="tel">
+      <div class="ref-banner" id="regReferralBanner" hidden><strong>Share the rewards</strong><p id="regReferralText"></p></div>
+      <div id="regReferralBox" hidden><label for="regReferral">Referral code (optional)</label><input id="regReferral" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Enter your invitation code"></div>
+      <div id="regPromoBox" hidden><label for="regPromo">Promo code (optional)</label>
+        <div class="promo-row"><input id="regPromo" maxlength="20" autocapitalize="characters" autocomplete="off" placeholder="Enter a promo code"><button class="ghost-btn" id="btnPromoApply" type="button">Apply</button></div>
+        <div class="promo-msg" id="regPromoMsg" role="status" aria-live="polite"></div></div>
+      <label for="regPin1">Choose your 6-digit PIN</label>
+      <input class="pin-input" id="regPin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="------" required>
+      <label for="regPin2">Type the PIN again</label>
+      <input class="pin-input" id="regPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="------" required>
+      <div class="hp-trap" aria-hidden="true"><label for="regWebsite">Leave this empty</label><input id="regWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <div class="lic-hint">The PIN must have six digits; avoid simple sequences or repeated digits. Your license key is sent to this email address, so please type it carefully. Your own private booking sheet is created for you automatically.</div>
+      <label class="lic-terms" id="regTermsBox" style="display:none"><input type="checkbox" id="regTerms"><span>I have read and accept the <a id="regTermsLink" target="_blank" rel="noopener noreferrer">Terms and Conditions</a></span></label>
+      <button class="primary" id="btnLicReg" type="button">Start my free 7-day demo</button>
+      <a class="pin-back lic-alt" id="lnkLicHaveKey" style="text-align:center">I already have a license key</a>
+    </div>
+    <div id="licSetupBox" style="display:none;text-align:left">
+      <label for="setPin1">Choose your 6-digit PIN</label>
+      <input class="pin-input" id="setPin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="------">
+      <label for="setPin2">Type the PIN again</label>
+      <input class="pin-input" id="setPin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" placeholder="------">
+      <div class="lic-hint">You will enter this PIN every time you open the app. Only you know it.</div>
+      <button class="primary" id="btnLicSetup" type="button">Create my booking sheet</button>
+    </div>
+    <a class="pin-back lic-alt" id="lnkLicNew" style="display:none">Start again with a new, empty booking sheet</a>
+    <a class="primary lic-link" id="licSignIn" target="_top" style="display:none">Sign in with Google</a>
+    <button class="ghost" id="btnLicRetry" type="button" style="display:none;width:100%;margin-top:12px">Check again</button>
+    <a class="pin-back" id="lnkLicKey" style="display:none">Enter a different license key</a>
+    <div id="licMsg" aria-live="polite"></div>
+    <nav class="legal-foot" aria-label="Legal"><a href="/privacy.html" target="_blank" rel="noopener">Privacy</a><span aria-hidden="true">&middot;</span><a href="/terms.html" target="_blank" rel="noopener">Terms</a><span aria-hidden="true">&middot;</span><a href="mailto:RDbookingMS@gmail.com">Contact</a></nav>
+  </div>
+</div>
+
+<!-- ================= PIN PAGE ================= -->
+<div id="pinScreen">
+  <section id="pinCalendar" hidden aria-label="Resort booking calendar" aria-busy="true">
+    <h2 id="pcHeading">Booking calendar</h2>
+    <p class="hint">View day and overnight availability, then sign in below. Guest and payment details stay private.</p>
+    <div class="pc-tools"><select id="pcResort" aria-label="Resort"></select><button id="pcPrev" type="button" aria-label="Previous month">‹</button><strong id="pcMonth"></strong><button id="pcNext" type="button" aria-label="Next month">›</button><button id="pcToday" type="button">Today</button><button id="pcRefresh" type="button">Refresh</button><button id="pcDownload" type="button" disabled>Download image</button></div>
+    <div class="cal-pub" id="pcPub" hidden></div>
+    <div id="pcStatus" role="status" aria-live="polite">Loading calendar…</div>
+    <div id="pcGrid" class="cal-grid"></div>
+    <div class="cal-legend" id="pcLegend" hidden><div id="pcKey"></div>Each date is split in two: <b>upper-left = AM</b>, <b>lower-right = PM</b>. Custom bookings shade the Day Tour (AM) or Overnight (PM) slot their hours overlap; stripes mean two bookings share a half. G# numbers identify bookings without revealing names. Tap a date to see its booked times.</div>
+  </section>
+  <div class="pin-card">
+    <div class="pin-lock">&#128274;</div>
+
+    <div id="pin_enter">
+      <h1>Enter PIN</h1>
+      <p>Enter all 6 digits to sign in automatically.</p>
+      <label for="pinEnter">Booking PIN</label>
+      <input class="pin-input" id="pinEnter" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="------" aria-describedby="pinLoadStatus pinMsg" disabled>
+      <div id="pinLoadStatus" role="status">Loading the calendar before sign-in…</div>
+      <button class="primary" id="btnUnlock" type="button" disabled>Unlock</button>
+      <div class="pin-or" id="pinBioOr" hidden><span>or</span></div>
+      <button type="button" class="pin-bio" id="btnPinBio" hidden><span class="pb-ic" id="pinBioIco" aria-hidden="true"></span><span id="pinBioTxt">Login with Biometrics</span></button>
+      <div class="pin-links"><a id="lnkChange">Change PIN</a><a id="lnkBio" hidden>Use Face ID</a><a id="lnkForgot">Forgot PIN?</a></div>
+    </div>
+
+    <div id="pin_change" style="display:none">
+      <h1>Change PIN</h1>
+      <p>Enter your current PIN, then choose a new 6-digit PIN.</p>
+      <label>Old PIN</label>
+      <input class="pin-input" id="pinOld" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="------">
+      <label>New PIN</label>
+      <input class="pin-input" id="pinNew1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="------">
+      <label>Confirm new PIN</label>
+      <input class="pin-input" id="pinNew2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="------">
+      <button class="primary" id="btnChange" type="button">Save New PIN</button>
+      <a class="pin-back" data-back>Back</a>
+    </div>
+
+    <div id="pin_forgot" style="display:none">
+      <h1>Forgot PIN</h1>
+      <p>Enter the Admin PIN to create a new booking PIN.</p>
+      <input class="pin-input admin" id="pinAdmin" type="password" autocomplete="off" placeholder="Admin PIN">
+      <button class="primary" id="btnAdmin" type="button">Continue</button>
+      <a class="pin-back" id="lnkPrAdm" style="display:block;margin-top:12px">Forgot the Admin PIN too?</a>
+      <a class="pin-back" data-back>Back</a>
+    </div>
+
+    <div id="pin_admreset" style="display:none">
+      <h1>Reset the Admin PIN</h1>
+      <p>A 6-digit code will be emailed to <b class="secEmailTxt">the email of this Google Sheet</b>. Enter it here with a new 6-digit Admin PIN.</p>
+      <button class="ghost" id="btnPrSend" type="button" style="width:100%">Email me a code</button>
+      <div id="prStep2" style="display:none;margin-top:10px;text-align:left">
+        <label>6-digit code</label><input class="pin-input" id="prCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="------">
+        <label>New Admin PIN (6 digits)</label><input class="pin-input" id="prPin1" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" placeholder="------">
+        <label>Confirm new Admin PIN</label><input class="pin-input" id="prPin2" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" placeholder="------">
+        <button class="primary" id="btnPrApply" type="button" style="width:100%">Set new Admin PIN</button>
+      </div>
+      <div class="adm-msg" id="prMsg" style="text-align:center"></div>
+      <a class="pin-back" id="lnkPrBack">Back</a>
+    </div>
+
+    <div id="pin_reset" style="display:none">
+      <h1>Create new PIN</h1>
+      <p>Admin PIN accepted. Choose a new 6-digit PIN.</p>
+      <label>New PIN</label>
+      <input class="pin-input" id="rstNew1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="------">
+      <label>Confirm new PIN</label>
+      <input class="pin-input" id="rstNew2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="------">
+      <button class="primary" id="btnReset" type="button">Save New PIN</button>
+      <a class="pin-back" data-back>Cancel</a>
+    </div>
+
+    <div id="pinMsg" role="status" aria-live="polite"></div>
+    <nav class="legal-foot" aria-label="Legal"><a href="/privacy.html" target="_blank" rel="noopener">Privacy</a><span aria-hidden="true">&middot;</span><a href="/terms.html" target="_blank" rel="noopener">Terms</a><span aria-hidden="true">&middot;</span><a href="mailto:RDbookingMS@gmail.com">Contact</a></nav>
+    <div class="pin-sub" id="pinSub"></div>
+    <a class="pin-back" id="lnkPinKey" style="display:none">Use a different license key</a>
+  </div>
+</div>
+
+<!-- ================= NAVIGATION (update 39): bottom bar on phones, sidebar on computers ================= -->
+<nav id="appNav" aria-label="Main">
+  <div class="nv-brand"><b>RD Booking</b><small id="navBiz"></small></div>
+  <button class="nv" type="button" data-go="menu" data-for="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></button>
+  <button class="nv" type="button" data-go="cal" data-for=""><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span>Calendar</span></button>
+  <button class="nv nv-fab" type="button" data-go="new" data-for="form" title="New booking"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New booking</span></button>
+  <button class="nv" type="button" data-go="up" data-for="" data-also="closed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg><span>Bookings</span></button>
+  <button class="nv" type="button" data-go="rep" data-for="report" data-also="expenses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.2A9 9 0 1 0 20.8 14H10z"/><path d="M14 3.5A9 9 0 0 1 20.5 10H14z"/></svg><span>Finance</span></button>
+  <button class="nv nv-x" type="button" data-go="closed" data-for="closed"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Closed bookings</span></button>
+  <button class="nv nv-x" type="button" data-go="quick" data-for=""><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Quick date check</span></button>
+  <button class="nv nv-x" type="button" data-go="exp" data-for="expenses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span>Expenses</span></button>
+  <button class="nv nv-x" type="button" data-go="admin" data-for="admin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span><span class="nv-long">Admin Settings</span><span class="nv-short">Admin</span></span></button>
+  <div class="nv-sep nv-x" aria-hidden="true"></div>
+  <button class="nv nv-x nv-lock" type="button" data-go="lock" data-for=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Lock</span></button>
+</nav>
+
+<!-- ================= MAIN MENU (Dashboard) ================= -->
+<div id="menuScreen" style="display:none">
+  <div class="menu-wrap">
+    <div class="menu-top"><h1>Dashboard</h1><div class="menu-tools"><button class="sub-btn" id="btnSub" type="button" style="display:none" title="Your subscription"></button><button class="bell-btn" id="btnBell" type="button" title="Ended bookings that need attention" aria-label="Ended bookings that need attention"><span aria-hidden="true">&#128276;</span><span class="cnt" id="bellCnt">0</span></button><button class="bell-btn theme-btn" id="btnTheme" type="button" title="Dark mode" aria-label="Dark mode" aria-pressed="false"><svg class="ic-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/></svg><svg class="ic-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button><button class="lock-btn" id="btnMenuLock" type="button" style="float:none">&#128274; Lock</button></div></div>
+    <p class="menu-sub" id="menuSub"></p>
+    <div id="subBanner"></div>
+    <div class="ref-banner" id="menuReferral" hidden></div>
+    <div id="guestBanner" aria-live="polite"></div>
+    <div id="dashMsg"></div>
+    <div id="upcomingSummary" aria-live="polite" hidden></div>
+    <section class="dash-cal" id="dashCal" aria-label="Booking calendar"></section>
+    <h2 class="menu-h"><span class="ph-only">More tools</span><span class="pc-only">Shortcuts</span></h2>
+    <div class="menu-grid">
+      <button class="menu-card" id="mnNew" type="button"><span class="ic">&#10133;</span><span class="t">Start New Booking</span><span class="d">Fill in the booking form and create the confirmation receipt.</span></button>
+      <button class="menu-card c2" id="mnCal" type="button"><span class="ic">&#128197;</span><span class="t">Check Calendar</span><span class="d">See which dates and time slots are already booked.</span></button>
+      <button class="menu-card c3" id="mnUp" type="button"><span class="ic">&#128203;</span><span class="t">View/Modify Upcoming Booking</span><span class="d">Search bookings and read their notes, modify details, regenerate receipts, cancel or permanently delete.</span></button>
+      <button class="menu-card c8" id="mnClosed" type="button"><span class="ic">&#128274;</span><span class="t">View/Modify Closed Booking</span><span class="d">Settled bookings from the last 3 months. Reopen one in the Modify form; saving needs a code sent to the business email.</span></button>
+      <button class="menu-card c5" id="mnQuick" type="button"><span class="ic">&#128269;</span><span class="t">Quick Date Check</span><span class="d">Pick a resort and a date to see which booking types are open and which bookings conflict.</span></button>
+      <button class="menu-card c7" id="mnExp" type="button"><span class="ic">&#128176;</span><span class="t">Resort Expenses</span><span class="d">Record what each resort spends (electricity, chlorine, repairs and more) with receipt photos, then edit or delete records.</span></button>
+      <button class="menu-card c4" id="mnRep" type="button"><span class="ic">&#128202;</span><span class="t">Financial Report</span><span class="d">Income, expenses, net income, agent ranking and return of investment, by month or year. Choose what to show.</span></button>
+      <button class="menu-card c6" id="mnAdmin" type="button"><span class="ic">&#9881;</span><span class="t">Admin Settings</span><span class="d">Manage resorts (including owned or rented), check-in and check-out times, fees and amenities, and business settings.</span></button>
+    </div>
+    <div id="menuMsg"></div>
+    <div class="menu-foot" id="menuFoot"></div>
+    <div class="menu-dl" id="menuDl" style="display:none"></div>
+    <div class="menu-ui" id="menuUi"></div>
+  </div>
+</div>
+
+<!-- ================= RESORT EXPENSES ================= -->
+<div id="expenseScreen" style="display:none">
+  <div class="rep-wrap">
+    <div class="rep-top">
+      <button class="ghost" id="btnExBack" type="button">&lsaquo; Menu</button>
+      <h2>Resort Expenses</h2>
+      <button class="ghost" id="btnExRep" type="button">Report</button>
+      <button class="primary" id="btnExAdd" type="button">+ Add Expense</button>
+    </div>
+    <div class="panel rep-filters">
+      <div><label>Resort</label><select id="exfResort"></select></div>
+      <div><label>Year</label><select id="exfYear"></select></div>
+      <div><label>Month</label><select id="exfMonth"></select></div>
+      <div><label>Type</label><select id="exfType"><option value="">All types</option><option value="Product">Product</option><option value="Service">Service</option></select></div>
+      <div style="flex:2 1 220px"><label>Search</label><input id="exfSearch" type="search" placeholder="Description or paid to"></div>
+    </div>
+    <div class="exp-sum" id="exSum"></div>
+    <div class="adm-msg" id="exMsg"></div>
+    <div id="exList"></div>
+  </div>
+</div>
+
+<!-- ================= CLOSED (SETTLED) BOOKINGS ================= -->
+<div id="closedScreen" style="display:none">
+  <div class="rep-wrap">
+    <div class="rep-top">
+      <button class="ghost" id="btnClBack" type="button">&lsaquo; Menu</button>
+      <h2>Closed Bookings</h2>
+      <span class="cl-range" id="clRange"></span>
+    </div>
+    <div class="panel rep-filters">
+      <div style="flex:1 1 100%"><label for="clSearch">Search</label><input id="clSearch" type="search" placeholder="Invoice no., guest name, resort or date (e.g. Nov 21)"></div>
+    </div>
+    <div class="adm-msg" id="clMsg"></div>
+    <div id="clList"></div>
+  </div>
+</div>
+
+<!-- ================= FINANCIAL REPORT ================= -->
+<div id="reportScreen" style="display:none">
+  <div class="rep-wrap">
+    <div class="rep-top">
+      <button class="ghost" id="btnRepBack" type="button">&lsaquo; Menu</button>
+      <h2>Financial Report</h2>
+      <button class="ghost" id="btnRepExp" type="button">Expenses</button>
+      <button class="primary" id="btnRepDl" type="button" disabled>Download PDF</button>
+    </div>
+    <div class="panel rep-filters">
+      <div style="flex:2 1 230px"><label>Show in the report</label>
+        <select id="repView">
+          <option value="all">Everything (all sections)</option>
+          <option value="ie">Income and expenses</option>
+          <option value="inc">Income only</option>
+          <option value="exp">Expenses only</option>
+          <option value="roi">Return of investment only</option>
+        </select></div>
+      <div><label>Resort</label>
+        <select id="repResort"></select></div>
+      <div><label>View by</label>
+        <div class="radios"><label class="rd"><input type="radio" name="repMode" value="month" checked> Month</label><label class="rd"><input type="radio" name="repMode" value="year"> Year</label><label class="rd"><input type="radio" name="repMode" value="range"> Custom dates</label></div></div>
+      <div id="repYearWrap"><label for="repYear">Year</label><select id="repYear"></select></div>
+      <div id="repMonthWrap"><label>Month</label><select id="repMonth"></select></div>
+      <div id="repRangeWrap" hidden><div class="row"><div><label for="repFrom">From (inclusive)</label><input id="repFrom" type="date"></div><div><label for="repTo">To (inclusive)</label><input id="repTo" type="date"></div></div><button class="ghost sm" id="btnRepRange" type="button">Apply dates</button></div>
+      <div id="repBasisWrap"><label>Bookings based on</label>
+        <select id="repBasis"><option value="checkin">Check-in (stay) date</option><option value="booking">Down payment date</option></select></div>
+    </div>
+    <div id="repMsg"></div>
+    <div id="repContent"></div>
+  </div>
+</div>
+
+<!-- ================= ADMIN SETTINGS ================= -->
+<div id="adminScreen" style="display:none">
+  <div class="rep-wrap">
+    <div class="rep-top">
+      <button class="ghost" id="btnAdmBack" type="button">&lsaquo; Menu</button>
+      <h2>Admin Settings</h2>
+      <button class="ghost" id="btnAdmLock" type="button">Close admin access</button>
+    </div>
+    <div class="adm-tabs" id="admTabs">
+      <button type="button" data-tab="resorts" class="on">Resorts</button>
+      <button type="button" data-tab="tf">Times and Fees</button>
+      <button type="button" data-tab="hol">Holidays</button>
+      <button type="button" data-tab="biz">Business</button>
+      <button type="button" data-tab="sec">Security</button>
+    </div>
+
+    <div id="tab_resorts" class="adm-tab">
+      <div class="panel adm-sec">
+        <h3>Resorts</h3>
+        <p class="hint">Each resort has its own receipt: logo, colors, contact person, address, terms and conditions, notes and field names. Add a resort for every property, or edit the ones below. For each resort, say whether you own it or rent it from another owner; for a rented resort, enter the total rent and the term so the Financial Report can show whether the rent has been recovered. Turn Active off to hide a resort from new bookings without losing its history.</p>
+        <div id="resList"></div>
+        <div class="adm-actions"><button class="primary" id="btnAddResort" type="button">+ Add resort</button></div>
+        <div class="adm-msg" id="resMsg"></div>
+      </div>
+    </div>
+
+    <div id="tab_tf" class="adm-tab" style="display:none">
+      <div class="panel adm-sec">
+        <label style="margin-top:0">Resort</label>
+        <select id="admResort"></select>
+      </div>
+      <div class="panel adm-sec">
+        <h3>Check-in and check-out times</h3>
+        <p class="hint">Set the times used when a booking type is chosen for this resort. Untick Enabled to hide a booking type for this resort. New bookings use these times. Saved bookings keep the times they were saved with. Display name is optional: it renames a booking type everywhere it is shown (booking form, calendar, lists and receipts) without changing its times or prices. Leave it blank for the standard name.</p>
+        <table class="adm-t" id="admTimes"></table>
+        <div class="adm-actions"><button class="primary" id="btnSaveTimes" type="button">Save Times</button></div>
+        <div class="adm-msg" id="admTimesMsg"></div>
+      </div>
+      <div class="panel adm-sec">
+        <h3>Chargeable add-ons</h3>
+        <p class="hint">Items guests pay extra for. They appear as checkboxes on the booking form and on the receipt for this resort. Turn Active off to hide one without deleting it. New prices apply to new bookings only; saved bookings keep the price they were booked at.</p>
+        <div class="adm-head"><div>Name</div><div>Description</div><div>Price</div><div>Active</div><div></div></div>
+        <div id="admFees"></div>
+        <div class="adm-shared" id="admShared" style="display:none"></div>
+        <div class="adm-actions"><button class="ghost" id="btnAddFee" type="button">+ Add add-on</button><button class="primary" id="btnSaveFees" type="button">Save add-ons</button></div>
+        <div class="adm-msg" id="admFeesMsg"></div>
+      </div>
+      <div class="panel adm-sec">
+        <h3>Free amenities</h3>
+        <p class="hint">Included at no charge. They are not shown on the booking form: every active amenity is listed automatically in the receipt's included amenities box. Turn Active off to hide one without deleting it.</p>
+        <div class="adm-head amen"><div>Name</div><div>Description</div><div>Active</div><div></div></div>
+        <div id="admAmen"></div>
+        <div class="adm-actions"><button class="ghost" id="btnAddAmen" type="button">+ Add amenity</button><button class="primary" id="btnSaveAmen" type="button">Save amenities</button></div>
+        <div class="adm-msg" id="admAmenMsg"></div>
+      </div>
+    </div>
+
+    <div id="tab_hol" class="adm-tab" style="display:none">
+      <div class="panel adm-sec">
+        <h3>Holidays</h3>
+        <p class="hint">Holidays get a red border on the booking calendar, and the booking form mentions them when a booking's dates include one, so you can apply your holiday rate. One list for all resorts. The Philippine regular holidays and special non-working days are added for you; rename, turn off or delete any of them, or add your own dates, such as a town fiesta.</p>
+        <div class="hol-tools"><label for="holYear">Year</label><select id="holYear"></select><button class="ghost" id="btnHolLoad" type="button">Load PH holidays</button></div>
+        <div class="hol-src" id="holSrc"></div>
+        <div class="adm-head hol"><div>Date</div><div>Name</div><div>Type</div><div>Active</div><div></div></div>
+        <div id="admHol"></div>
+        <div class="adm-actions"><button class="ghost" id="btnAddHol" type="button">+ Add date</button><button class="primary" id="btnSaveHol" type="button">Save holidays</button></div>
+        <div class="adm-msg" id="admHolMsg"></div>
+      </div>
+    </div>
+
+    <div id="tab_biz" class="adm-tab" style="display:none">
+      <div class="panel" id="uiPanel">
+        <h3>Interface <span style="font-weight:600;font-size:13px;color:var(--muted)">(this device only)</span></h3>
+        <p class="adm-hint">Choose how the app looks on this phone or computer. The change shows at once and is remembered the next time you sign in. Bookings, receipts and reports are the same in both.</p>
+        <div class="ui-opts" role="radiogroup" aria-label="Interface">
+          <button type="button" class="ui-opt" data-ui="modern" role="radio" aria-checked="false"><span class="ui-pv m" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Modern <span class="ui-now">&#10003; In use</span></b><small>Bottom bar on phones, sidebar on computers, guest cards on top.</small></button>
+          <button type="button" class="ui-opt" data-ui="classic" role="radio" aria-checked="false"><span class="ui-pv c" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>Classic <span class="ui-now">&#10003; In use</span></b><small>The Main Menu with colored cards and Back buttons, as before.</small></button>
+        </div>
+      </div>
+      <div class="panel" id="instPanel">
+        <h3>Install the app <span style="font-weight:600;font-size:13px;color:var(--muted)">(this device only)</span></h3>
+        <p class="adm-hint" id="instPanelHint">Put RD Booking on this device&rsquo;s home screen or desktop. It opens in its own window, full screen on phones.</p>
+        <div class="inst-ok" id="instPanelOk" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg><span id="instPanelOkTxt">Installed on this device</span></div>
+        <div class="adm-btns" id="instPanelBtns"><button class="primary" id="btnInstPanel" type="button">Install app</button></div>
+        <button type="button" class="inst-panel-link" id="lnkInstIos">Show install steps for iPhone or iPad</button>
+      </div>
+      <div class="panel" id="bioPanel">
+        <h3>Biometric login <span style="font-weight:600;font-size:13px;color:var(--muted)">(phones and tablets)</span></h3>
+        <p class="adm-hint" id="bioPanelHint">Biometric login works on phones and tablets.</p>
+        <label class="bio-sw" id="bioSwRow" hidden><input type="checkbox" id="bioSwitch" role="switch"><span class="bio-tr" aria-hidden="true"></span><span id="bioSwLbl">Use Face ID to open the app</span></label>
+        <div class="bio-devs" id="bioDevs"></div>
+      </div>
+      <div class="panel" id="dlPanel">
+        <h3>Download folder <span style="font-weight:600;font-size:13px;color:var(--muted)">(this device only)</span></h3>
+        <p class="adm-hint">Confirmation pictures, calendar pictures and report PDFs save here. Each computer or browser keeps its own choice.</p>
+        <div class="dl-cur" id="dlCur"></div>
+        <div class="adm-btns"><button class="ghost" id="btnDlChange" type="button">Change folder</button><button class="ghost" id="btnDlUseBrowser" type="button">Use the browser&rsquo;s Downloads folder</button></div>
+        <div class="adm-msg" id="dlSetMsg"></div>
+      </div>
+      <div class="panel adm-sec">
+        <h3>Business settings</h3>
+        <p class="hint">These apply to every resort.</p>
+        <label for="bz_logo">Business logo for multi-resort reports</label>
+        <img id="bz_logoPrev" hidden alt="Business logo" style="max-width:90px;max-height:64px">
+        <input id="bz_logo" type="file" accept="image/png,image/jpeg">
+        <button type="button" class="ghost" id="bz_removeLogo">Remove business logo</button>
+        <label for="bz_words">Tagged words or phrases on receipts (one per line)</label>
+        <textarea id="bz_words" maxlength="2000" rows="3"></textarea>
+        <label for="bz_color">Tagged word color</label><input id="bz_color" type="color" value="#ff0000">
+        <label for="bz_boxFs">Receipt box text size</label>
+        <div class="row">
+          <div><select id="bz_boxFs"><option value="12">Small (12px)</option><option value="13">Medium (13px)</option><option value="15">Large (15px)</option><option value="17">Extra large (17px)</option><option value="c">Custom</option></select></div>
+          <div id="bz_boxFsWrap" style="display:none"><input id="bz_boxFsPx" type="number" min="8" max="22" step="1" placeholder="8 to 22 (px)" aria-label="Custom receipt box text size in px"></div>
+        </div>
+        <p class="hint" style="margin-top:4px">Text size of the fees box (Optional Add-ons) and the Included Amenities box on every receipt, for all resorts. Medium is the original size.</p>
+        <label>Business name (shown on the main menu)</label><input id="bz_name" maxlength="80">
+        <div class="row">
+          <div><label>Currency symbol</label><input id="bz_cur" maxlength="4"></div>
+          <div><label>Invoice prefix</label><input id="bz_prefix" maxlength="12" placeholder="INV#"></div>
+        </div>
+        <p class="hint" style="margin-top:6px">Invoice numbers look like <b id="bz_example">INV#2026-00001</b>.</p>
+        <label class="chk-row" for="bz_calendar"><input type="checkbox" id="bz_calendar"><span>Show login page calendar<small>Availability and image download; no guest details.</small></span></label>
+        <h2>Main menu widgets</h2>
+        <div class="radios"><label class="rd"><input type="checkbox" id="bz_upcoming"> Future bookings banner</label><label class="rd"><input type="checkbox" id="bz_inhouse"> In-house guest banner</label><label class="rd"><input type="checkbox" id="bz_referral"> Referral banner</label></div>
+        <p class="hint">Choose the summaries shown on the main menu. Bookings and referral details remain available in their usual screens.</p>
+        <label>Agent referrals</label>
+        <div class="radios"><label class="rd"><input type="checkbox" id="bz_agent"> Ask on the booking form if the guest was referred by an agent</label></div>
+        <div class="row">
+          <div><label>Agent percentage choices (separate with commas)</label><input id="bz_pcts" placeholder="20, 15, 10"></div>
+          <div><label>Pre-selected percentage</label><input id="bz_pctdef" type="number" min="0" max="100" step="0.1"></div>
+        </div>
+        <label style="margin-top:14px">Modes of payment (separate with commas)</label>
+        <input id="bz_modes" placeholder="Cash, GCash, Bank Transfer">
+        <label>Modes that ask for a screenshot of the transfer receipt (leave empty for none)</label>
+        <input id="bz_proof" placeholder="GCash, Bank Transfer">
+        <div class="adm-actions"><button class="primary" id="btnSaveBiz" type="button">Save Business Settings</button></div>
+        <div class="adm-msg" id="bizMsg"></div>
+      </div>
+    </div>
+
+    <div id="tab_sec" class="adm-tab" style="display:none">
+      <div class="panel adm-sec">
+        <h3>Admin PIN</h3>
+        <div class="adm-shared" id="secDefault" style="display:none;background:#fff3d6;color:#7a4a00;font-weight:600;margin:0 0 12px">You are still using the default Admin PIN. Please change it now so only you can open the Admin Settings.</div>
+        <div class="adm-shared" id="secAccount" style="display:none;margin:0 0 12px">Admin Settings open with your Account (sign-in) PIN. To use a separate Admin PIN, set one below with the emailed code.</div>
+        <p class="hint">The Admin PIN opens these settings and is also used to reset the booking PIN. To change it, a 6-digit code is emailed to <b id="secEmail">the email of this Google Sheet</b> first, so only the sheet owner can do it.</p>
+        <div class="adm-actions"><button class="ghost" id="btnSecSend" type="button">Email me a code</button></div>
+        <div id="secStep2" style="display:none;margin-top:12px">
+          <label>6-digit code from the email</label><input id="secCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
+          <div class="row">
+            <div><label>New Admin PIN (6 digits)</label><input id="secPin1" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off"></div>
+            <div><label>Confirm new Admin PIN</label><input id="secPin2" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off"></div>
+          </div>
+          <div class="adm-actions"><button class="primary" id="btnSecApply" type="button">Change Admin PIN</button></div>
+        </div>
+        <div class="adm-msg" id="secMsg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app" style="display:none">
+
+  <!-- ================= FORM ================= -->
+  <form class="panel" id="form" autocomplete="off" onsubmit="return false;">
+    <div class="edit-banner" id="editBanner"></div>
+    <button class="lock-btn" id="btnLock" type="button" title="Lock the form">&#128274; Lock</button>
+    <button class="lock-btn" id="btnMenu" type="button" title="Back to the main menu" style="float:left;margin-right:8px">&lsaquo; Menu</button>
+    <h1>Booking Form</h1>
+    <p class="sub">Fill in the details. The confirmation updates live on the right.</p>
+
+    <h2>Resort</h2>
+    <label>Select resort to book *</label>
+    <select id="resort"></select>
+
+    <h2>Invoice</h2>
+    <label id="lbl_invoice">Invoice No.</label>
+    <div id="invWrap"><input id="invoiceNo" placeholder="Auto-generated"></div>
+    <div class="notice" id="invNotice"></div>
+    <div class="row">
+      <div id="wrap_dpDate" style="grid-column:1 / -1"><label id="lbl_dpDate">Down Payment Date</label><input type="date" id="dpDate"><input type="hidden" id="bookingDate"></div>
+    </div>
+
+    <h2>Billed To</h2>
+    <label id="lbl_name">Guest Name *</label><input id="name">
+    <label id="lbl_contact">Contact # *</label><input id="contact" type="tel">
+    <label>Address</label><input id="address">
+
+    <h2>Booking Details</h2>
+    <div class="row">
+      <div><label id="lbl_bookingFee">Booking Fee *</label><input id="bookingFee" type="number" min="0" step="0.01"></div>
+      <div><label id="lbl_downPayment">Down Payment</label><input id="downPayment" type="number" min="0" step="0.01"></div>
+    </div>
+    <label id="lbl_balance">Balance (auto)</label><input id="balance" readonly>
+    <div class="ed-tot" id="edTotals" style="display:none">
+      <div class="ed-grid">
+        <div><label>Grand total (auto)</label><input id="edGrand" readonly tabindex="-1"></div>
+        <div id="edPaidWrap"><label>Balance already paid</label><input id="edPaid" readonly tabindex="-1"></div>
+        <div><label>Remaining balance (auto)</label><input id="edRemain" readonly tabindex="-1"></div>
+      </div>
+      <div class="ed-state" id="edState"></div>
+    </div>
+    <label id="lbl_mode">Mode of Payment *</label>
+    <select id="mode">
+      <option value="">Select...</option>
+
+    </select>
+    <div class="rv-form" id="rvForm"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 7.5h6M9 11.5h6M9 15.5h3.5"/></svg><b id="rvFormTxt">Payment receipt on file</b></span><button type="button" class="ghost" id="btnRvForm">View receipt</button></div>
+    <div class="proof-box" id="proofBox">
+      <label style="margin-top:0">Attach transfer receipt (screenshot)</label>
+      <input type="file" id="proofFile" accept="image/*">
+      <img id="proofPrev" alt="Receipt preview">
+    </div>
+    <label id="lbl_stayDate">Reservation Date *</label>
+    <input type="date" id="stayDate">
+    <label id="lbl_bookType">Booking Type *</label>
+    <select id="bookType">
+      <option value="">Select a booking type...</option>
+      <option value="day">Day Tour (8:00 AM to 5:00 PM)</option>
+      <option value="overnight">Overnight (7:00 PM to 6:00 AM)</option>
+      <option value="morning22">22 Hours, Morning slot (8:00 AM to 6:00 AM)</option>
+      <option value="evening22">22 Hours, Evening slot (7:00 PM to 5:00 PM)</option>
+      <option value="custom">Custom Date and Time</option>
+    </select>
+    <div class="typehint" id="typeHint"></div>
+    <div class="row">
+      <div><label id="lbl_checkIn">Check-In *</label><input type="datetime-local" id="checkIn"></div>
+      <div><label id="lbl_checkOut">Check-Out *</label><input type="datetime-local" id="checkOut"></div>
+    </div>
+    <div class="warn" id="conflictWarn"></div>
+    <div class="okmsg" id="conflictOk">No overlap with existing bookings at this resort.</div>
+    <div class="hol-note" id="holNote" role="status" aria-live="polite"></div>
+    <label id="lbl_pax"># of Pax</label><input id="pax" type="number" min="1">
+    <div id="customBookingFields">
+      <div data-custom-form="roomsIncluded"><label for="roomsIncluded" id="lbl_roomsIncluded">Rooms included</label><input id="roomsIncluded" maxlength="500" placeholder="e.g. Rooms 1 and 2"></div>
+      <div data-custom-form="extraField1" hidden><label for="extraField1" id="lbl_extraField1">Extra field 1</label><input id="extraField1" maxlength="500"></div>
+      <div data-custom-form="extraField2" hidden><label for="extraField2" id="lbl_extraField2">Extra field 2</label><input id="extraField2" maxlength="500"></div>
+      <div data-custom-form="extraField3" hidden><label for="extraField3" id="lbl_extraField3">Extra field 3</label><input id="extraField3" maxlength="500"></div>
+    </div>
+    <label>Additional Fee/s (tick what the guest availed)</label>
+    <div class="fee-box" id="feeList"></div>
+    <div class="fee-incl" id="feeIncl"></div>
+    <div class="fee-total" id="feeTotal"></div>
+    <input type="hidden" id="additionalFees"><input type="hidden" id="feesDetail">
+    <div id="agentWrap">
+    <label id="lbl_referred">Referred by Agent? *</label>
+    <div class="radios" id="referredRadios">
+      <label class="rd"><input type="radio" name="referred" value="Yes"> Yes</label>
+      <label class="rd"><input type="radio" name="referred" value="No" checked> No</label>
+    </div>
+    <div class="agent-box" id="agentBox" style="display:none">
+      <label id="lbl_marketer" style="margin-top:0">Agent</label>
+      <input id="marketer" list="marketerList" autocomplete="off" placeholder="Start typing to see previous agents">
+      <datalist id="marketerList"></datalist>
+      <label>Agent percentage</label>
+      <div class="radios" id="pctRadios"></div>
+      <div class="agent-pay" id="agentPay"></div>
+    </div>
+    </div>
+    <label>Internal notes (saved to sheet only)</label><textarea id="notes" rows="2"></textarea>
+
+    <div class="btns">
+      <button class="primary" id="btnDownload" type="button">Save &amp; Download Receipt</button>
+      <button class="primary" id="btnSaveRecord" type="button" style="background:#3d6f78">Save Only</button>
+      <button class="primary" id="btnSaveChanges" type="button" style="display:none">Review &amp; Save Changes</button>
+      <button class="ghost" id="btnCalendar" type="button">Check Calendar</button>
+      <button class="ghost" id="btnUpcoming" type="button">View Upcoming Bookings</button>
+      <button class="ghost" id="btnBackMenu" type="button">&lsaquo; Back to Dashboard</button>
+      <button class="ghost" id="btnNew" type="button">Start New Booking</button>
+    </div>
+    <div id="status"></div>
+  </form>
+
+  <!-- ================= PREVIEW ================= -->
+  <div class="preview-wrap" id="previewWrap">
+    <div id="scaler">
+      <div id="receipt" class="receipt"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <header><h3>Upcoming Bookings</h3><button class="x" id="btnClose" type="button">&times;</button></header>
+    <div class="toolbar">
+      <select id="upResort" style="flex:0 0 auto;width:auto"></select>
+      <input id="upSearch" type="search" placeholder="Search invoice number or guest name">
+      <button class="ghost" id="btnToggleCanceled" type="button">Show Canceled Bookings</button>
+    </div>
+    <div class="up-more"><button class="ghost" type="button" data-upgo="closed">Closed bookings &rsaquo;</button><button class="ghost" type="button" data-upgo="quick">Quick date check &rsaquo;</button></div>
+    <div class="upmsg" id="upMsg"></div>
+    <div class="list" id="upList"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="calBg">
+  <div class="modal cal">
+    <header><h3>Booking Calendar</h3><div style="display:flex;gap:6px;align-items:center"><button class="ghost" id="btnCalDl" type="button" style="padding:8px 12px;font-size:13px">Download Image</button><button class="x" id="btnCalClose" type="button">&times;</button></div></header>
+    <div class="cal-head">
+      <img id="calLogo" class="cal-logo" alt="">
+      <select id="calResort"></select>
+      <button class="ghost" id="calPrev" type="button">&lsaquo;</button>
+      <button class="mon" id="calTitle" type="button" aria-haspopup="true" aria-expanded="false" title="Choose month and year"></button>
+      <div class="cal-pick" id="calPick" role="dialog" aria-label="Choose month and year" hidden>
+        <div class="cp-yr"><button type="button" class="ghost" id="cpPrev" aria-label="Previous year">&lsaquo;</button><b id="cpYear"></b><button type="button" class="ghost" id="cpNext" aria-label="Next year">&rsaquo;</button></div>
+        <div class="cp-months" id="cpMonths"></div>
+      </div>
+      <button class="ghost" id="calNext" type="button">&rsaquo;</button>
+      <button class="ghost" id="calToday" type="button">Today</button>
+    </div>
+    <div class="cal-pub" id="calPub" hidden></div>
+    <div class="cal-msg" id="calMsg"></div>
+    <div class="list" style="padding:0 0 4px"><div class="cal-grid" id="calGrid"></div></div>
+    <div class="cal-legend">
+      <div id="calKey"></div>
+      Each date box is split in two: <b>upper-left = AM</b>, <b>lower-right = PM</b>. Day Tour fills AM, Overnight fills PM, <span data-tname="morning22">22 Hours (Morning slot)</span> fills the whole date,
+      and <span data-tname="evening22">22 Hours (Evening slot)</span> fills PM on check-in and AM on check-out. Custom fills each Day Tour (AM) or Overnight (PM) slot its hours overlap. Stripes mean two bookings share a half.
+      G# = guest number in check-in order for the month. <b>Tap a date</b> to see its bookings.
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="dayBg" style="z-index:130">
+  <div class="modal day" role="dialog" aria-modal="true" aria-labelledby="dayTitle">
+    <header><h3 id="dayTitle">Day details</h3><button class="x" id="btnDayClose" type="button" aria-label="Close">&times;</button></header>
+    <div class="dd-sub" id="daySub"></div>
+    <div class="dd-hol" id="dayHol" hidden></div>
+    <div class="dd-bar" id="dayBar" aria-hidden="true"></div>
+    <div class="dd-ticks" aria-hidden="true"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span></div>
+    <div class="dd-list" id="dayList"></div>
+  </div>
+</div>
+<div class="modal-bg" id="dlBg" style="z-index:95">
+  <div class="modal dl-modal" role="dialog" aria-labelledby="dlTitle">
+    <header><h3 id="dlTitle">Where should downloads be saved?</h3><button class="x" id="btnDlX" type="button" aria-label="Close">&times;</button></header>
+    <div class="cl-ed-body">
+      <p class="cl-note" id="dlText" style="margin-top:0"></p>
+      <button class="dl-opt primary" id="btnDlPick" type="button"><b id="dlPickT">Choose a folder&hellip;</b><small id="dlPickS">Opens your computer&rsquo;s folder picker</small></button>
+      <button class="dl-opt ghost" id="btnDlAllow" type="button" style="display:none"><b>Allow saving to <span id="dlAllowName"></span></b><small>The browser asks once; choose &ldquo;Allow on every visit&rdquo; so it won&rsquo;t ask again</small></button>
+      <button class="dl-opt ghost" id="btnDlBrowser" type="button"><b>Use the browser&rsquo;s Downloads folder</b><small>Don&rsquo;t ask again (you can change this in Admin Settings &rarr; Business)</small></button>
+      <button class="dl-opt ghost" id="btnDlOnce" type="button"><b>Just this once</b><small>Download normally and ask again next time</small></button>
+      <div class="adm-msg" id="dlMsg"></div>
+    </div>
+  </div>
+</div>
+<div class="dl-toast" id="dlToast" role="status" aria-live="polite"></div>
+
+<div class="modal-bg" id="clOtpBg" style="z-index:90">
+  <div class="modal cl-otp" role="dialog" aria-labelledby="clOtpTitle">
+    <header><h3 id="clOtpTitle">Check the business email</h3><button class="x" id="btnClOtpX" type="button" aria-label="Close">&times;</button></header>
+    <div class="cl-ed-body">
+      <p class="cl-note" id="clOtpTo" style="margin-top:0"></p>
+      <p class="cl-note" style="margin-top:0">The booking goes back to closed (settled) once the changes are saved.</p>
+      <input id="clOtpCode" class="cl-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" aria-label="6-digit code">
+      <div class="adm-msg" id="clOtpMsg"></div>
+      <div class="cl-btns"><button class="ghost" id="btnClOtpBack" type="button">Back to editing</button><button class="ghost" id="btnClOtpResend" type="button">Send a new code</button><button class="primary" id="btnClOtpGo" type="button">Verify and save</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="qdBg">
+  <div class="modal cal">
+    <header><h3>Quick Date Check</h3><button class="x" id="btnQdClose" type="button">&times;</button></header>
+    <div class="qd-body" style="overflow:auto">
+      <label>Resort</label>
+      <select id="qdResort"></select>
+      <label>Date</label>
+      <input type="date" id="qdDate">
+      <button class="primary" id="qdGo" type="button" style="width:100%;margin-top:14px">Check Availability</button>
+      <div id="qdResult"><div class="qd-res">Pick a resort and a date. The available booking types and any conflicting bookings show up automatically.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- first-time setup wizard (shown once to a new business) -->
+<div class="modal-bg" id="wizBg">
+  <div class="wiz-card" role="dialog" aria-modal="true" aria-labelledby="wizTitle">
+    <div class="wiz-top">
+      <div><h3 id="wizTitle">Welcome! Let's set up your resort</h3><div class="wiz-sub" id="wizSub">Step 1 of 6</div></div>
+      <button class="ghost" id="wizSkipAll" type="button">Skip entire setup</button>
+    </div>
+    <div class="wiz-dots" id="wizDots"></div>
+    <div class="wiz-bar"><div id="wizBar" style="width:16%"></div></div>
+
+    <div class="wiz-pg" id="wizP1">
+      <h4>Resort identity</h4>
+      <p class="hint">This name appears on the main menu, the calendar and every receipt.</p>
+      <label for="wz_name">Resort name</label><input type="text" id="wz_name" maxlength="60" placeholder="Sunny Cove Resort">
+      <div class="wiz-def" id="wzNameDef">If skipped: "My Resort"</div>
+    </div>
+
+    <div class="wiz-pg" id="wizP2">
+      <h4>Receipt template and colors</h4>
+      <div class="wiz-2"><div>
+        <label for="wz_style">Receipt layout</label><select id="wz_style"><option value="Modern">Style 1 (Glossy / Updated)</option><option value="Modern 1">Style 2 (Voucher Card)</option><option value="Classic">Style 3 (Classic / Updated)</option><option value="Old Modern">Style 4 (Modern / Legacy)</option><option value="Classic (Legacy)">Style 5 (Classic / Legacy)</option></select>
+        <label for="wz_c1">Primary color</label><input type="color" id="wz_c1" value="#0b93a6"><span class="wiz-hex" id="wz_c1t">#0b93a6</span>
+        <label for="wz_c2">Secondary color</label><input type="color" id="wz_c2" value="#7ad45c"><span class="wiz-hex" id="wz_c2t">#7ad45c</span>
+        <div class="wiz-def">If skipped: Modern, #0b93a6, #7ad45c</div>
+      </div><div><label>Live preview</label><div class="wiz-prev" id="wzPrev2"><div class="scaler"></div></div></div></div>
+    </div>
+
+    <div class="wiz-pg" id="wizP3">
+      <h4>Branding and invoice format</h4>
+      <div class="wiz-2">
+        <div><label>Resort logo</label><div class="wiz-up" id="wzLogoBox" tabindex="0" role="button"><span id="wzLogoTxt">Choose a PNG or JPG</span></div><input type="file" id="wz_logo" accept="image/png,image/jpeg" style="display:none"></div>
+        <div><label>Background photo</label><div class="wiz-up" id="wzBgBox" tabindex="0" role="button"><span id="wzBgTxt">Choose a PNG or JPG</span></div><input type="file" id="wz_bg" accept="image/png,image/jpeg" style="display:none"></div>
+      </div>
+      <div class="wiz-2">
+        <div><label for="wz_mode">Invoice numbering</label><select id="wz_mode"><option value="Random">Random (year + 5 digits)</option><option value="Continuous">Continuous (1, 2, 3 ...)</option><option value="Manual">Manual (you type each number)</option></select></div>
+        <div><label for="wz_pre">Prefix</label><select id="wz_pre"><option>INV#</option><option>INV-</option><option>RCPT-</option><option>BK-</option><option>RES-</option></select></div>
+      </div>
+      <div class="wiz-inv">Your next invoice will look like <b id="wzInvX">INV#2026-48213</b></div>
+      <div class="wiz-def">If skipped: no pictures, Random numbering, prefix INV#</div>
+    </div>
+
+    <div class="wiz-pg" id="wizP4">
+      <h4>Receipt contact details</h4>
+      <div class="wiz-2"><div><label for="wz_cp">Contact person</label><input type="text" id="wz_cp" maxlength="80" placeholder="Maria Santos"></div>
+        <div><label for="wz_ph">Phone number</label><input type="text" id="wz_ph" maxlength="80" inputmode="tel" placeholder="0917 123 4567"></div></div>
+      <label for="wz_ad">Resort address</label><input type="text" id="wz_ad" maxlength="200" placeholder="123 Rizal St., Pansol, Calamba, Laguna">
+      <label for="wz_web">Facebook page / website</label><input type="text" id="wz_web" maxlength="120" placeholder="facebook.com/sunnycoveresort">
+      <div class="wiz-def">If skipped: left blank (empty lines are hidden on the receipt)</div>
+    </div>
+
+    <div class="wiz-pg" id="wizP5">
+      <h4>Terms and notes</h4>
+      <div class="wiz-2"><div>
+        <label for="wz_terms">Terms and conditions (one per line)</label><textarea id="wz_terms" maxlength="6000"></textarea>
+        <label for="wz_notes">Receipt notes (one per line)</label><textarea id="wz_notes" maxlength="2000"></textarea>
+        <div class="wiz-def">If skipped: the two starter lines</div>
+      </div><div><label>Live preview</label><div class="wiz-prev" id="wzPrev5"><div class="scaler"></div></div></div></div>
+    </div>
+
+    <div class="wiz-pg" id="wizP6">
+      <h4>Tour schedules and add-ons</h4>
+      <div class="wiz-2"><div><label for="wz_dIn">Day Tour check-in</label><input type="time" id="wz_dIn" value="08:00"></div><div><label for="wz_dOut">Day Tour check-out</label><input type="time" id="wz_dOut" value="17:00"></div></div>
+      <div class="wiz-2"><div><label for="wz_nIn">Overnight check-in</label><input type="time" id="wz_nIn" value="19:00"></div><div><label for="wz_nOut">Overnight check-out (next day)</label><input type="time" id="wz_nOut" value="06:00"></div></div>
+      <label>Additional fees</label><div id="wzFees"></div>
+      <button class="ghost" id="wzAddFee" type="button" style="margin-top:6px">+ Add fee</button>
+      <label>Free amenities</label><div id="wzAm"></div>
+      <button class="ghost" id="wzAddAm" type="button" style="margin-top:6px">+ Add amenity</button>
+      <div class="wiz-def">If skipped: 8:00 AM - 5:00 PM and 7:00 PM - 6:00 AM, no fees or amenities. 22-hour times stay in Admin Settings.</div>
+    </div>
+
+    <div class="wiz-err" id="wizMsg"></div>
+    <div class="wiz-nav">
+      <button class="ghost" id="wizBack" type="button">&larr; Back</button>
+      <div class="r"><button class="ghost" id="wizSkip" type="button">Skip</button><button class="primary" id="wizNext" type="button">Next &rarr;</button></div>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="admBg" style="z-index:70">
+  <div class="confirm-card">
+    <div id="adm_enter">
+      <h3 class="ok">Admin PIN</h3>
+      <p>Enter the Admin PIN to open the Admin Settings.</p>
+      <input id="admPw" type="password" autocomplete="off" placeholder="Admin PIN">
+      <div class="adm-msg err" id="admPwMsg"></div>
+      <div class="btns">
+        <button class="ghost" id="btnAdmCancel" type="button">Cancel</button>
+        <button class="primary" id="btnAdmGo" type="button">Continue</button>
+      </div>
+      <a class="pin-back" id="lnkAdmForgot" style="display:block;text-align:center">Forgot the Admin PIN?</a>
+    </div>
+    <div id="adm_setup" style="display:none">
+      <h3 class="ok">Create your Admin PIN</h3>
+      <p>Admin Settings are protected by an Admin PIN. Create a 6-digit PIN now &mdash; it will be asked for every time you open Admin Settings.</p>
+      <label for="admNew1">New Admin PIN (6 digits)</label><input id="admNew1" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="new-password">
+      <label for="admNew2">Confirm Admin PIN</label><input id="admNew2" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="new-password">
+      <div class="adm-msg err" id="admSetupMsg"></div>
+      <div class="btns">
+        <button class="ghost" id="btnAdmSetupCancel" type="button">Cancel</button>
+        <button class="primary" id="btnAdmSetupSave" type="button">Save Admin PIN</button>
+      </div>
+      <div class="adm-or"><span>or</span></div>
+      <button class="ghost" id="btnAdmUseAccount" type="button" style="width:100%">Use my Account PIN</button>
+      <p class="hint" style="margin:6px 0 0;font-size:12.5px">Your sign-in PIN will also open Admin Settings (it follows any later change of your sign-in PIN). You can switch to a separate Admin PIN any time in Admin Settings &gt; Security.</p>
+    </div>
+    <div id="adm_forgot" style="display:none">
+      <h3 class="ok">Reset the Admin PIN</h3>
+      <p>A 6-digit code will be emailed to <b class="secEmailTxt">the email of this Google Sheet</b>. Enter it here with a new 6-digit Admin PIN.</p>
+      <button class="ghost" id="btnFgSend" type="button" style="width:100%">Email me a code</button>
+      <div id="fgStep2" style="display:none;margin-top:10px">
+        <label>6-digit code</label><input id="fgCode" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000">
+        <label>New Admin PIN (6 digits)</label><input id="fgPin1" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off">
+        <label>Confirm new Admin PIN</label><input id="fgPin2" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off">
+        <button class="primary" id="btnFgApply" type="button" style="width:100%;margin-top:12px">Set new Admin PIN</button>
+      </div>
+      <div class="adm-msg" id="fgMsg"></div>
+      <a class="pin-back" id="lnkFgBack" style="display:block;text-align:center">Back</a>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="resEdBg" style="z-index:70">
+  <div class="modal" style="max-width:780px">
+    <header><h3 id="resEdTitle">Resort</h3><button class="x" id="btnResEdClose" type="button">&times;</button></header>
+    <div class="list" style="padding:6px 18px 8px">
+      <h2>Basics</h2>
+      <div class="row">
+        <div><label>Resort name *</label><input id="re_name" maxlength="60"></div>
+        <div><label>Name shown at the top of the receipt</label><input id="re_header" maxlength="80" placeholder="Same as the resort name"></div>
+      </div>
+      <div class="radios"><label class="rd"><input type="checkbox" id="re_active"> Active (available for new bookings)</label></div>
+
+      <h2>Ownership</h2>
+      <label style="margin-top:0">Do you own this resort, or is it rented from another owner? *</label>
+      <div class="radios">
+        <label class="rd"><input type="radio" name="reOwn" value="Owned"> I own it</label>
+        <label class="rd"><input type="radio" name="reOwn" value="Rented"> Rented from another owner</label>
+      </div>
+      <div class="rent-box" id="re_rentBox" style="display:none">
+        <div class="row">
+          <div><label id="re_lblRent" style="margin-top:0">Total rent amount *</label><input id="re_rentTotal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Rent for the whole term"></div>
+          <div><label style="margin-top:0">Term length *</label>
+            <div class="row" style="grid-template-columns:1fr 1fr">
+              <input id="re_termVal" type="number" min="1" step="1" inputmode="numeric" placeholder="e.g. 5">
+              <select id="re_termUnit"><option value="Months">Months</option><option value="Years">Years</option></select>
+            </div>
+          </div>
+        </div>
+        <label>Rent start date (optional)</label>
+        <input type="date" id="re_rentStart">
+        <div class="typehint">The Financial Report adds up this resort's net income (income minus agent pay and recorded expenses) from the start date until today and compares it with the total rent, so you can see whether the rent has been recovered. Leave the start date empty to count every record in the system. Do not record the rent payments themselves as expenses, or they would be counted twice.</div>
+      </div>
+
+      <h2>Receipt look</h2>
+      <div class="row">
+        <div><label for="re_style">Receipt template</label><select id="re_style"><option value="Modern">Style 1 (Glossy / Updated)</option><option value="Modern 1">Style 2 (Voucher Card)</option><option value="Classic">Style 3 (Classic / Updated)</option><option value="Old Modern">Style 4 (Modern / Legacy)</option><option value="Classic (Legacy)">Style 5 (Classic / Legacy)</option></select><div class="rc-hint" id="re_styleHint"></div></div>
+        <div><label>Receipt title</label><input id="re_title" maxlength="60" placeholder="RESERVATION CONFIRMATION"></div>
+      </div>
+      <div class="row">
+        <div><label>Main color</label><input type="color" id="re_c1" style="height:42px;padding:3px"></div>
+        <div><label>Second color</label><input type="color" id="re_c2" style="height:42px;padding:3px"></div>
+      </div>
+      <div class="row">
+        <div class="img-box"><label>Logo</label><div class="img-prev" id="re_logoPrev"></div><input type="file" id="re_logoFile" accept="image/png,image/jpeg"><button type="button" class="ghost sm" id="re_logoRm">Remove logo</button></div>
+        <div class="img-box"><label>Receipt background photo (Styles 1, 3 and 4, optional)</label><div class="img-prev" id="re_bgPrev"></div><input type="file" id="re_bgFile" accept="image/png,image/jpeg"><button type="button" class="ghost sm" id="re_bgRm">Remove photo</button></div>
+      </div>
+
+      <h2>Invoice numbering</h2><div class="row"><div><label for="re_invMode">Numbering for this resort</label><select id="re_invMode"><option>Random</option><option>Manual</option><option>Continuous</option></select></div><div><label for="re_invPrefix">Resort prefix (optional)</label><input id="re_invPrefix" maxlength="12" placeholder="Business prefix"></div></div><label for="re_invNext">Next continuous number</label><input id="re_invNext" type="number" min="1" max="99999999" step="1" value="1"><p class="hint">Continuous numbers are allocated when you save. A distinct prefix for each resort keeps its sequence independent. Existing bookings keep their invoice number.</p>
+      <h2>Fields on booking confirmations</h2><p class="hint">Choose fields to show on this resort's preview and downloaded confirmation. Records keep all fields.</p><div id="re_visibleFields" class="field-options"></div>
+      <h2>Required booking fields</h2><p class="hint">Ticked fields must be filled in before a booking can be saved. Untick a field to make it optional for this resort. Invoice No. is only typed (and only required) when this resort's numbering is Manual.</p><div id="re_requiredFields" class="field-options"></div>
+      <h2>Custom booking fields</h2><p class="hint">Enable each field for this resort's booking form and confirmation, then customize its label. Set its place in the booking details table order below. Values are optional and saved with the booking.</p>
+      <div id="re_customFields"></div>
+      <label class="custom-hide-empty"><input type="checkbox" id="re_customHideEmpty"> Automatically hide empty custom fields on confirmations</label>
+      <h2>Booking details table layout</h2><p class="hint" id="re_layoutHint">Set the order of the fields in the booking details table with the arrows. Visible fields fill the table two per row in this order; hidden or empty fields are skipped and the next ones move up. If one field is left over, it spans the full row.</p>
+      <div id="re_tableLayout" class="table-layout" role="list" aria-label="Booking details table fields"></div>
+      <button type="button" class="ghost sm" id="re_layoutReset">Reset this style to the default layout</button>
+      <h2>Contact on the receipt</h2>
+      <div class="row">
+        <div><label>Contact person</label><input id="re_person" maxlength="80"></div>
+        <div><label>Phone number(s)</label><input id="re_phone" maxlength="80"></div>
+      </div>
+      <label>Address</label><input id="re_address" maxlength="200">
+      <label>Facebook page or website</label><input id="re_web" maxlength="120">
+
+      <div id="re_pubWrap">
+      <h2>Public page</h2>
+      <p class="hint" style="margin:0 0 6px">A page anyone can open to see which dates are free and contact you. It shows only free and booked dates, never guest names or amounts.</p>
+      <div class="pub-box">
+        <label class="rd" style="margin-top:0"><input type="checkbox" id="re_pubOn"> Show this resort's public page</label>
+        <label for="re_pubName">Page name</label>
+        <div class="pub-url"><span id="re_pubBase">rdbookingms.com/</span><input id="re_pubName" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="villa-carmela"></div>
+        <div class="pub-msg" id="re_pubMsg" aria-live="polite"></div>
+        <label for="re_pubDesc">Short description (optional)</label><input id="re_pubDesc" maxlength="80" placeholder="Private pool resort, Batangas">
+        <label style="margin-top:10px">Contact buttons on the page</label>
+        <div class="pub-ct">
+          <label><input type="checkbox" id="re_pubSp"> Mobile / phone (Call, Text)</label><input type="text" id="re_pubPhone" maxlength="40" inputmode="tel" placeholder="0917 123 4567" aria-label="Phone number for the public page">
+          <div class="pub-xph"><div id="re_pubXph"></div><button type="button" class="ghost sm pub-addph" id="re_pubAddPh">+ Add another mobile number</button></div>
+          <label><input type="checkbox" id="re_pubSw"> WhatsApp</label><input type="text" id="re_pubWa" maxlength="40" inputmode="tel" placeholder="0917 123 4567" aria-label="WhatsApp number">
+          <label><input type="checkbox" id="re_pubSv"> Viber</label><input type="text" id="re_pubVb" maxlength="40" inputmode="tel" placeholder="0917 123 4567" aria-label="Viber number">
+          <label><input type="checkbox" id="re_pubSm"> Messenger</label><input type="text" id="re_pubMsgr" maxlength="160" placeholder="m.me/yourpage" aria-label="Messenger link">
+          <label><input type="checkbox" id="re_pubSe"> Email</label><input type="email" id="re_pubEmail" maxlength="120" placeholder="bookings@example.com" aria-label="Email for guests">
+          <label><input type="checkbox" id="re_pubSa"> Address and map</label><input type="text" id="re_pubAddr" maxlength="200" aria-label="Address for the map">
+        </div>
+        <div class="pub-acts">
+          <button type="button" class="ghost sm" id="re_pubCopy">Copy link</button>
+          <button type="button" class="ghost sm" id="re_pubQr">QR code</button>
+          <button type="button" class="ghost sm" id="re_pubOpen">Open page</button>
+        </div>
+        <div class="pub-state" id="re_pubState"></div>
+        <p class="hint" style="margin:6px 0 0">Only filled-in contacts with a tick show on the page. Saved with Save resort. The link works as soon as it is saved; Google and link previews follow within an hour.</p>
+      </div>
+      </div>
+
+      <h2>Terms, notes and extras</h2>
+      <label>Heading above the terms</label><input id="re_termsHead" maxlength="80" placeholder="Terms and Conditions">
+      <label>Terms and conditions (one per line)</label><textarea id="re_terms" rows="7"></textarea>
+      <div class="bl-row"><label class="bl-on"><input type="checkbox" id="re_tbOn" checked> Show bullets on Terms and Conditions</label><select id="re_tbStyle" aria-label="Bullet style for Terms and Conditions"><option value="disc">•  Disc</option><option value="check">✓  Checkmark</option><option value="arrow">▸  Arrow</option><option value="dash">–  Dash</option><option value="num">1.  Numbered</option></select></div>
+      <p class="hint" style="margin:0 0 6px">Turn bullets off for plain lines. The choice is used on this resort's preview and downloaded receipts.</p>
+      <label>Notes (one per line)</label><textarea id="re_notes" rows="3"></textarea>
+      <div class="bl-row"><label class="bl-on"><input type="checkbox" id="re_nbOn" checked> Show bullets on Notes</label><select id="re_nbStyle" aria-label="Bullet style for Notes"><option value="disc">•  Disc</option><option value="check">✓  Checkmark</option><option value="arrow">▸  Arrow</option><option value="dash">–  Dash</option><option value="num">1.  Numbered</option></select></div>
+      <div class="row">
+        <div><label>Security deposit text (leave empty to hide)</label><input id="re_deposit" maxlength="120" placeholder="e.g. 1,000 (Refundable upon check-out)"></div>
+        <div><label>Heading for the fees list</label><input id="re_excl" maxlength="40" placeholder="OPTIONAL ADD-ONS"></div>
+      </div>
+      <div class="row">
+        <div><label for="re_addonMode">Chargeable add-ons on the receipt</label><select id="re_addonMode"><option value="All">All chargeable add-ons (availed checked, others crossed out)</option><option value="Availed">Availed only (just what the guest took)</option></select></div>
+        <div><label for="re_amenTitle">Title of the included amenities box</label><input id="re_amenTitle" maxlength="40" placeholder="INCLUDED AMENITIES"></div>
+      </div>
+      <p class="hint" style="margin:0 0 6px">Add-ons priced at 0 are free amenities: they show in their own green box on the receipt (hidden when there are none).</p>
+      <h2>Calendar colors</h2>
+      <p class="hint" style="margin:0 0 6px">Shading, overlap stripes and the legend on this resort's calendars, including the calendar before the PIN and downloaded calendar images.</p>
+      <div class="shade-grid" id="re_shades"></div>
+      <button class="ghost-btn" id="re_shadeReset" type="button" style="margin:6px 0 4px">Reset all colors to default</button>
+      <label>Thank-you line at the bottom</label><input id="re_thanks" maxlength="80">
+      <div class="row">
+        <div><label>Signature line on the left (Styles 3 and 5, optional)</label><input id="re_sigL" maxlength="60" placeholder="Client's Signature"></div>
+        <div><label>Signature line on the right (Styles 3 and 5, optional)</label><input id="re_sigR" maxlength="60" placeholder="Caretaker's Signature"></div>
+      </div>
+
+      <h2>Field names</h2>
+      <p class="hint" style="margin:0 0 6px;font-size:12.5px;color:#5b6f75">What this resort calls each item, on the form and the receipt.</p>
+      <div class="row">
+        <div><label>Invoice number</label><input id="re_lInv" maxlength="30"></div>
+        <div><label>Booking fee</label><input id="re_lFee" maxlength="30"></div>
+      </div>
+      <div class="row">
+        <div><label>Down payment</label><input id="re_lDp" maxlength="30"></div>
+        <div><label>Number of guests</label><input id="re_lPax" maxlength="30"></div>
+      </div>
+      <div class="row">
+        <div><label>Agent</label><input id="re_lAgent" maxlength="30"></div>
+        <div></div>
+      </div>
+      <div class="row">
+        <div><label>Check-in</label><input id="re_lIn" maxlength="30"></div>
+        <div><label>Check-out</label><input id="re_lOut" maxlength="30"></div>
+      </div>
+      <div class="adm-msg" id="resEdMsg"></div>
+    </div>
+    <div class="res-foot">
+      <button class="ghost" id="btnResPreview" type="button">Preview receipt</button>
+      <button class="ghost" id="btnResCancel" type="button">Cancel</button>
+      <button class="primary" id="btnResSave" type="button">Save resort</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="pubQrBg" style="z-index:80">
+  <div class="confirm-card">
+    <h3>QR code for the public page</h3>
+    <canvas id="pubQrCanvas" width="600" height="660" aria-label="QR code that opens the resort's public page"></canvas>
+    <p id="pubQrUrl" style="text-align:center;word-break:break-all;margin:4px 0 0"></p>
+    <div class="adm-msg" id="pubQrMsg"></div>
+    <div class="btns"><button class="ghost" id="btnPubQrX" type="button">Close</button><button class="primary" id="btnPubQrDl" type="button">Download</button></div>
+  </div>
+</div>
+
+<div id="rvBg" role="dialog" aria-modal="true" aria-labelledby="rvTitle">
+  <div class="rv-card" id="rvCard">
+    <div class="rv-grip" aria-hidden="true"></div>
+    <header><div class="rv-ttl"><h3 id="rvTitle">Payment receipt</h3><div class="rv-sub" id="rvSub"></div></div><button type="button" class="rv-x" id="btnRvX" aria-label="Close">&times;</button></header>
+    <div class="rv-stage" id="rvStage"><img class="rv-img" id="rvImg" alt="Payment receipt" draggable="false"><div class="rv-msg" id="rvMsg" role="status" aria-live="polite"></div><button type="button" class="rv-nav rv-prev" id="btnRvPrev" aria-label="Previous receipt" hidden></button><button type="button" class="rv-nav rv-next" id="btnRvNext" aria-label="Next receipt" hidden></button><div class="rv-zl" id="rvZl" aria-hidden="true"></div></div>
+    <div class="rv-dots" id="rvDots" aria-hidden="true"></div>
+    <div class="rv-bar"><button type="button" id="btnRvZoom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg><span>Zoom</span></button><button type="button" id="btnRvRot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg><span>Rotate</span></button><a id="rvOpen" class="off" href="#" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span>Open original</span></a><button type="button" class="rv-dl" id="btnRvDl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Download</span></button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="prevBg" style="z-index:80">
+  <div class="modal" style="max-width:860px">
+    <header><h3>Receipt preview (sample data)</h3><button class="x" id="btnPrevClose" type="button">&times;</button></header>
+    <div class="list" style="padding:12px"><div class="rc-bar"><label for="prevTpl">Receipt template</label><select id="prevTpl"><option value="Modern">Style 1 (Glossy / Updated)</option><option value="Modern 1">Style 2 (Voucher Card)</option><option value="Classic">Style 3 (Classic / Updated)</option><option value="Old Modern">Style 4 (Modern / Legacy)</option><option value="Classic (Legacy)">Style 5 (Classic / Legacy)</option></select><div class="rc-hint" id="prevTplHint"></div></div><div id="prevWrap" style="overflow:hidden"><div id="prevScaler" style="transform-origin:top left"></div></div></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="cancelBg" style="z-index:80">
+  <div class="confirm-card">
+    <h3 id="cancelTitle">Cancel your subscription?</h3>
+    <p id="cancelText"></p>
+    <label for="cancelPin" style="display:block;font-size:12px;font-weight:700;margin:8px 0 4px">Admin PIN</label>
+    <input class="pin-input" id="cancelPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="------">
+    <div class="adm-msg" id="cancelMsg"></div>
+    <div class="btns">
+      <button class="ghost" id="btnCancelNo" type="button">Keep it</button>
+      <button class="primary" id="btnCancelGo" type="button">Cancel subscription</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="payBg" style="z-index:85">
+  <div class="modal" style="max-width:440px">
+    <header><h3>Pay for your subscription</h3><button class="x" id="btnPayX" type="button" aria-label="Close">&times;</button></header>
+    <div class="list" id="payBody" style="padding:14px 18px 18px"></div>
+  </div>
+</div>
+<div class="modal-bg" id="resLimBg" style="z-index:75">
+  <div class="confirm-card">
+    <h3>Extra resort</h3>
+    <p id="resLimText"></p>
+    <p id="resLimFee"></p>
+    <div class="adm-msg" id="resLimMsg"></div>
+    <div class="btns">
+      <button class="ghost" id="btnResLimNo" type="button">Close</button>
+      <button class="primary" id="btnResLimGo" type="button">Request an extra resort</button>
+    </div>
+  </div>
+</div>
+<div id="provBar"></div>
+
+<div class="modal-bg" id="delResBg" style="z-index:75">
+  <div class="confirm-card">
+    <h3>Delete this resort?</h3>
+    <p id="delResText"></p>
+    <p>Its fees and booking-type times will be removed too. This cannot be undone.</p>
+    <div class="adm-msg err" id="delResMsg"></div>
+    <div class="btns">
+      <button class="ghost" id="btnDelResNo" type="button">Keep it</button>
+      <button class="btn-danger" id="btnDelResGo" type="button">Yes, delete resort</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="exBg" style="z-index:65">
+  <div class="modal" style="max-width:640px">
+    <header><h3 id="exTitle">Add expense</h3><button class="x" id="btnExClose" type="button">&times;</button></header>
+    <div class="list" style="padding:6px 18px 8px">
+      <label>Resort *</label>
+      <select id="ex_resort"></select>
+      <label>Description or name of the expense *</label>
+      <input id="ex_desc" list="exDescList" maxlength="120" autocomplete="off" placeholder="e.g. Electricity, Chlorine, Pump repair">
+      <datalist id="exDescList"></datalist>
+      <div class="row">
+        <div><label>Date paid *</label><input type="date" id="ex_date"></div>
+        <div><label id="ex_lblAmt">Amount paid *</label><input type="number" id="ex_amt" min="0" step="0.01" inputmode="decimal"></div>
+      </div>
+      <label>Paid to *</label>
+      <input id="ex_to" list="exPayeeList" maxlength="120" autocomplete="off" placeholder="e.g. Meralco, ABC Hardware, the plumber">
+      <datalist id="exPayeeList"></datalist>
+      <label>Expense type *</label>
+      <div class="radios">
+        <label class="rd"><input type="radio" name="exType" value="Product"> Product</label>
+        <label class="rd"><input type="radio" name="exType" value="Service"> Service</label>
+      </div>
+      <div class="typehint"><b>Product</b>: something you bought, for example chlorine, LPG or cleaning supplies. <b>Service</b>: something you paid for, for example a repair, the water bill or electricity.</div>
+      <label>Photo of the item or the receipt (you can choose several at once)</label>
+      <input type="file" id="ex_files" accept="image/*" multiple>
+      <div class="typehint" id="ex_photoHint"></div>
+      <div class="ph-grid" id="ex_photos"></div>
+      <div class="adm-msg" id="exFormMsg"></div>
+    </div>
+    <div class="res-foot">
+      <button class="ghost" id="btnExCancel" type="button">Cancel</button>
+      <button class="primary" id="btnExSave" type="button">Save expense</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="exPhBg" style="z-index:70">
+  <div class="modal" style="max-width:720px">
+    <header><h3 id="exPhTitle">Photos</h3><button class="x" id="btnExPhClose" type="button">&times;</button></header>
+    <div class="list" id="exPhBody"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="exDelBg" style="z-index:70">
+  <div class="confirm-card">
+    <h3>Delete this expense?</h3>
+    <p id="exDelText"></p>
+    <p>The record will be removed from the list and from the Financial Report. Its photos are moved to the Google Drive trash.</p>
+    <div class="adm-msg err" id="exDelMsg"></div>
+    <div class="btns">
+      <button class="ghost" id="btnExDelNo" type="button">Keep it</button>
+      <button class="btn-danger" id="btnExDelGo" type="button">Yes, delete expense</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="delBkBg" style="z-index:65">
+  <div class="confirm-card">
+    <h3>Permanently delete this booking?</h3>
+    <p id="delBkText"></p>
+    <div class="delwarn">This removes the booking from the record completely and it cannot be undone. If you only want to free the dates and keep the record, use Cancel Booking instead.</div>
+    <p style="margin-bottom:0">To confirm, type this number in the box below:</p>
+    <div class="delcode" id="delBkCode">------</div>
+    <input class="pin-input" id="delBkInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="------">
+    <div class="adm-msg err" id="delBkMsg"></div>
+    <div class="btns">
+      <button class="ghost" id="btnDelBkNo" type="button">Keep booking</button>
+      <button class="btn-danger" id="btnDelBkGo" type="button" disabled>Delete permanently</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="alBg" style="z-index:55">
+  <div class="modal">
+    <header><h3>Ended bookings needing attention</h3><button class="x" id="btnAlClose" type="button">&times;</button></header>
+    <div class="alert-tools"><p>Unsettled bookings are automatically marked paid after 48 hours. Settlement locks extra charges, so log any charges first.</p><button class="primary sm" id="btnMarkAllPaid" type="button" disabled>Mark All as Paid</button></div>
+    <div class="upmsg" id="alMsg"></div>
+    <div class="list" id="alList"></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="stlBg" style="z-index:65">
+  <div class="confirm-card">
+    <h3 class="ok" id="stlTitle">Confirm payment</h3>
+    <p id="stlText"></p>
+    <p id="stlNote" style="font-size:13px;color:var(--muted)">The balance is set to zero and the booking is marked as fully paid. Extra charges will be locked after settlement.</p>
+    <div class="adm-msg err" id="stlMsg"></div>
+    <div class="btns">
+      <button class="ghost" id="btnStlNo" type="button">Not yet</button>
+      <button class="primary" id="btnStlGo" type="button">Yes, fully paid</button>
+    </div>
+  </div>
+</div>
+
+<!-- your subscription -->
+<div class="modal-bg" id="subBg" style="z-index:70">
+  <div class="modal" style="max-width:430px">
+    <header><h3>Your subscription</h3><button class="x" id="btnSubX" type="button" aria-label="Close">&times;</button></header>
+    <div class="list" id="subBody"></div>
+  </div>
+</div>
+<div id="loadBlock" role="status" aria-live="polite"><div class="ld-card"><span class="ld-spin ui-c"></span><svg class="pz" viewBox="-40 -40 500 360" aria-hidden="true" focusable="false"><g class="pz-p" style="--dx:-70px;--dy:-60px;--r:-14deg;--d:0.00s"><g clip-path="url(#pzc0)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo0" class="pz-o"/></g><g class="pz-p" style="--dx:0px;--dy:-80px;--r:10deg;--d:0.33s"><g clip-path="url(#pzc1)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo1" class="pz-o"/></g><g class="pz-p" style="--dx:70px;--dy:-60px;--r:16deg;--d:0.11s"><g clip-path="url(#pzc2)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo2" class="pz-o"/></g><g class="pz-p" style="--dx:-70px;--dy:60px;--r:12deg;--d:0.55s"><g clip-path="url(#pzc3)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo3" class="pz-o"/></g><g class="pz-p" style="--dx:0px;--dy:80px;--r:-10deg;--d:0.22s"><g clip-path="url(#pzc4)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo4" class="pz-o"/></g><g class="pz-p" style="--dx:70px;--dy:60px;--r:-16deg;--d:0.44s"><g clip-path="url(#pzc5)"><rect x="0" y="0" width="420" height="280" class="pz-bg"/><image href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></g><use href="#pzo5" class="pz-o"/></g><image class="pz-full" clip-path="url(#pzcAll)" href="/icon-512.png" x="-46" y="-116" width="512" height="512"/></svg><b id="loadBiz"></b><span id="loadTxt">Loading...</span><span class="ld-bar" aria-hidden="true"><i id="loadBar"></i></span><small id="loadStep"></small></div></div>
+
+<!-- Send receipt (update 39): the picture is ready; share it with the phone's share menu or download it -->
+<div class="modal-bg" id="shareBg" style="z-index:66">
+  <div class="confirm-card">
+    <h3 class="ok">Receipt ready</h3>
+    <p id="shareText"></p>
+    <div class="share-file" id="shareFile"></div>
+    <div class="adm-msg err" id="shareMsg"></div>
+    <div class="btns">
+      <button class="ghost" id="btnShareDl" type="button">Download</button>
+      <button class="primary" id="btnShareGo" type="button">Share</button>
+    </div>
+    <div class="btns" style="margin-top:8px"><button class="ghost" id="btnShareX" type="button">Close</button></div>
+  </div>
+</div>
+
+<!-- Install steps (update 48): iPhone and iPad, and the steps for other browsers from Settings; filled in by the script -->
+<div class="modal-bg" id="instBg" style="z-index:58">
+  <div class="confirm-card inst-sheet" role="dialog" aria-modal="true" aria-labelledby="instShTitle">
+    <div class="is-hint up" id="instHintUp" hidden></div>
+    <div class="is-head"><h3 id="instShTitle"></h3><button type="button" class="is-x" id="btnInstShX" aria-label="Close">&times;</button></div>
+    <p class="is-sub" id="instShSub"></p>
+    <ol id="instSteps"></ol>
+    <p class="is-note" id="instShNote" hidden></p>
+    <div class="is-btns"><button type="button" class="is-no" id="btnInstShNever">Don&rsquo;t show again</button><button type="button" class="is-go" id="btnInstShOk">Got it</button></div>
+    <div class="is-hint" id="instHintDown" hidden></div>
+  </div>
+</div>
+
+<!-- Biometric login (update 59): the screen shown when the app opens on a phone or tablet with it turned on -->
+<div id="bioScreen" hidden role="dialog" aria-modal="true" aria-labelledby="bioBiz">
+  <div class="bs-top"><img class="bs-icon" src="/icon-192.png" alt=""><div class="bs-biz" id="bioBiz">RD Booking</div><div class="bs-sub">Booking Management System</div></div>
+  <div class="bs-mid"><div class="bs-ico" id="bioIco" aria-hidden="true"></div><p class="bs-msg" id="bioMsg" role="status" aria-live="polite"></p></div>
+  <div class="bs-btns">
+    <button type="button" class="bs-go" id="btnBioGo"><span class="bs-gi" id="bioGoIco" aria-hidden="true"></span><span>Unlock</span></button>
+    <button type="button" class="bs-pin" id="btnBioPin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M12 16h.01"/></svg>Use PIN instead</button>
+  </div>
+</div>
+<!-- Biometric login (update 59): turn it on (after a PIN sign-in, Settings or the Dashboard link) or off -->
+<div class="modal-bg" id="bioAskBg" style="z-index:59">
+  <div class="confirm-card bio-sheet" role="dialog" aria-modal="true" aria-labelledby="bioAskT">
+    <div class="ba-ico" id="bioAskIco" aria-hidden="true"></div>
+    <h3 id="bioAskT">Sign in with Face ID?</h3>
+    <p id="bioAskP"></p>
+    <div class="adm-msg err" id="bioAskMsg" role="status"></div>
+    <div class="ba-btns"><button class="primary" id="btnBioOn" type="button">Turn on</button><button class="ghost" id="btnBioNo" type="button">Not now</button></div>
+    <p class="ba-hint" id="bioAskHint">You can change this anytime in Admin Settings &rsaquo; Business.</p>
+  </div>
+</div>
+
+<div class="modal-bg" id="leaveBg" style="z-index:60">
+  <div class="confirm-card">
+    <h3 class="ok">Leave this form?</h3>
+    <p>You have details that are not saved yet. If you leave the form, they will be cleared.</p>
+    <div class="btns">
+      <button class="ghost" id="btnStay" type="button">Stay on the form</button>
+      <button class="btn-danger" id="btnLeave" type="button">Leave the form</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="confirmBg" style="z-index:60">
+  <div class="confirm-card">
+    <h3>Cancel this booking?</h3>
+    <p id="confirmText"></p>
+    <p><b>Are you sure you want to cancel it?</b> Once canceled, the booking cannot be restored. It will be removed from the active list and its dates will be freed. To book again, you will have to add it as a new booking.</p>
+    <div class="btns">
+      <button class="ghost" id="btnKeep" type="button">Keep Booking</button>
+      <button class="btn-danger" id="btnDelete" type="button">Yes, Cancel Booking</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="editBg" style="z-index:60">
+  <div class="confirm-card wide">
+    <h3 class="ok">Confirm changes</h3>
+    <p id="editSub" style="color:var(--muted);font-size:13px"></p>
+    <table class="diff"><thead><tr><th>Field</th><th>From</th><th>To</th></tr></thead><tbody id="diffBody"></tbody></table>
+    <div class="btns col">
+      <button class="primary" id="btnSaveGen" type="button">Save and Generate New Booking Confirmation</button>
+      <button class="ghost" id="btnSaveOnly" type="button">Save Only</button>
+      <button class="ghost" id="btnBackEdit" type="button">Back to Editing</button>
+    </div>
+  </div>
+</div>
+
+<script src="/app.js?v=2d85bf320a"></script>
+<script>
+  // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+  }
+</script>
+</body>
+</html>

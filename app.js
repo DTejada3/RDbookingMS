@@ -1,7 +1,7 @@
   // Pictures that belong to the two SAMPLE resorts. They are only used when a resort with exactly that name
   // has no logo / background uploaded in Admin Settings. Other resorts upload their own pictures there.
-  var BUILTIN_LOGOS = {'Ponfecarlo Lodging': 'img/sample-d8d9e305ba.jpg', 'Pansol Playhouse': 'img/sample-cc4bb151e2.jpg'};
-  var BUILTIN_BG = {'Ponfecarlo Lodging': 'img/sample-e632f6d731.jpg'};
+  var BUILTIN_LOGOS = {'Ponfecarlo Lodging': '/img/sample-d8d9e305ba.jpg', 'Pansol Playhouse': '/img/sample-cc4bb151e2.jpg'};
+  var BUILTIN_BG = {'Ponfecarlo Lodging': '/img/sample-e632f6d731.jpg'};
   var DEFAULT_RESORT = '';
 
   var FIELDS = ['invoiceNo','dpDate','bookingDate','name','contact','address','bookingFee',
@@ -5136,7 +5136,7 @@
     $('lnkLicNew').style.display = (fresh && licMode !== 'new') ? 'block' : 'none';
     $('licIcon').innerHTML = icon; $('licTitle').textContent = T; $('licText').textContent = P;
     $('licAcct').textContent = l.signedInAs ? 'Signed in as ' + l.signedInAs : '';
-    $('licRenew').innerHTML = renew ? renewHtml(l.renewal, l.pricing, l) : r === 'marketer' ? '<a class="mk-go" href="' + mkPortal_() + '">Open my Marketer page</a>' : '';
+    $('licRenew').innerHTML = renew ? renewHtml(l.renewal, l.pricing, l) : r === 'marketer' ? '<a class="mk-go" href="' + mkPortal_() + '" target="_blank" rel="noopener">Open my Marketer page</a>' : '';
     $('licKeyBox').style.display = (key || licMode === 'key') ? '' : 'none';
     $('licRegBox').style.display = (demo && licMode === 'reg') ? '' : 'none';
     $('lnkLicDemo').style.display = (demo && licMode !== 'reg') ? 'block' : 'none';
@@ -5214,7 +5214,7 @@
     var rfOn = !!(SIGNUP && SIGNUP.referral && SIGNUP.referral.on);
     $('regReferralBanner').hidden = $('regReferralBox').hidden = mk || !rfOn;
   }
-  function mkPortal_() { return '/marketer/'; }
+  function mkPortal_() { return '/marketer/'; }      // update 73: opened with target=_blank, so it never loads inside the installed RD Booking window
   // promo code on the registration form: checked when "Apply" is pressed (and again by the server on submit)
   var promoOk = '';
   function promoMsg(text, cls) { var e = $('regPromoMsg'); e.textContent = text || ''; e.className = 'promo-msg' + (cls ? ' ' + cls : ''); }
@@ -5377,7 +5377,7 @@
   function renderFoot(l) {
     var f = $('menuFoot'), c = (l && l.renewal) || {}, parts = [];
     if (l && l.termsUrl) parts.push('<a href="' + esc(l.termsUrl) + '" target="_blank" rel="noopener noreferrer">Terms and Conditions</a>');
-    parts.push('<a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>');     // update 47
+    parts.push('<a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>');     // update 47
     if (Install && Install.footLink()) parts.push('<a href="#" data-inst="1">Install app</a>');    // update 48
     var bioL = typeof Bio !== 'undefined' && Bio.footLink(); if (bioL) parts.push('<a href="#" data-bio="1">' + esc(bioL) + '</a>');     // update 59
     if (c.email) parts.push('<a href="mailto:' + esc(c.email) + '">Contact admin: ' + esc(c.email) + '</a>');
@@ -5630,7 +5630,7 @@
       var t = which === 'native' ? ['Install RD Booking', phone ? 'Opens full screen from your home screen, faster.' : 'Its own window and a desktop icon.', 'Install app']
         : which === 'inapp' ? [iOS ? 'Open in Safari to install' : 'Open in Chrome to install', 'This page opened inside ' + appName + '. Tap ··· or ⋮ and choose ' + (iOS ? 'Open in Safari' : 'Open in Chrome') + ', then install it there.', 'Copy link']
         : ['Add RD Booking to your Dock', 'In Safari, choose File › Add to Dock.', 'Got it'];
-      $('instIco').innerHTML = which === 'inapp' ? ICON_COMPASS : '<img src="icon-192.png" alt="" width="44" height="44">';
+      $('instIco').innerHTML = which === 'inapp' ? ICON_COMPASS : '<img src="/icon-192.png" alt="" width="44" height="44">';
       $('instTitle').textContent = t[0]; $('instSub').textContent = t[1]; $('btnInstGo').textContent = t[2];
       $('instCard').setAttribute('data-kind', which); $('instCard').hidden = false;
     }
