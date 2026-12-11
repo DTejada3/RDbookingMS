@@ -16,12 +16,61 @@
   function initials(n) { return String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '?'; }
   function slugify(v) { return String(v || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
   function msg(id, t, cls) { var e = $(id); e.textContent = t || ''; e.className = 'msg' + (cls ? ' ' + cls : ''); }
-  function busy(t) { $('busyT').textContent = t || 'Working...'; $('busy').hidden = !t; }
+  /* ---------- 2026-12-11 (loader): full-screen resort loader with an interaction lock ----------
+   * busy(text[, part 0..1]) shows it with that label, busy('') ends that step. Every server call also holds it (api, LD.hold),
+   * except the quiet ones (typing checks, background photo fetches, biometric prompts). While it shows, the overlay takes every
+   * tap, keys are blocked and the page doesn't scroll. The emoji is picked at random from the pool and changes every second;
+   * the bar creeps toward 92% (or follows the real part done) and fills when the last step ends. */
+  var LD = (function () {
+    var POOL = ['\uD83C\uDFD6\uFE0F', '\uD83C\uDFCA', '\uD83C\uDF34', '\uD83C\uDF0A', '\uD83C\uDF79', '\u2600\uFE0F', '\uD83C\uDFDD\uFE0F', '\uD83D\uDC1A'];
+    var LABEL = { activateLicense: 'Checking your account...', verifyPin: 'Signing in...', bioLogin: 'Signing in...', mkGet: 'Loading resort portfolio...',
+      mkSaveProfile: 'Saving changes...', mkSaveCard: 'Saving your preview card...', mkUpload: 'Uploading photos...', mkSaveResort: 'Saving the resort...',
+      mkDeleteResort: 'Deleting...', mkOrder: 'Saving the order...', mkRequestResort: 'Sending your request...', getPayInfo: 'Loading plans...',
+      submitPaymentReceipt: 'Sending your receipt...', changePin: 'Changing your PIN...', bioRegister: 'Turning on biometrics...', bioRemove: 'Removing the device...' };
+    var QUIET = { mkCheckSlug: 1, mkPhotos: 1, bioList: 1, bioLoginBegin: 1, bioRegisterBegin: 1 };
+    var calls = 0, text = '', part = -1, w = 0, on = false, emoT = null, barT = null, offT = null, last = -1, was = null;
+    function emo() {
+      var i; do { i = Math.floor(Math.random() * POOL.length); } while (i === last && POOL.length > 1); last = i;
+      var e = $('busyE'); e.classList.add('out'); setTimeout(function () { e.textContent = POOL[i]; e.classList.remove('out'); }, 250);
+    }
+    function bar() { var goal = part >= 0 ? Math.max(w, Math.min(96, 8 + part * 88)) : w + (92 - w) * 0.1; w = Math.min(96, goal); $('busyB').style.width = w.toFixed(1) + '%'; }
+    function paint(label) {
+      var show = !!(text || calls);
+      if (show) {
+        clearTimeout(offT); $('busyT').textContent = text || label || 'Working...';
+        $('busyS').textContent = /upload/i.test($('busyT').textContent) ? 'Please keep this page open.' : 'Please wait, this takes a few seconds.';
+        if (!on) {
+          on = true; w = 4; last = -1; $('busyE').textContent = POOL[Math.floor(Math.random() * POOL.length)];
+          $('busyB').style.transition = 'none'; $('busyB').style.width = '4%'; void $('busyB').offsetWidth; $('busyB').style.transition = '';
+          was = document.activeElement; if (was && was.blur) was.blur();
+          document.documentElement.classList.add('mk-busy'); $('busy').hidden = false; try { $('busy').focus({ preventScroll: true }); } catch (e) {}
+          emoT = setInterval(emo, 1000); barT = setInterval(bar, 400);
+        }
+        bar();
+      } else if (on) {
+        on = false; clearInterval(emoT); clearInterval(barT); $('busyB').style.width = '100%';
+        offT = setTimeout(function () { if (on) return; $('busy').hidden = true; document.documentElement.classList.remove('mk-busy'); part = -1; }, 180);
+      }
+    }
+    // the lock: keys never reach the page while it shows (Enter / Space submits, Tab to a button behind it, ...)
+    document.addEventListener('keydown', function (e) { if (on) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    ['click', 'submit', 'touchmove', 'wheel'].forEach(function (t) { document.addEventListener(t, function (e) { if (on && e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); } }, { capture: true, passive: false }); });      // real taps only; the page's own clicks still run
+    return {
+      set: function (t, p) { text = t || ''; if (!text) part = -1; else if (typeof p === 'number') part = Math.max(0, Math.min(1, p)); paint(''); },
+      hold: function (fn) { if (QUIET[fn]) return function () {}; calls++; paint(LABEL[fn]); var done = false; return function () { if (done) return; done = true; calls = Math.max(0, calls - 1); paint(''); }; },
+      on: function () { return on; },
+      reset: function () { calls = 0; text = ''; paint(''); }
+    };
+  })();
+  function busy(t, p) { LD.set(t, p); }
   var toastT = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { e.hidden = true; }, 2600); }
   function api(fn, args) {
     if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) return Promise.reject(new Error('The server link is not set.'));
-    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: fn, args: args }) })
+    var free = LD.hold(fn);      // 2026-12-11 (loader)
+    var call = fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: fn, args: args }) });
+    call.then(free, free);
+    return call
       .then(function (r) { return r.json(); })
       .then(function (o) {
         if (!o || !o.ok) {
@@ -81,7 +130,7 @@
   function signOut(why) {
     TOKEN = ''; D = null; ED = null; try { sessionStorage.removeItem('rd_mk_tok'); } catch (e) {}
     $('app').hidden = true; $('edBg').hidden = true; $('crBg').hidden = true; $('baBg').hidden = true; $('instCard').hidden = true;
-    $('siScreen').hidden = false; busy(''); document.body.style.overflow = '';
+    $('siScreen').hidden = false; LD.reset(); Nav.disarm(); document.body.style.overflow = '';
     if (!quickShow(why)) { formShow(); msg('siMsg', why || '', why ? 'err' : ''); }
   }
   function formShow() { $('siQuick').hidden = true; $('siForm').hidden = false; }
@@ -203,7 +252,7 @@
     files = Array.prototype.slice.call(files || [], 0, room);
     var n = files.length, next = 0, done = 0, out = new Array(n), errs = [];
     if (!n) return Promise.resolve(errs);
-    function show() { busy('Uploading ' + (done + 1 > n ? n : done + 1) + ' of ' + n + ' photo' + (n === 1 ? '' : 's') + '...'); }
+    function show() { busy('Uploading photos (' + (done + 1 > n ? n : done + 1) + ' of ' + n + ')...', n ? done / n : 0); }
     function worker() {
       if (next >= n) return Promise.resolve();
       var i = next++;
@@ -217,12 +266,13 @@
 
   /* ---------- load + profile ---------- */
   function load() {
-    busy('Opening your page...');
+    busy('Loading resort portfolio...');
     return api('mkGet', [TOKEN]).then(function (r) {
       busy(''); D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM; INFO = r;
       linkFind(r);      // 2026-12-11 (update 58): a link saved before, under any field, counts as created
       $('siScreen').hidden = true; $('app').hidden = false;
       plan(r); fillProfile(); renderResorts(); tabStart();      // 2026-12-11 (tabs)
+      Nav.arm();      // 2026-12-11 (back button)
       meSave(); Bio.afterLoad(FROM_PIN); FROM_PIN = false; Install.later();      // 2026-12-11
     }, function (e) { busy(''); if (TOKEN) msg('siMsg', 'Could not open your page: ' + e.message, 'err'); });
   }
@@ -242,14 +292,19 @@
     $('acKey').textContent = KEY ? KEY.replace(/^(.{3}).*(.{4})$/, '$1••••••••$2') : '';
     tab(!(D && D.profile && D.profile.slug) ? 'prof' : TABS.indexOf(s) >= 0 ? s : 'res');
   }
-  $('mkTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) tab(b.getAttribute('data-tab')); });
+  function curTab() { for (var i = 0; i < TABS.length; i++) if (!$('pn_' + TABS[i]).hidden) return TABS[i]; return ''; }
+  function goTab(t, focus) {      // 2026-12-11 (back button): a tab the user opens is one Back step
+    var prev = curTab(); if (TABS.indexOf(t) < 0 || t === prev) { tab(t, focus); return; }
+    tab(t, focus); if (prev) Nav.step(function () { tab(prev); });
+  }
+  $('mkTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) goTab(b.getAttribute('data-tab')); });
   $('mkTabs').addEventListener('keydown', function (e) {
     var i = TABS.indexOf((document.activeElement && document.activeElement.getAttribute('data-tab')) || ''), n = -1;
     if (i < 0) return;
     if (e.key === 'ArrowRight') n = (i + 1) % 4; else if (e.key === 'ArrowLeft') n = (i + 3) % 4; else if (e.key === 'Home') n = 0; else if (e.key === 'End') n = 3;
-    if (n >= 0) { e.preventDefault(); tab(TABS[n], true); }
+    if (n >= 0) { e.preventDefault(); goTab(TABS[n], true); }
   });
-  document.addEventListener('click', function (e) { var g = e.target.closest && e.target.closest('[data-goto]'); if (g) { e.preventDefault(); tab(g.getAttribute('data-goto')); } });
+  document.addEventListener('click', function (e) { var g = e.target.closest && e.target.closest('[data-goto]'); if (g) { e.preventDefault(); goTab(g.getAttribute('data-goto')); } });
   // Subscription: how many resort slots the plan has and how many are used
   function subUse() {
     var box = $('subUse'), used = D && D.resorts ? D.resorts.length : 0, lim = (LIM && LIM.resorts) || 0;
@@ -1162,6 +1217,66 @@
     addEventListener('rd-installed', function () { $('instCard').hidden = true; row(); });
     if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/marketer/sw.js', { scope: '/marketer/' }).catch(function () {});
     return { later: later, row: row };
+  })();
+
+  /* ---------- 2026-12-11 (back button): Back steps through the page instead of leaving it ----------
+   * History: the page's own entry (mk 0), a guard above it (mk 1) while signed in, then one entry per open step (mk 2, 3, ...):
+   * a pop-up or the resort editor (watched through their hidden attribute, so every way of opening them counts) or a tab change.
+   * Back closes the top step; a step closed by its own button takes its entry back (history.back). Back on the first screen
+   * (landing on mk 0) shows "Exit RD Marketer?": Cancel stays, Exit leaves (installed app closes; in a browser, the page before). */
+  var Nav = (function () {
+    var STEPS = [], N = 1, armed = false, guard = false, pend = 0, queue = [], pendT = null, exiting = false, silent = false;
+    var POPS = { exBg: function () { $('exNo').onclick(); }, crBg: function () { $('crNo').onclick(); }, baBg: function () { $('baNo').onclick(); },
+      instBg: function () { $('instOk').onclick(); }, lkBg: function () { $('lkNo').onclick(); }, qrBg: function () { $('qrBg').hidden = true; },
+      rnBg: function () { rnClose(); }, edBg: function () { edClose(false); } };
+    function push(st) {
+      if (pend) { queue.push(st); return; }
+      if (!guard) { history.pushState({ mk: 1 }, ''); guard = true; }
+      st.id = ++N; STEPS.push(st); history.pushState({ mk: st.id }, '');
+    }
+    function back() { pend++; clearTimeout(pendT); pendT = setTimeout(settle, 600); history.back(); }
+    function settle() { pend = 0; var q = queue; queue = []; q.forEach(function (s) { if (!s.pop || !$(s.pop).hidden) push(s); }); }
+    function take(st) {      // a step that closed by itself (its button, Escape, a save): give its entry back
+      var i = STEPS.indexOf(st); if (i < 0) return;
+      STEPS.splice(i, 1); if (i === STEPS.length && !silent) back();      // only the top entry can be taken back; one lower stays and is skipped later
+    }
+    function undo(st) { silent = true; try { st.undo(); } finally { silent = false; } if (st.pop && !$(st.pop).hidden) push({ pop: st.pop, undo: st.undo }); }      // still open (e.g. "keep editing"): a new step
+    window.addEventListener('popstate', function (e) {
+      if (!armed) return;
+      var sid = e.state && typeof e.state.mk === 'number' ? e.state.mk : 0;
+      if (pend) { pend--; if (!pend) { clearTimeout(pendT); settle(); } return; }
+      if (LD.on()) { history.pushState({ mk: STEPS.length ? STEPS[STEPS.length - 1].id : 1 }, ''); return; }      // busy: Back waits
+      if (exiting) { if (sid > 0) history.back(); else leave(); return; }      // Exit: walk down to the page's own entry, then leave
+      var top; while ((top = STEPS[STEPS.length - 1]) && top.id > sid) { STEPS.pop(); undo(top); }
+      if (sid === 0) { guard = false; if (!$('app').hidden) ask(); }
+    });
+    function leave() {      // on the page's own entry: close the installed app, else go to the page before; still here = nothing before it
+      try { window.close(); } catch (e) {}
+      setTimeout(function () { history.back(); setTimeout(function () { exiting = false; if (!$('app').hidden) toast('Press Back again to close RD Marketer'); }, 600); }, 60);
+    }
+    function ask() { $('exBg').hidden = false; setTimeout(function () { $('exNo').focus(); }, 30); }
+    $('exNo').onclick = function () { $('exBg').hidden = true; };
+    $('exGo').onclick = function () {
+      exiting = true; var up = STEPS.length + (guard ? 1 : 0);
+      STEPS = []; silent = true; $('exBg').hidden = true; silent = false; guard = false;
+      if (up) history.go(-up); else leave();
+    };
+    // pop-ups and the editor: opening one is a step, closing it gives the step back
+    var obs = new MutationObserver(function (list) {
+      list.forEach(function (m) {
+        var el = m.target, id = el.id; if (!armed || !POPS[id]) return;
+        var st = STEPS.filter(function (s) { return s.pop === id; })[0];
+        if (!el.hidden && !st && !(queue.some(function (s) { return s.pop === id; }))) push({ pop: id, undo: POPS[id] });
+        else if (el.hidden && st) take(st);
+      });
+    });
+    Object.keys(POPS).forEach(function (id) { if ($(id)) obs.observe($(id), { attributes: true, attributeFilter: ['hidden'] }); });
+    return {
+      arm: function () { if (armed) return; armed = true; history.replaceState({ mk: 0 }, ''); history.pushState({ mk: 1 }, ''); guard = true; },
+      disarm: function () { armed = false; STEPS = []; queue = []; pend = 0; $('exBg').hidden = true; },
+      step: function (fn) { if (armed && !silent) push({ undo: fn }); },
+      steps: function () { return STEPS.length; }
+    };
   })();
 
   /* ---------- start ---------- */

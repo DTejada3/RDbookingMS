@@ -139,8 +139,28 @@
   .addph input { display:none; }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
   .chip { border:1.5px solid var(--p); color:var(--p); background:var(--card); border-radius:999px; padding:6px 12px; min-height:36px; cursor:pointer; font-weight:600; font-size:14px; }
-  .busy { position:fixed; inset:0; z-index:80; background:rgba(15,23,42,.45); display:flex; align-items:center; justify-content:center; }
-  .busy div { background:var(--card); border-radius:14px; padding:18px 22px; font-weight:600; display:flex; gap:12px; align-items:center; max-width:90vw; }
+  /* 2026-12-11 (loader): full-screen resort loader; it takes every tap and key while it shows (portal.js busy / LD) */
+  .busy { position:fixed; inset:0; z-index:9999; pointer-events:all; touch-action:none; display:flex; align-items:center; justify-content:center; background:rgba(240,253,250,.94); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); }
+  html.dark .busy { background:rgba(15,23,42,.94); }
+  html.mk-busy, html.mk-busy body { overflow:hidden !important; overscroll-behavior:none; }
+  .ld-box { width:240px; max-width:86vw; text-align:center; }
+  .ld-emo { font-size:64px; line-height:1; height:78px; display:flex; align-items:center; justify-content:center; }
+  .ld-emo span { display:inline-block; animation:ldBob 1.6s ease-in-out infinite; transition:opacity .25s ease; }
+  .ld-emo span.out { opacity:0; }
+  @keyframes ldBob { 0%,100% { transform:translateY(0) rotate(-4deg); } 50% { transform:translateY(-10px) rotate(4deg); } }
+  .ld-bar { height:8px; border-radius:99px; overflow:hidden; margin:14px auto 12px; width:200px; max-width:100%; background:#CCFBF1; }
+  html.dark .ld-bar { background:#134E4A; }
+  .ld-bar i { display:block; height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,#0F766E,#2DD4BF,#F59E0B); transition:width .4s ease; }
+  .ld-t { font-weight:700; font-size:16px; color:var(--ink); } .ld-s { font-size:13px; margin-top:4px; color:var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .ld-emo span { animation:none; } .ld-bar i { transition:none; } }
+  /* 2026-12-11 (back button): "Exit RD Marketer?" sheet */
+  .ex-bg { position:fixed; inset:0; z-index:9000; background:rgba(15,23,42,.55); display:flex; align-items:flex-end; justify-content:center; }
+  .ex-card { width:100%; max-width:480px; background:var(--card); color:var(--ink); border-radius:20px 20px 0 0; padding:22px 18px calc(20px + env(safe-area-inset-bottom)); box-sizing:border-box; text-align:center; animation:exUp .22s ease-out; }
+  @media (min-width:700px) { .ex-bg { align-items:center; } .ex-card { border-radius:20px; } }
+  @keyframes exUp { from { transform:translateY(30px); opacity:0; } to { transform:none; opacity:1; } }
+  .ex-ic { font-size:40px; } .ex-card h2 { font-size:19px; margin:8px 0 6px; } .ex-card p { font-size:15px; margin:0 0 18px; color:var(--muted); }
+  .ex-btns { display:flex; gap:10px; } .ex-btns .btn { flex:1; min-height:48px; font-size:16px; justify-content:center; }
+  .ex-btns .ex-go { background:#B91C1C; border-color:#B91C1C; color:#fff; } html.dark .ex-btns .ex-go { background:#DC2626; border-color:#DC2626; }
   .spin { width:22px; height:22px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--p); animation:sp 1s linear infinite; }
   @keyframes sp { to { transform:rotate(360deg); } }
   .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#0F172A; color:#fff; padding:10px 16px; border-radius:12px; z-index:90; font-size:14px; max-width:90vw; }
@@ -486,9 +506,10 @@
   <ol class="steps" id="instSteps"></ol>
   <button class="btn pri" type="button" id="instOk">Got it</button><button class="btn" type="button" id="instNever">Don't show again</button>
 </div></div>
-<div class="busy" id="busy" hidden><div><span class="spin"></span><span id="busyT">Working...</span></div></div>
+<div class="busy" id="busy" hidden role="alertdialog" aria-modal="true" aria-busy="true" aria-labelledby="busyT" tabindex="-1"><div class="ld-box"><div class="ld-emo" aria-hidden="true"><span id="busyE">&#127958;&#65039;</span></div><div class="ld-bar" aria-hidden="true"><i id="busyB"></i></div><div class="ld-t" id="busyT" aria-live="polite">Working...</div><div class="ld-s" id="busyS">Please wait, this takes a few seconds.</div></div></div>
+<div class="ex-bg" id="exBg" hidden role="dialog" aria-modal="true" aria-labelledby="exT"><div class="ex-card"><div class="ex-ic" aria-hidden="true">&#127965;&#65039;</div><h2 id="exT">Exit RD Marketer?</h2><p>Are you sure you want to leave the app?</p><div class="ex-btns"><button class="btn ex-cancel" type="button" id="exNo">Cancel</button><button class="btn ex-go" type="button" id="exGo">Exit</button></div></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="/marketer/portal.js?v=6f5f4956f5"></script>
+<script src="/marketer/portal.js?v=da94923243"></script>
 </body>
 </html>
