@@ -1,5 +1,5 @@
 {
- "tpl": "91537277092c6464",
+ "tpl": "a979e003b96bc533",
  "pages": {
   "pansol-playhouse": {
    "u": 1796907862699,
@@ -7,7 +7,7 @@
    "desc": "",
    "photo": "photo.jpg",
    "logo": "logo.jpg",
-   "checked": 1796961401694
+   "checked": 1796983321712
   },
   "ponfecarlo-lodging": {
    "u": 1796909454744,
@@ -15,7 +15,7 @@
    "desc": "",
    "photo": "photo.jpg",
    "logo": "logo.png",
-   "checked": 1796961401694
+   "checked": 1796983321712
   },
   "resort-demo": {
    "u": 1796915613022,
@@ -31,7 +31,7 @@
    "desc": "",
    "photo": "photo.jpg",
    "logo": "logo.jpg",
-   "checked": 1796961401694
+   "checked": 1796983321712
   }
  }
 }
