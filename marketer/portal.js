@@ -42,7 +42,7 @@
       mkSaveProfile: 'Saving changes...', mkSaveCard: 'Saving your preview card...', mkUpload: 'Uploading photos...', mkSaveResort: 'Saving the resort...',
       mkDeleteResort: 'Deleting...', mkOrder: 'Saving the order...', mkRequestResort: 'Sending your request...', getPayInfo: 'Loading plans...',
       submitPaymentReceipt: 'Sending your receipt...', changePin: 'Changing your PIN...', bioRegister: 'Turning on biometrics...', bioRemove: 'Removing the device...' };
-    var QUIET = { mkCheckSlug: 1, mkPhotos: 1, bioList: 1, bioLoginBegin: 1, bioRegisterBegin: 1 };
+    var QUIET = { mkCheckSlug: 1, mkPhotos: 1, bioList: 1, bioLoginBegin: 1, bioRegisterBegin: 1, mkSaveLang: 1 };      // 2026-12-12: mkSaveLang
     var calls = 0, text = '', part = -1, w = 0, on = false, emoT = null, barT = null, offT = null, last = -1, was = null;
     function emo() {
       var i; do { i = Math.floor(Math.random() * POOL.length); } while (i === last && POOL.length > 1); last = i;
@@ -323,6 +323,7 @@
     busy('Loading resort portfolio...');
     return api('mkGet', [TOKEN]).then(function (r) {
       busy(''); D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM; INFO = r;
+      langSync(r);      // 2026-12-12: English / Filipino follows the account
       linkFind(r);      // 2026-12-11 (update 58): a link saved before, under any field, counts as created
       $('siScreen').hidden = true; $('app').hidden = false;
       plan(r); fillProfile(); renderResorts(); tabStart();      // 2026-12-11 (tabs)
@@ -333,6 +334,27 @@
       FROM_PIN = false;
     }, function (e) { busy(''); if (TOKEN) msg('siMsg', 'Could not open your page: ' + e.message, 'err'); });
   }
+  /* ---------- 2026-12-12: English / Filipino (i18n.js does the words; this keeps the choice with the account) ----------
+   * The newer choice wins: one made on this device later than the saved one is sent with mkSaveLang; a newer saved one
+   * (another device) is shown here. Older servers (before Code update 67) send no lang and refuse mkSaveLang: nothing breaks. */
+  function langSave(l, t) {
+    if (!TOKEN || !window.MKL) return;
+    api('mkSaveLang', [TOKEN, l, t]).then(function (r) {
+      if (r && r.kept && r.lang && r.lang !== MKL.lang()) MKL.set(r.lang, r.langAt, false);
+    }, function () {});
+  }
+  function langSync(r) {
+    if (!window.MKL) return;
+    var loc = MKL.saved(), sl = r && (r.lang === 'en' || r.lang === 'fil') ? r.lang : '', st = (r && Number(r.langAt)) || 0;
+    if (sl && (!loc || st > loc.t)) MKL.set(sl, st, false);
+    else if (loc && loc.t && (!sl || loc.t > st || (loc.t === st && loc.l !== sl))) langSave(loc.l, loc.t);
+  }
+  addEventListener('mk-lang', function (e) {
+    var d = e.detail || {};
+    langSave(d.l, d.t);
+    var m = $('lgMsg');
+    if (m && !$('pn_set').hidden) msg('lgMsg', d.l === 'fil' ? 'Na-save ang wika. Filipino na ang page mo.' : 'Language saved. Your page is now in English.', 'ok');
+  });
   /* ---------- 2026-12-11 (tabs): one workspace at a time ----------
    * Profile & Link, My Resorts, Subscription, Security & Settings. Top tabs on computers, a bottom bar on phones (CSS).
    * The open tab is kept per device (localStorage rd_mk_tab); a page with no public name yet opens on Profile & Link. */
@@ -975,7 +997,7 @@
     x = x || {}; var d = document.createElement('div'), custom = x.d && RT_DAYS.indexOf(x.d) < 0;
     d.className = 'rt';
     d.innerHTML = '<div class="rguests"><label>Guests</label><div class="pair"><input type="number" min="1" max="999" inputmode="numeric" class="g1" placeholder="1" aria-label="Guests from"><span>\u2013</span><input type="number" min="1" max="999" inputmode="numeric" class="g2" placeholder="15" aria-label="Guests up to"></div></div>' +
-      '<div class="rday"><label>Day of the week</label><select class="dsel">' + RT_DAYS.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '<option value="*">Other (type it)\u2026</option></select><input type="text" class="dtxt rday-c" maxlength="40" placeholder="e.g. Christmas week" hidden></div>' +
+      '<div class="rday"><label>Day of the week</label><select class="dsel">' + RT_DAYS.map(function (o) { return '<option value="' + esc(o) + '">' + esc(o) + '</option>'; }).join('') + '<option value="*">Other (type it)\u2026</option></select><input type="text" class="dtxt rday-c" maxlength="40" placeholder="e.g. Christmas week" hidden></div>' +
       '<div class="rprice"><label>Price (\u20b1)</label><div class="pair"><input type="number" min="0" max="9999999" inputmode="numeric" class="p1" placeholder="8,000" aria-label="Lowest price"><span>\u2013</span><input type="number" min="0" max="9999999" inputmode="numeric" class="p2" placeholder="12,000" aria-label="Highest price (optional)"></div></div>' +
       '<button class="xbtn" type="button" aria-label="Remove this rate">&times;</button>';
     var q = function (c) { return d.querySelector('.' + c); };

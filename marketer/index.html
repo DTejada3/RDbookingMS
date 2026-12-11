@@ -378,11 +378,27 @@
   .rt .rday-c { margin-top:6px; }
   .rt .xbtn { align-self:center; }
   @media (max-width:640px) { .rt { grid-template-columns:1fr 1fr 36px; } .rt .rprice { grid-column:1 / 3; } .rt .rguests { grid-column:1 / 2; } .rt .rday { grid-column:2 / 3; } .rt .xbtn { grid-row:1; grid-column:3; } }
+  /* 2026-12-12: English / Filipino switch */
+  .lang { display:inline-flex; padding:3px; gap:2px; border-radius:999px; background:var(--line); flex:0 0 auto; }
+  .lang button { border:0; background:none; padding:6px 13px; min-height:34px; min-width:64px; border-radius:999px; font:inherit; font-size:13px; font-weight:700; color:var(--muted); cursor:pointer; }
+  .lang button.on { background:var(--card); color:var(--p); box-shadow:0 1px 4px rgba(15,23,42,.18); }
+  .lang button:focus-visible { outline:3px solid #99F6E4; outline-offset:1px; }
+  .lang-top { display:flex; justify-content:flex-end; align-items:center; gap:8px; width:100%; max-width:420px; margin:0 auto 10px; font-size:12.5px; color:var(--muted); font-weight:600; }
+  .fl-top { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  .fl-top .fl-step { margin:0; }
+  .lg-opts { display:grid; gap:8px; grid-template-columns:1fr 1fr; }
+  @media (max-width:520px) { .lg-opts { grid-template-columns:1fr; } }
+  .lg-opt { display:flex; align-items:center; gap:12px; text-align:left; width:100%; border:1.5px solid var(--line); border-radius:14px; padding:12px 14px; background:var(--card); color:var(--ink); font:inherit; cursor:pointer; min-height:56px; }
+  .lg-opt i { width:20px; height:20px; border-radius:50%; border:2px solid #94A3B8; flex:0 0 auto; box-sizing:border-box; }
+  .lg-opt.on { border-color:var(--p); background:var(--pl); } .lg-opt.on i { border:6px solid var(--p); }
+  .lg-opt b { display:block; font-size:15px; } .lg-opt small { display:block; color:var(--muted); font-size:12.5px; margin-top:1px; }
+  .lg-opt:focus-visible { outline:3px solid #99F6E4; outline-offset:2px; }
 </style>
 </head>
 <body>
 <!-- sign in -->
 <div class="si" id="siScreen">
+  <div class="lang-top"><span aria-hidden="true">Language</span><div class="lang" role="radiogroup" aria-label="Wika / Language" id="siLang"><button type="button" role="radio" data-lang="en" lang="en" translate="no">English</button><button type="button" role="radio" data-lang="fil" lang="fil" translate="no">Filipino</button></div></div>
   <form class="si-card" id="siForm" autocomplete="on">
     <div class="si-ic"><img src="/icon-192.png" alt=""></div>
     <h1>Marketer page</h1>
@@ -514,6 +530,15 @@
     </section>
     </div>
     <div class="pane" id="pn_set" role="tabpanel" aria-labelledby="tb_set" data-pane="set" hidden>
+    <section class="card" aria-labelledby="hLang" id="langCard">
+      <h2 id="hLang">Wika / Language</h2>
+      <p class="hint" style="margin-top:0">Choose the language of your Marketer page. It is saved with your account, so your other devices use it too.</p>
+      <div class="lg-opts" role="radiogroup" aria-labelledby="hLang">
+        <button type="button" class="lg-opt" role="radio" data-lang="en" lang="en"><i aria-hidden="true"></i><span><b translate="no">English</b><small translate="no">Use English on this page</small></span></button>
+        <button type="button" class="lg-opt" role="radio" data-lang="fil" lang="fil"><i aria-hidden="true"></i><span><b translate="no">Filipino</b><small translate="no">Gamitin ang Filipino (Tagalog / Taglish)</small></span></button>
+      </div>
+      <div class="msg" id="lgMsg" role="status" aria-live="polite"></div>
+    </section>
     <section class="card" aria-labelledby="hDev" id="devCard">
       <h2 id="hDev">Sign-in on this device</h2>
       <div class="dv-row" id="bioRow"><div class="dv-ico" id="bioRowIco"></div><div><b id="bioRowT">Biometric login</b><span id="bioRowS">Checking this device...</span></div><button class="btn sm" type="button" id="bioRowBtn" hidden>Turn on</button></div>
@@ -578,7 +603,7 @@
 <!-- 2026-12-12: the public link is required before anything else (cannot be closed; shown on every sign-in until saved) -->
 <div class="qr-bg fl-bg" id="flBg" hidden>
   <div class="fl-card" id="flMain" role="dialog" aria-modal="true" aria-labelledby="flT">
-    <span class="fl-step">Step 1 of 2 · Required</span>
+    <div class="fl-top"><span class="fl-step">Step 1 of 2 · Required</span><div class="lang" role="radiogroup" aria-label="Wika / Language" id="flLang"><button type="button" role="radio" data-lang="en" lang="en" translate="no">English</button><button type="button" role="radio" data-lang="fil" lang="fil" translate="no">Filipino</button></div></div>
     <h3 id="flT">Create your public link</h3>
     <p>This is your public portfolio page. You will share it with guests and on your Facebook, Instagram and TikTok pages. It shows all the resorts you promote, with photos and your contact details.</p>
     <div class="fl-ex"><small>Example</small><b>rdbookingms.com/anna-marie-martinez/resorts</b><i>Short form that also works: rdbookingms.com/anna-marie-martinez</i></div>
@@ -644,6 +669,7 @@
 <div class="ex-bg" id="exBg" hidden role="dialog" aria-modal="true" aria-labelledby="exT"><div class="ex-card"><div class="ex-ic" aria-hidden="true">&#127965;&#65039;</div><h2 id="exT">Exit RD Marketer?</h2><p>Are you sure you want to leave the app?</p><div class="ex-btns"><button class="btn ex-cancel" type="button" id="exNo">Cancel</button><button class="btn ex-go" type="button" id="exGo">Exit</button></div></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="/marketer/portal.js?v=a489260074"></script>
+<script src="/marketer/i18n.js?v=11a969a548"></script>
+<script src="/marketer/portal.js?v=958fea1857"></script>
 </body>
 </html>
