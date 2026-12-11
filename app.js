@@ -5133,11 +5133,12 @@
     return parts.length ? ' Need access right away? Contact us: ' + parts.join(' / ') + '.' : '';
   }
   function licGate(l) {
-    var r = l.reason, T = '', P = '', icon = '&#128274;', key = false, renew = false, sign = '', retry = '', other = false, demo = false, setup = '', fresh = false;
+    var r = l.reason, T = '', P = '', icon = '&#128274;', key = false, renew = false, sign = '', retry = '', other = false, demo = false, setup = '', fresh = false, em = false;
     if (r === 'loading') { icon = PZ_HTML; T = 'Checking your subscription...'; P = 'One moment please.'; }
     else if (r === 'activate') {
       icon = '&#128273;'; demo = true;
       if (licMode === 'reg') { T = 'Start your free 7-day demo'; P = l.hosted === false ? 'Tell us who you are and the app opens straight away. One demo per email address.' : 'Tell us who you are. Your license key is emailed to you - enter it here and the app opens. One demo per email address.'; }
+      else if (l.hosted !== false && licMode !== 'key') { T = 'Sign in on this device'; P = 'Use the email you registered with and your 6-digit PIN.'; em = true; }      // update 75
       else { T = 'Activate this app'; P = l.hosted === false ? 'Enter the license key you received. You only need to do this once.' : 'Enter the license key you received by email. This device remembers it, so you only do this once per device.'; key = true; }
     }
     else if (r === 'invalid') { T = 'License key not recognised'; P = 'The license key saved in this app is no longer valid. Please contact your provider, or enter a new key.'; retry = 'Check again'; other = true; }
@@ -5175,6 +5176,8 @@
     $('licAcct').textContent = l.signedInAs ? 'Signed in as ' + l.signedInAs : '';
     $('licRenew').innerHTML = renew ? renewHtml(l.renewal, l.pricing, l) : r === 'marketer' ? '<a class="mk-go" href="' + mkPortal_() + '" target="_blank" rel="noopener">Open my Marketer page</a>' : '';
     $('licKeyBox').style.display = (key || licMode === 'key') ? '' : 'none';
+    $('licEmBox').style.display = em ? '' : 'none'; if (!em) $('licPick').hidden = true;      // update 75
+    $('lnkLicUseEm').style.display = (r === 'activate' && licMode === 'key' && l.hosted !== false) ? 'block' : 'none';
     $('licRegBox').style.display = (demo && licMode === 'reg') ? '' : 'none';
     $('lnkLicDemo').style.display = (demo && licMode !== 'reg') ? 'block' : 'none';
     if (demo && licMode === 'reg') {
@@ -5222,6 +5225,43 @@
       })
       .withFailureHandler(function(e){ setBusy($('btnLicAct'), false); licMsg('Could not check the key: ' + e.message); })
       .activateLicense(k);
+  }
+  /* update 75: email + PIN sign-in (emailSignIn). One match signs in straight to the Dashboard; several accounts on the
+   * same email (with the same PIN) get a "Which one?" list; an ended plan saves the key and shows the renewal screen. */
+  function licEmIn_(res) {
+    if (!res || !res.ok) { licMsg((res && res.message) || 'That email and PIN do not match.'); if (res && res.field === 'email') $('licEmail').focus(); else { $('licPin').value = ''; $('licPin').focus(); } return; }
+    if (res.pick) {
+      var box = $('licPick');
+      box.innerHTML = '<b>This email has ' + res.pick.length + ' accounts. Which one?</b>' + res.pick.map(function (p) {
+        return '<button type="button" data-pk="' + p.i + '"><span>' + esc(p.n || 'Account ' + (p.i + 1)) + '</span><small>' + esc(p.r || '') + '</small></button>';
+      }).join('');
+      box.hidden = false; licMsg('');
+      box.onclick = function (e) {
+        var b = e.target.closest('[data-pk]'); if (!b) return;
+        box.hidden = true; licEmCall_('emailSignInPick', [res.ticket, Number(b.getAttribute('data-pk')), true, bootOpts_()]);
+      };
+      return;
+    }
+    $('licPin').value = ''; $('licPick').hidden = true; licMsg('');
+    if (res.key) setKey(res.key);
+    licMode = '';
+    if (!res.token) { applyLicense(res.state); return; }      // the plan ended or the account is not ready: that screen takes over
+    TOKEN = res.token; applyLicense(res.state); TOKEN = '';      // TOKEN first, so applyLicense does not open the PIN screen
+    Bio.fromPin(); unlock(res.token, res.bootstrap);
+  }
+  function licEmCall_(fn, args) {
+    licMsg(''); setBusy($('btnLicEm'), true, 'Signing in...'); ldHold_('auth', 'Signing in...', 2);
+    RUN
+      .withSuccessHandler(function (res) { ldFree_('auth'); setBusy($('btnLicEm'), false); licEmIn_(res); })
+      .withFailureHandler(function (e) { ldFree_('auth'); setBusy($('btnLicEm'), false); licMsg('Could not sign in: ' + e.message); })
+      [fn].apply(null, args);
+  }
+  function doEmailSignIn() {
+    var em = $('licEmail').value.trim().toLowerCase(), pin = $('licPin').value.trim();
+    $('licPick').hidden = true;
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(em)) { licMsg('Enter the email address you registered with.'); $('licEmail').focus(); return; }
+    if (!/^\d{6}$/.test(pin)) { licMsg('Enter your 6-digit PIN.'); $('licPin').focus(); return; }
+    licEmCall_('emailSignIn', [em, pin, 'owner', true, bootOpts_()]);
   }
   // Terms and Conditions a new client must accept (set by the provider in the License Admin)
   var SIGNUP = null;
@@ -5305,6 +5345,11 @@
         setBusy($('btnLicReg'), false);
         if (res.ok) {
           $('regName').value = ''; $('regPhone').value = ''; $('regPin1').value = ''; $('regPin2').value = ''; $('regTerms').checked = false; $('regPromo').value = ''; promoOk = ''; promoMsg('');
+          if (res.role === 'Marketer' && res.token && res.key) {      // update 75: straight into the Marketer page, already signed in
+            try { localStorage.setItem('rd_mk_key', res.key); sessionStorage.setItem('rd_mk_tok', res.token); } catch (x) {}
+            $('regEmail').value = ''; licGate({reason: 'loading'}); location.href = mkPortal_();
+            return;
+          }
           if (res.role === 'Marketer') {      // update 69: a Marketer signs in on the Marketer page
             $('regEmail').value = ''; licMode = ''; licGate({reason: 'marketer', fresh: true}); licMsg(res.message || 'Your Resort Marketer demo is registered. Your license key was emailed to you.');
             return;
@@ -5314,6 +5359,13 @@
             return;
           }
           if (res.key) setKey(res.key);
+          if (res.token && res.state && res.state.allowed) {      // update 75: signed in at once, straight to the Dashboard
+            $('regEmail').value = ''; licMode = '';
+            TOKEN = res.token; applyLicense(res.state); TOKEN = '';
+            unlock(res.token, null);
+            notify('Welcome! Your 7-day demo is active. Your license key was also emailed to you.', 'ok');
+            return;
+          }
           applyLicense(res.state);
           if (res.setupError) licMsg('Your subscription was registered, but workspace setup needs attention: ' + res.setupError);
           if (res.state && res.state.allowed) pinMsg('Your demo is active and your booking sheet is ready. Enter the PIN you chose.', 'ok');
@@ -5552,6 +5604,13 @@
   $('cancelPin').addEventListener('input', function(){ onlyDigits(this); });
   $('cancelPin').addEventListener('keydown', function(e){ if (e.key === 'Enter') doCancel(); });
   $('btnLicAct').addEventListener('click', doActivate);
+  $('btnLicEm').addEventListener('click', doEmailSignIn);      // update 75
+  $('licPin').addEventListener('input', function(){ onlyDigits(this); });
+  $('licPin').addEventListener('keydown', function(e){ if (e.key === 'Enter') doEmailSignIn(); });
+  $('licEmail').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('licPin').focus(); });
+  $('lnkLicUseKey').addEventListener('click', function(){ licMode = 'key'; licMsg(''); licGate(activateState_()); $('licKey').focus(); });
+  $('lnkLicUseEm').addEventListener('click', function(){ licMode = ''; licMsg(''); licGate(activateState_()); $('licEmail').focus(); });
+  $('lnkLicForgot').addEventListener('click', function(){ licMode = 'key'; licGate(activateState_()); licMsg('Your license key is in your welcome email. Enter it here, then use "Forgot PIN?" on the PIN screen to get a temporary PIN by email.'); $('licKey').focus(); });
   Array.prototype.forEach.call(document.querySelectorAll('input[name=regRole]'), function (x) { x.addEventListener('change', regRoleSync_); });      // update 69
   $('licKey').addEventListener('keydown', function(e){ if (e.key === 'Enter') doActivate(); });
   $('btnLicReg').addEventListener('click', doRegister);

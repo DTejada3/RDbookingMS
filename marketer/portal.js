@@ -133,14 +133,53 @@
     TOKEN = tok; KEY = k; FROM_PIN = !!pin;
     try { sessionStorage.setItem('rd_mk_tok', TOKEN); localStorage.setItem('rd_mk_key', KEY); } catch (e2) {}
   }
+  /* 2026-12-12: a new device signs in with the registered email + PIN (emailSignIn); the license key stays as a fallback */
+  var SI_KEY = false;
+  function siMode(key) {
+    SI_KEY = !!key; $('siKeyW').hidden = !SI_KEY; $('siEmW').hidden = SI_KEY; $('siPick').hidden = true;
+    $('siUseKey').textContent = SI_KEY ? 'Sign in with your email and PIN instead' : 'Sign in with a license key instead';
+  }
+  $('siUseKey').onclick = function () { siMode(!SI_KEY); msg('siMsg', ''); fx($(SI_KEY ? 'siKey' : 'siEmail')); };
+  function emailDone(r, pin) {
+    if (!r || !r.ok) { var e = new Error((r && r.message) || 'That email and PIN do not match.'); e.pin = r && r.field !== 'email'; throw e; }
+    if (r.pick) { pickShow(r, pin); return 'pick'; }
+    var st = r.state || {};
+    if (!r.token) {      // the plan ended: show how to renew (the same as the key sign-in)
+      KEY = r.key || KEY; try { localStorage.setItem('rd_mk_key', KEY); } catch (e2) {}
+      var canPay = st.reason === 'expired';
+      if (canPay) RN.pinAuth = { k: KEY, pin: pin };
+      $('siRenew').innerHTML = (canPay ? '<button class="btn pri" type="button" data-rnopen="pin" style="width:100%;margin-top:10px">Renew now \u2014 pay by QR</button>' : '') + renewHtml(st.renewal);
+      throw new Error(BLOCK[st.reason] || 'Your account is not ready yet. Please contact us.');
+    }
+    signedIn(r.token, r.key, true); msg('siMsg', ''); $('siPick').hidden = true;
+    return load();
+  }
+  function pickShow(r, pin) {
+    var box = $('siPick'); msg('siMsg', '');
+    box.innerHTML = '<b>This email has ' + r.pick.length + ' accounts. Which one?</b>' + r.pick.map(function (p) {
+      return '<button type="button" data-pk="' + p.i + '"><span>' + esc(p.n || 'Account ' + (p.i + 1)) + '</span><small>' + esc(p.r || '') + '</small></button>';
+    }).join('');
+    box.hidden = false;
+    box.onclick = function (e) {
+      var b = e.target.closest('[data-pk]'); if (!b) return;
+      box.hidden = true;
+      api('emailSignInPick', [r.ticket, Number(b.getAttribute('data-pk'))]).then(function (x) {
+        if (x && x.expired) siMode(false);
+        return emailDone(x, pin);
+      }).catch(function (err) { msg('siMsg', err.message, 'err'); });
+    };
+  }
   $('siForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var k = $('siKey').value.trim().toUpperCase(), pin = $('siPin').value.trim();
-    $('siRenew').innerHTML = '';
-    if (!/^[A-Z0-9-]{8,40}$/.test(k)) { msg('siMsg', 'Enter the license key from your email, for example BK-1A2B-3C4D-5E6F.', 'err'); return; }
-    if (!/^\d{6}$/.test(pin)) { msg('siMsg', 'Enter your 6-digit PIN.', 'err'); return; }
+    var k = $('siKey').value.trim().toUpperCase(), em = $('siEmail').value.trim().toLowerCase(), pin = $('siPin').value.trim();
+    $('siRenew').innerHTML = ''; $('siPick').hidden = true;
+    if (SI_KEY && !/^[A-Z0-9-]{8,40}$/.test(k)) { msg('siMsg', 'Enter the license key from your email, for example BK-1A2B-3C4D-5E6F.', 'err'); fx($('siKey')); return; }
+    if (!SI_KEY && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(em)) { msg('siMsg', 'Enter the email address you registered with.', 'err'); fx($('siEmail')); return; }
+    if (!/^\d{6}$/.test(pin)) { msg('siMsg', 'Enter your 6-digit PIN.', 'err'); fx($('siPin')); return; }
     $('siGo').disabled = true;
-    signIn(k, pin, 'siMsg', 'siRenew').then(function () { $('siPin').value = ''; }, function (err) { msg('siMsg', err.message, 'err'); }).then(function () { $('siGo').disabled = false; });
+    var go = SI_KEY ? signIn(k, pin, 'siMsg', 'siRenew') :
+      (msg('siMsg', 'Checking...'), api('emailSignIn', [em, pin, 'marketer']).then(function (r) { return emailDone(r, pin); }));
+    go.then(function () { $('siPin').value = ''; }, function (err) { msg('siMsg', err.message, 'err'); if (err.pin) $('siPin').value = ''; }).then(function () { $('siGo').disabled = false; });
   });
   function signOut(why) {
     TOKEN = ''; D = null; ED = null; try { sessionStorage.removeItem('rd_mk_tok'); } catch (e) {}
@@ -206,7 +245,7 @@
   });
   $('qOther').onclick = function () {
     ls('rd_mk_me', null); ls('rd_mk_key', null); KEY = ''; $('siKey').value = ''; $('siPin').value = '';
-    formShow(); msg('siMsg', ''); fx($('siKey'));
+    formShow(); siMode(false); msg('siMsg', ''); fx($('siEmail'));
   };
   $('btnOut').onclick = function () { signOut(''); };
 
@@ -288,7 +327,10 @@
       $('siScreen').hidden = true; $('app').hidden = false;
       plan(r); fillProfile(); renderResorts(); tabStart();      // 2026-12-11 (tabs)
       Nav.arm();      // 2026-12-11 (back button)
-      meSave(); Bio.afterLoad(FROM_PIN); FROM_PIN = false; Install.later();      // 2026-12-11
+      meSave();
+      if (!hasLink()) { FL_PIN = FROM_PIN; flOpen(); }      // 2026-12-12: the public link is required first
+      else { flBg.hidden = true; Bio.afterLoad(FROM_PIN); Install.later(); }
+      FROM_PIN = false;
     }, function (e) { busy(''); if (TOKEN) msg('siMsg', 'Could not open your page: ' + e.message, 'err'); });
   }
   /* ---------- 2026-12-11 (tabs): one workspace at a time ----------
@@ -499,6 +541,77 @@
     for (var i = 0; i < list.length; i++) { var s = slugFrom(list[i]); if (s) { P.slug = s; break; } }
   }
   function hasLink() { return !!(D && D.profile && D.profile.slug); }
+  /* ---------- 2026-12-12: the required first-time public link step ----------
+   * Shown on every sign-in while the page has no public name. It has no close button, Escape and the backdrop do nothing
+   * (the card shakes), and nothing behind it can be used. Save asks for a final confirmation (the name is locked once
+   * saved), then saves the profile with that name and opens Profile & Link. */
+  var flBg = $('flBg'), FL_PIN = false, flT = null, flN = 0, FL_OK = '';
+  function flOpen() {
+    var P = D.profile, nm = P.name || (INFO && INFO.business) || '';
+    $('flNameW').hidden = !!P.name; if (!P.name) $('flName').value = nm;
+    $('flMain').hidden = false; $('flConf').hidden = true; msg('flMsg', '');
+    if (!$('flSlug').value) $('flSlug').value = slugify(nm);
+    flBg.hidden = false; document.body.style.overflow = 'hidden'; noKb(); flCheck();
+  }
+  function flCheck() {
+    var s = slugify($('flSlug').value), st = $('flSt'); clearTimeout(flT); FL_OK = '';
+    $('flGo').disabled = true;
+    if (s.length < 3) { st.className = 'slugst' + (s ? ' err' : ''); st.textContent = s ? 'Use at least 3 letters or numbers.' : 'Type the name you want, like your own name.'; return; }
+    st.className = 'slugst'; st.textContent = 'Checking ' + s + '...';
+    var n = ++flN;
+    flT = setTimeout(function () {
+      api('mkCheckSlug', [TOKEN, s]).then(function (r) {
+        if (n !== flN) return;
+        st.className = 'slugst ' + (r.free ? 'ok' : 'err'); st.textContent = r.free ? '\u2713 ' + (r.slug || s) + ' is free.' : '\u2717 ' + (r.message || 'That name is taken. Try another.');
+        if (r.free) { FL_OK = r.slug || s; $('flGo').disabled = false; }
+      }, function () { if (n === flN) { st.className = 'slugst err'; st.textContent = 'Could not check the name. Try again.'; } });
+    }, 400);
+  }
+  $('flSlug').addEventListener('input', flCheck);
+  $('flSlug').addEventListener('blur', function () { if (this.value) this.value = slugify(this.value); });
+  $('flSlug').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!$('flGo').disabled) $('flGo').onclick(); } });
+  $('flGo').onclick = function () {
+    var nm = $('flNameW').hidden ? D.profile.name : $('flName').value.trim();
+    if (!nm) { msg('flMsg', 'Please enter your marketer name.', 'err'); fx($('flName')); return; }
+    if (!FL_OK || FL_OK !== slugify($('flSlug').value)) { flCheck(); return; }
+    $('flUrl').textContent = pageUrl(FL_OK).replace(/^https:\/\//, '');
+    $('flMain').hidden = true; $('flConf').hidden = false; setTimeout(function () { $('flNo').focus(); }, 30);
+  };
+  $('flNo').onclick = function () { $('flConf').hidden = true; $('flMain').hidden = false; fx($('flSlug')); };
+  $('flYes').onclick = function () {
+    var P = D.profile, nm = $('flNameW').hidden ? P.name : $('flName').value.trim(), slug = FL_OK;
+    var p = { name: nm, slug: slug, bio: P.bio || '', area: P.area || '', fb: P.fb || '', phone: P.phone || '', email: P.email || '', on: P.on !== false };      // photo, numbers and template left out = kept
+    $('flYes').disabled = true; busy('Saving your link...');
+    api('mkSaveProfile', [TOKEN, p]).then(function (r) {
+      busy(''); $('flYes').disabled = false;
+      if (!r.ok) {
+        $('flConf').hidden = true; $('flMain').hidden = false; msg('flMsg', r.message, 'err');
+        if (r.field === 'name') { $('flNameW').hidden = false; fx($('flName')); } else { flCheck(); fx($('flSlug')); }
+        return;
+      }
+      D = r.data; flBg.hidden = true; document.body.style.overflow = ''; $('flSlug').value = '';
+      fillProfile(); renderResorts(); meSave(); tab('prof');
+      msg('pMsg', 'Your link is saved. Next: add your profile photo and contact details, then press Save profile.', 'ok');
+      toast('Link saved: ' + pageUrl(slug).replace(/^https:\/\//, ''));
+      Bio.afterLoad(FL_PIN); FL_PIN = false; Install.later();
+    }, function (e) { busy(''); $('flYes').disabled = false; $('flConf').hidden = true; $('flMain').hidden = false; msg('flMsg', 'Could not save: ' + e.message, 'err'); });
+  };
+  $('flOut').onclick = function () { flBg.hidden = true; document.body.style.overflow = ''; signOut(''); };
+  flBg.addEventListener('click', function (e) {
+    if (e.target !== flBg) return;
+    var c = $('flConf').hidden ? $('flMain') : $('flConf'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake');
+  });
+  document.addEventListener('keydown', function (e) {      // keyboard users stay inside the step
+    if (flBg.hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (e.key !== 'Tab') return;
+    var card = $('flConf').hidden ? $('flMain') : $('flConf');
+    var f = Array.prototype.filter.call(card.querySelectorAll('button, input'), function (x) { return !x.disabled && x.offsetParent !== null; });
+    if (!f.length) return;
+    if (!card.contains(document.activeElement)) { e.preventDefault(); f[0].focus(); }
+    else if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }, true);
   function slugLock() {      // update 53: the public link is set once; update 73: after that the input is gone, only the address shows
     var on = hasLink();
     $('pSlugNew').hidden = on; $('pSlugDone').hidden = !on; $('pSlug').disabled = on;
@@ -1353,7 +1466,7 @@
     }
     function later() { row(); setTimeout(maybe, 2500); }
     function maybe() {
-      if ($('app').hidden || !kind() || quiet() || !$('crBg').hidden || !$('baBg').hidden || !$('edBg').hidden || !$('lkBg').hidden) return;
+      if ($('app').hidden || !kind() || quiet() || !$('crBg').hidden || !$('baBg').hidden || !$('edBg').hidden || !$('lkBg').hidden || !$('flBg').hidden) return;
       $('instCard').hidden = false;
     }
     function snooze() { ls('rd_mk_inst_snooze', String(Date.now() + 14 * DAY)); }
@@ -1442,5 +1555,5 @@
 
   /* ---------- start ---------- */
   if (TOKEN) load().then(function () { if (!D) signOut(''); });
-  else if (!quickShow()) { formShow(); if (KEY) fx($('siPin')); else fx($('siKey')); }      // 2026-12-11: a remembered key opens the quick sign-in
+  else if (!quickShow()) { formShow(); siMode(false); fx($('siEmail')); }      // 2026-12-12: email + PIN first      // 2026-12-11: a remembered key opens the quick sign-in
 })();

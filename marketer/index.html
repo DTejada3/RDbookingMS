@@ -88,6 +88,34 @@
   .linkbox code { font:600 14px/1.3 ui-monospace, Consolas, monospace; overflow-wrap:anywhere; flex:1 1 200px; color:var(--ink); }
   .slugst { font-size:13px; margin-top:5px; min-height:18px; } .slugst.ok { color:var(--ok); } .slugst.err { color:var(--bad); }
   .slugst.lk { color:var(--muted); } #pSlug[readonly] { background:var(--bg); color:var(--muted); cursor:not-allowed; padding-left:36px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:11px center; }
+  /* 2026-12-12: required first-time link step and the email sign-in */
+  .fl-bg { z-index:80; }
+  .fl-card { background:var(--card); color:var(--ink); border-radius:20px; padding:20px; max-width:460px; width:100%; max-height:calc(100dvh - 32px); overflow-y:auto; box-shadow:0 20px 50px rgba(15,23,42,.35); }
+  .fl-card h3 { margin:4px 0 8px; font-size:21px; } .fl-card p { margin:0 0 10px; font-size:14.5px; line-height:1.55; }
+  .fl-card label { display:block; font-weight:700; font-size:13.5px; margin:10px 0 5px; }
+  .fl-card input[type=text] { width:100%; }
+  .fl-step { font-size:11.5px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--p); }
+  .fl-ex { border:1.5px dashed #99F6E4; background:#F0FDFA; border-radius:14px; padding:10px 12px; margin:6px 0 12px; }
+  .fl-ex small { display:block; color:#475569; font-size:11.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+  .fl-ex b { display:block; font:600 14.5px ui-monospace,Consolas,monospace; color:#0F766E; overflow-wrap:anywhere; margin-top:3px; }
+  .fl-ex i { display:block; font-style:normal; font-size:12.5px; color:#475569; margin-top:4px; overflow-wrap:anywhere; }
+  .fl-uses { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 4px; } .fl-uses span { font-size:12.5px; background:var(--line,#F1F5F9); border-radius:99px; padding:3px 10px; }
+  .fl-slug { display:flex; align-items:center; border:1.5px solid var(--line,#E2E8F0); border-radius:12px; overflow:hidden; background:var(--card); }
+  .fl-slug:focus-within { border-color:var(--p); box-shadow:0 0 0 3px rgba(15,118,110,.18); }
+  .fl-slug span { padding:0 0 0 10px; color:var(--muted); font:13px ui-monospace,Consolas,monospace; white-space:nowrap; }
+  .fl-slug .sfx { padding:0 10px 0 0; }
+  .fl-slug input { flex:1; min-width:0; border:0 !important; box-shadow:none !important; outline:none; padding:12px 4px 12px 2px !important; font:600 15px ui-monospace,Consolas,monospace; background:transparent; color:inherit; }
+  .fl-lock { font-size:12.5px; color:#92400E; background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; padding:8px 10px; margin-top:10px; }
+  .fl-go { display:block; width:100%; margin-top:12px; padding:13px; font-size:15.5px; }
+  .fl-conf { text-align:center; } .fl-ic { font-size:40px; line-height:1; }
+  .fl-url { font:700 15.5px ui-monospace,Consolas,monospace; color:#0F766E; background:#F0FDFA; border-radius:12px; padding:10px; overflow-wrap:anywhere; }
+  @keyframes flShake { 0%,100% { transform:translateX(0) } 25% { transform:translateX(-8px) } 75% { transform:translateX(8px) } }
+  .fl-card.shake { animation:flShake .26s; }
+  @media (max-width:640px) { .fl-bg { align-items:flex-end; padding:0; } .fl-card { border-radius:22px 22px 0 0; max-height:94dvh; padding-bottom:calc(20px + env(safe-area-inset-bottom)); } }
+  .si-pick { margin-top:12px; border:1px solid var(--line,#E2E8F0); border-radius:14px; overflow:hidden; text-align:left; }
+  .si-pick b { display:block; padding:9px 12px; background:rgba(148,163,184,.15); font-size:13px; }
+  .si-pick button { display:flex; justify-content:space-between; gap:8px; width:100%; padding:12px; border:0; border-top:1px solid var(--line,#E2E8F0); background:var(--card); color:inherit; font:inherit; cursor:pointer; text-align:left; }
+  .si-pick button small { color:var(--muted); }
   .lk-card { background:var(--card); color:var(--ink); border-radius:18px; padding:20px; max-width:420px; width:100%; }
   .lk-card h3 { margin:0 0 8px; font-size:18px; } .lk-card p { margin:0 0 10px; font-size:14px; line-height:1.55; } .lk-url { font-weight:700; color:var(--p); overflow-wrap:anywhere; }
   .lk-warn { color:var(--warn); } .lk-acts { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px; }
@@ -346,13 +374,17 @@
     <div class="si-ic"><img src="/icon-192.png" alt=""></div>
     <h1>Marketer page</h1>
     <p>Sign in to manage your profile and the resorts you promote.</p>
-    <label for="siKey">License key</label>
-    <input type="text" id="siKey" autocomplete="username" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="BK-XXXX-XXXX-XXXX" required>
-    <label for="siPin">PIN</label>
+    <div id="siEmW"><label for="siEmail">Email address</label>
+    <input type="email" id="siEmail" autocomplete="username email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="you@example.com"></div>
+    <div id="siKeyW" hidden><label for="siKey">License key</label>
+    <input type="text" id="siKey" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="BK-XXXX-XXXX-XXXX"></div>
+    <label for="siPin">6-digit PIN</label>
     <input type="password" class="pin" id="siPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="••••••" required>
     <button class="btn pri" id="siGo" type="submit">Sign in</button>
     <div class="msg" id="siMsg" role="status" aria-live="polite"></div>
     <div id="siRenew"></div>
+    <div class="si-pick" id="siPick" hidden></div>
+    <div style="text-align:center"><button class="lnk" type="button" id="siUseKey">Sign in with a license key instead</button></div>
     <div class="si-alt">No account yet? <a href="/?signup=marketer" id="siDemo">Start a free demo</a> as a Resort Marketer.<br>Forgot your PIN? Contact us and we will email you a temporary PIN.<br><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
   </form>
   <!-- 2026-12-11: quick sign-in on a device that remembers the key: biometrics (when on) and the PIN keypad -->
@@ -368,7 +400,7 @@
     <div class="q-pad" id="qPad"></div>
     <div class="msg" id="qMsg" role="status" aria-live="polite" style="text-align:center"></div>
     <div id="qRenew"></div>
-    <div style="text-align:center"><button class="lnk" type="button" id="qOther">Not you? Use another license key</button></div>
+    <div style="text-align:center"><button class="lnk" type="button" id="qOther">Not you? Sign in with another account</button></div>
     <div class="si-alt">Forgot your PIN? Contact us and we will email you a temporary PIN.<br><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
   </div>
 </div>
@@ -530,6 +562,32 @@
     <div class="ed-f"><button class="btn" type="button" id="edCancel">Cancel</button><button class="btn pri" type="button" id="edSave">Save resort</button></div>
   </div>
 </div>
+<!-- 2026-12-12: the public link is required before anything else (cannot be closed; shown on every sign-in until saved) -->
+<div class="qr-bg fl-bg" id="flBg" hidden>
+  <div class="fl-card" id="flMain" role="dialog" aria-modal="true" aria-labelledby="flT">
+    <span class="fl-step">Step 1 of 2 · Required</span>
+    <h3 id="flT">Create your public link</h3>
+    <p>This is your public portfolio page. You will share it with guests and on your Facebook, Instagram and TikTok pages. It shows all the resorts you promote, with photos and your contact details.</p>
+    <div class="fl-ex"><small>Example</small><b>rdbookingms.com/anna-marie-martinez/resorts</b><i>Short form that also works: rdbookingms.com/anna-marie-martinez</i></div>
+    <div class="fl-uses"><span>📣 Facebook bio</span><span>💬 Messenger replies</span><span>📱 TikTok / IG link</span></div>
+    <div id="flNameW" hidden><label for="flName">Your marketer name</label><input type="text" id="flName" maxlength="80" autocomplete="name" placeholder="Anna Marie Martinez"></div>
+    <label for="flSlug">Your link name</label>
+    <div class="fl-slug"><span>rdbookingms.com/</span><input type="text" id="flSlug" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-name"><span class="sfx">/resorts</span></div>
+    <div class="slugst" id="flSt" aria-live="polite"></div>
+    <div class="fl-lock">🔒 You choose this once. After saving, only RD Booking support can change it.</div>
+    <div class="msg" id="flMsg" role="status" aria-live="polite"></div>
+    <button class="btn pri fl-go" type="button" id="flGo">Save my link</button>
+    <div style="text-align:center"><button class="lnk" type="button" id="flOut">Sign out</button></div>
+  </div>
+  <div class="fl-card fl-conf" id="flConf" hidden role="alertdialog" aria-modal="true" aria-labelledby="flCT">
+    <div class="fl-ic" aria-hidden="true">⚠️</div>
+    <h3 id="flCT">Save this link for good?</h3>
+    <p class="fl-url" id="flUrl"></p>
+    <p>Your public link <b>cannot be changed once saved</b>. Only the RD Booking License Admin can change it later.</p>
+    <button class="btn pri fl-go" type="button" id="flYes">Yes, save it</button>
+    <button class="btn fl-go" type="button" id="flNo">Go back and edit</button>
+  </div>
+</div>
 <div class="qr-bg" id="lkBg" hidden role="dialog" aria-modal="true" aria-labelledby="lkT"><div class="lk-card">
   <h3 id="lkT">Lock your public link?</h3>
   <p>Your page will be at</p><p class="lk-url" id="lkUrl"></p>
@@ -570,6 +628,6 @@
 <div class="ex-bg" id="exBg" hidden role="dialog" aria-modal="true" aria-labelledby="exT"><div class="ex-card"><div class="ex-ic" aria-hidden="true">&#127965;&#65039;</div><h2 id="exT">Exit RD Marketer?</h2><p>Are you sure you want to leave the app?</p><div class="ex-btns"><button class="btn ex-cancel" type="button" id="exNo">Cancel</button><button class="btn ex-go" type="button" id="exGo">Exit</button></div></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="/marketer/portal.js?v=75eef5dee5"></script>
+<script src="/marketer/portal.js?v=e00b7a67d7"></script>
 </body>
 </html>
