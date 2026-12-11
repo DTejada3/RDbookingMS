@@ -324,7 +324,7 @@
     <!-- update 73: the public link, created once (required before the page can be shared); afterwards only the address shows -->
     <section class="card slugc" aria-labelledby="hSlug" id="slugCard">
       <h2 id="hSlug">Your public link</h2>
-      <div id="pSlugNew">
+      <div id="pSlugNew" hidden>
         <p class="hint" style="margin-top:0"><b class="req">Required.</b> Choose your page address before you share your resorts. It is set <b>once</b>: after you save it, only the RD Booking team (License Admin) can change it.</p>
         <label for="pSlug">Public name (your page address)</label>
         <div class="slug-in"><span>rdbookingms.com/</span><input type="text" id="pSlug" maxlength="40" autocapitalize="off" spellcheck="false" placeholder="ron-carlos"><span>/resorts</span></div>
@@ -332,7 +332,7 @@
         <button class="btn pri" type="button" id="pSlugGo">Create my public link</button>
       </div>
       <div id="pSlugDone" hidden>
-        <div class="linkbox" id="pLink"><span class="lk-ic" aria-hidden="true">&#128274;</span><code id="pUrl"></code><button class="btn sm" type="button" id="pCopy">Copy</button><button class="btn sm" type="button" id="pShare">Share</button><button class="btn sm" type="button" id="pQr">QR</button><a class="btn sm" id="pOpen" target="_blank" rel="noopener">Open</a></div>
+        <div class="linkbox" id="pLink"><span class="lk-ic" aria-hidden="true">&#128274;</span><code id="pUrl"></code><button class="btn sm" type="button" id="pShare">Share</button><button class="btn sm" type="button" id="pCopy">Copy</button><a class="btn sm" id="pOpen" target="_blank" rel="noopener">Open</a><button class="btn sm" type="button" id="pQr">QR Code</button></div>
         <p class="hint">Locked. To change it, contact RD Booking (License Admin).</p>
       </div>
     </section>
@@ -489,6 +489,6 @@
 <div class="busy" id="busy" hidden><div><span class="spin"></span><span id="busyT">Working...</span></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="/marketer/portal.js"></script>
+<script src="/marketer/portal.js?v=6f5f4956f5"></script>
 </body>
 </html>

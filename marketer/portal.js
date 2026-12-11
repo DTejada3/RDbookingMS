@@ -220,6 +220,7 @@
     busy('Opening your page...');
     return api('mkGet', [TOKEN]).then(function (r) {
       busy(''); D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM; INFO = r;
+      linkFind(r);      // 2026-12-11 (update 58): a link saved before, under any field, counts as created
       $('siScreen').hidden = true; $('app').hidden = false;
       plan(r); fillProfile(); renderResorts(); tabStart();      // 2026-12-11 (tabs)
       meSave(); Bio.afterLoad(FROM_PIN); FROM_PIN = false; Install.later();      // 2026-12-11
@@ -407,8 +408,22 @@
     $('pPhotoX').hidden = !PHOTO;
     linkSync(P.slug); slugLock();
   }
+  /* 2026-12-11 (Booking App update 58): find an existing public link: the server's publicSlug / hasPublicLink, then
+   * profile.slug, then older fields (marketerSlug, publicSlug, publicLink, url, link) or a stored .../<name>/resorts address. */
+  function slugFrom(v) {
+    v = String(v || '').trim().toLowerCase(); if (!v) return '';
+    var m = /^(?:https?:\/\/)?(?:www\.)?rdbookingms\.com\/([a-z0-9-]+)(?:\/resorts)?\/?(?:[?#].*)?$/.exec(v);
+    if (m) v = m[1]; else if (/[\/:]/.test(v)) return '';
+    return slugify(v);
+  }
+  function linkFind(r) {
+    if (!D || !D.profile) return;
+    var P = D.profile, list = [r && r.publicSlug, P.slug, P.marketerSlug, P.publicSlug, P.publicLink, P.url, P.link, r && r.publicUrl];
+    for (var i = 0; i < list.length; i++) { var s = slugFrom(list[i]); if (s) { P.slug = s; break; } }
+  }
+  function hasLink() { return !!(D && D.profile && D.profile.slug); }
   function slugLock() {      // update 53: the public link is set once; update 73: after that the input is gone, only the address shows
-    var on = !!(D && D.profile.slug);
+    var on = hasLink();
     $('pSlugNew').hidden = on; $('pSlugDone').hidden = !on; $('pSlug').disabled = on;
     $('rNeedLink').hidden = on;
     if (!on) { $('pSlugSt').className = 'slugst'; }
