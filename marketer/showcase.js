@@ -8,7 +8,9 @@
  * update 56: ratings badge in the header, a Reviews section under the list, Rate Marketer / Report with Sign in with Google.
  * 2026-12-11 (update 4): resort details: Back to All Resorts, a resort card with Inquire About This Resort (a sheet with the
  *   contact choices, or the only one straight away), Things to Know + Amenities & Features cards, photo section tabs, and
- *   slides with a 1/4 badge and a Tap to enlarge cue. */
+ *   slides with a 1/4 badge and a Tap to enlarge cue.
+ * update 57: resort address with Open in Maps, See Rates (price ranges, red disclaimer), several mobile numbers (Call / Text
+ *   ask which one). */
 (function () {
   'use strict';
   var API = String(window.RD_API_URL || '').trim(), SLUG = String(window.RD_MK || ''), root = document.getElementById('mk');
@@ -27,6 +29,8 @@
     bed: '<svg' + SV + '><path d="M3 18V6M3 14h18v4M21 14v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="11" r="2"/></svg>',
     photo: '<svg' + SV + '><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/></svg>',
     zoom: '<svg' + SV + '><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5M11 8v6M8 11h6"/></svg>',
+    map: '<svg' + SV + '><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>',
+    tag: '<svg' + SV + '><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>',
     search: '<svg' + SV + '><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
     flag: '<svg' + SV + '><path d="M5 21V4h12l-2 4 2 4H5"/></svg>',      // update 56
     g: '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>',
@@ -125,16 +129,28 @@
   root.innerHTML = '<div class="mk-top"><div class="mk-top-in"><div class="mk-id"><div class="mk-av mk-sk"></div><div class="mk-who"><div class="mk-sk" style="height:18px;width:60%"></div></div></div></div></div>' +
     '<main class="mk-main"><div class="mk-grid">' + [1, 2, 3].map(function () { return '<div class="mk-sk" style="aspect-ratio:4/5;border-radius:20px"></div>'; }).join('') + '</div></main>';
   function contacts(c, resort) {
-    var h = '', nums = String(c.phone || '').split(/\s*(?:\/|,|;|\bor\b)\s*/i).filter(function (x) { return dial(x).replace('+', '').length >= 5; });
+    var h = '', nums = phones(c);
     var q = 'Hi ' + D.name + ', I saw ' + (resort ? resort + ' on ' : '') + 'your resorts page and I would like to ask about it.';
     if (c.fb) h += '<a class="pri" href="' + esc(c.fb) + '" target="_blank" rel="noopener">' + (/m\.me|messenger\.com/i.test(c.fb) ? ICON.msgr + '<span>Messenger</span>' : ICON.fb + '<span>Facebook</span>') + '</a>';
-    if (nums.length) {
+    if (nums.length > 1) {      // update 73: several numbers: the guest picks one
+      h += '<button type="button" data-pick="call" data-r="' + esc(resort || '') + '">' + ICON.call + '<span>Call</span></button>';
+      h += '<button type="button" data-pick="text" data-r="' + esc(resort || '') + '">' + ICON.text + '<span>Text</span></button>';
+    } else if (nums.length) {
       h += '<a href="tel:' + esc(dial(nums[0])) + '" target="_top">' + ICON.call + '<span>Call</span></a>';
       h += '<a href="sms:' + esc(dial(nums[0])) + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(q) + '" target="_top">' + ICON.text + '<span>Text</span></a>';
     }
     if (c.email) h += '<a href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent('Resort inquiry' + (resort ? ': ' + resort : '')) + '&body=' + encodeURIComponent(q) + '">' + ICON.mail + '<span>Email</span></a>';
     return h;
   }
+  /* update 73: every mobile number: the main field (split on / , ; or) and up to 3 more (xph), no repeats, at most 6 */
+  function phones(c) {
+    var seen = {}, out = [];
+    String(c.phone || '').split(/\s*(?:\/|,|;|\bor\b)\s*/i).concat(Array.isArray(c.xph) ? c.xph : []).forEach(function (x) {
+      x = String(x || '').trim(); var k = dial(x).replace('+', ''); if (k.length < 5 || seen[k]) return; seen[k] = 1; out.push(x);
+    });
+    return out.slice(0, 6);
+  }
+  function smsHref(n, q) { return 'sms:' + dial(n) + (/iPhone|iPad|iPod/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(q); }
   function header() {
     var n = D.resorts.length, area = baseArea();
     return '<header class="mk-top"><div class="mk-top-in">' +
@@ -194,8 +210,9 @@
         .map(function (x) { return '<li>' + ICON.check + esc(x) + '</li>'; }).join('') + '</ul></section>' : '');
     return '<a class="mk-back" href="#" data-back><span aria-hidden="true">&larr;</span> Back to All Resorts</a>' +
       '<div class="mk-rcard"><span class="mk-rlogo">' + (r.logo ? imgTag(r.logo, '') : f ? imgTag(f[0], '') : esc(initials(r.name))) + '</span>' +
-        '<div class="mk-rtext"><h2>' + esc(r.name) + '</h2>' + (meta.length ? '<p class="mk-meta">' + meta.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>' : '') + '</div>' +
-        (hasContact() ? '<button class="mk-inq" type="button" data-inq>Inquire About This Resort <b aria-hidden="true">&rarr;</b></button>' : '') + '</div>' +
+        '<div class="mk-rtext"><h2>' + esc(r.name) + '</h2>' + (meta.length ? '<p class="mk-meta">' + meta.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>' : '') + addrHtml(r) + '</div>' +
+        '<div class="mk-rbtns">' + (rates(r).length ? '<button class="mk-seer" type="button" data-rates>' + ICON.tag + 'See Rates</button>' : '') +
+        (hasContact() ? '<button class="mk-inq" type="button" data-inq>Inquire About This Resort <b aria-hidden="true">&rarr;</b></button>' : '') + '</div></div>' +
       (cards ? '<div class="mk-two' + (tips.length && (am.length || r.hi) ? '' : ' one') + '">' + cards + '</div>' : '') +
       (secs.length ? '<div class="mk-photos"><div class="mk-ph-head"><h3>Photo Gallery</h3><span>' + plural(n, 'photo') + '</span></div>' +
         (secs.length > 1 ? '<div class="mk-tabs" role="tablist" aria-label="Photo sections"><button type="button" role="tab" data-jump="-1" class="on" aria-selected="true">All Photos (' + n + ')</button>' +
@@ -210,24 +227,67 @@
         }).join('') + '</div>' : '<div class="mk-empty">Photos are coming soon.</div>') +
       (hasContact() ? '<div class="mk-ask" id="mkAsk"><div><b>Interested in ' + esc(r.name) + '?</b><span>Message ' + esc(D.name) + ' for rates and details.</span></div><nav class="mk-ct">' + contacts(D.contacts || {}, r.name) + '</nav></div>' : '');
   }
-  function hasContact() { var c = D.contacts || {}; return !!(c.fb || c.email || dial(c.phone).replace('+', '').length >= 5); }
+  /* ---------- update 73: resort address with Maps, and rates ---------- */
+  function mapUrl(r) {
+    var m = String(r.map || '').trim();
+    if (/^https:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(m)) return m;
+    var q = /^-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?$/.test(m) ? m.replace(/\s+/g, '') : [r.addr || r.loc || '', r.addr ? '' : r.name].filter(Boolean).join(', ');
+    return q ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q) : '';
+  }
+  function addrHtml(r) {
+    if (!r.addr && !r.map) return '';
+    var u = mapUrl(r);
+    return '<a class="mk-addr" href="' + esc(u) + '" target="_blank" rel="noopener" aria-label="Open the address in Maps"><span class="mk-addr-ic">' + ICON.pin + '</span><span>' + esc(r.addr || 'See the location on the map') + '</span><b>' + ICON.map + 'Open in Maps</b></a>';
+  }
+  function rates(r) { return Array.isArray(r.rates) ? r.rates.filter(function (x) { return x && x.lo > 0; }) : []; }
+  function peso(n) { return '\u20b1' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function paxText(x) { return x.g1 && x.g2 ? x.g1 + '\u2013' + x.g2 + ' pax' : x.g2 ? 'Up to ' + x.g2 + ' pax' : x.g1 ? x.g1 + '+ pax' : 'Any group size'; }
+  function ratesHtml(r) {
+    var groups = [], by = {};
+    rates(r).forEach(function (x) { var k = paxText(x); if (!by[k]) { by[k] = []; groups.push(k); } by[k].push(x); });
+    return groups.map(function (k) {
+      return '<section class="mk-rg"><h4>' + ICON.users + esc(k) + '</h4>' + by[k].map(function (x) {
+        return '<div class="mk-rrow"><span>' + esc(x.d) + '</span><b>' + peso(x.lo) + (x.hi ? ' \u2013 ' + peso(x.hi) : '') + '</b></div>'; }).join('') + '</section>';
+    }).join('') + '<p class="mk-disc">*Prices may change without prior notice.</p>';
+  }
+  function sheet(title, sub, body) {      // the bottom sheet shared by Inquire, See Rates and the number chooser
+    if (!SH) {
+      SH = document.createElement('div'); SH.className = 'mk-sheet-bg'; SH.hidden = true;
+      SH.innerHTML = '<div class="mk-sheet" role="dialog" aria-modal="true" aria-labelledby="mkShT"><div class="mk-grab"></div><div class="mk-sh-h"><h3 id="mkShT"></h3><button type="button" class="mk-sh-x" aria-label="Close">&times;</button></div><p id="mkShP"></p><div id="mkShL"></div></div>';
+      root.appendChild(SH);
+      SH.addEventListener('click', function (e) {
+        var pk = e.target.closest('[data-pick]'); if (pk) { pick(pk.getAttribute('data-pick'), pk.getAttribute('data-r')); return; }
+        if (e.target.closest('[data-inq]')) { inquire(); return; }
+        if (e.target === SH || e.target.closest('.mk-sh-x') || e.target.closest('#mkShL a')) shClose();
+      });
+    }
+    SH.querySelector('#mkShT').textContent = title; SH.querySelector('#mkShP').textContent = sub || ''; SH.querySelector('#mkShP').hidden = !sub;
+    SH.querySelector('#mkShL').className = ''; SH.querySelector('#mkShL').innerHTML = body;
+    SH.hidden = false; document.body.style.overflow = 'hidden'; SH.querySelector('.mk-sh-x').focus();
+    return SH.querySelector('#mkShL');
+  }
+  function seeRates() {
+    if (!CUR) return;
+    var l = sheet('Rates \u00b7 ' + CUR.name, 'Price ranges by number of guests and day of the week.', ratesHtml(CUR) +
+      (hasContact() ? '<button class="mk-inq wide" type="button" data-inq>Inquire About This Resort <b aria-hidden="true">&rarr;</b></button>' : ''));
+    l.className = 'mk-rates';
+  }
+  function pick(kind, resort) {
+    var q = 'Hi ' + D.name + ', I saw ' + (resort ? resort + ' on ' : '') + 'your resorts page and I would like to ask about it.';
+    var l = sheet(kind === 'text' ? 'Text ' + D.name : 'Call ' + D.name, 'Choose a number.', phones(D.contacts || {}).map(function (n) {
+      return '<a class="mk-num" href="' + esc(kind === 'text' ? smsHref(n, q) : 'tel:' + dial(n)) + '" target="_top">' + (kind === 'text' ? ICON.text : ICON.call) + '<span>' + esc(n) + '</span></a>'; }).join(''));
+    l.className = 'mk-nums';
+  }
+  function hasContact() { var c = D.contacts || {}; return !!(c.fb || c.email || phones(c).length); }
   /* Inquire: one way to reach the marketer opens it straight away; several open a small sheet with the choices */
   var SH = null;
   function inquire() {
     if (!CUR) return;
     var box = document.createElement('div'); box.innerHTML = contacts(D.contacts || {}, CUR.name);
-    var links = box.querySelectorAll('a');
-    if (links.length === 1) { links[0].click(); return; }
-    if (!SH) {
-      SH = document.createElement('div'); SH.className = 'mk-sheet-bg'; SH.hidden = true;
-      SH.innerHTML = '<div class="mk-sheet" role="dialog" aria-modal="true" aria-labelledby="mkShT"><div class="mk-grab"></div><div class="mk-sh-h"><h3 id="mkShT"></h3><button type="button" class="mk-sh-x" aria-label="Close">&times;</button></div><p id="mkShP"></p><nav class="mk-ct mk-sh-ct" id="mkShL"></nav></div>';
-      root.appendChild(SH);      // inside .mk, so it has the page colors
-      SH.addEventListener('click', function (e) { if (e.target === SH || e.target.closest('.mk-sh-x') || e.target.closest('#mkShL a')) shClose(); });
-    }
-    SH.querySelector('#mkShT').textContent = 'Inquire about ' + CUR.name;
-    SH.querySelector('#mkShP').textContent = 'Choose how to reach ' + D.name + '. Your message mentions this resort.';
-    SH.querySelector('#mkShL').innerHTML = box.innerHTML;
-    SH.hidden = false; document.body.style.overflow = 'hidden'; SH.querySelector('.mk-sh-x').focus();
+    var links = box.querySelectorAll('a, button');
+    if (links.length === 1 && links[0].tagName === 'A') { links[0].click(); return; }
+    if (links.length === 1) { pick(links[0].getAttribute('data-pick'), CUR.name); return; }
+    sheet('Inquire about ' + CUR.name, 'Choose how to reach ' + D.name + '. Your message mentions this resort.', box.innerHTML);
   }
   function shClose() { if (SH && !SH.hidden) { SH.hidden = true; document.body.style.overflow = ''; } }
   function jump(si) {
@@ -280,6 +340,8 @@
     var t = e.target.closest ? e.target : null; if (!t) return;
     if (t.closest('[data-share]')) { share(); return; }
     if (t.closest('[data-inq]')) { inquire(); return; }
+    if (t.closest('[data-rates]')) { seeRates(); return; }      // update 73
+    var pk = t.closest('[data-pick]'); if (pk) { pick(pk.getAttribute('data-pick'), pk.getAttribute('data-r')); return; }
     if (t.closest('[data-rate]')) { rvStart('rate'); return; }      // update 56
     if (t.closest('[data-report]')) { rvStart('report'); return; }
     if (t.closest('[data-rvall]')) { RV_ALL = true; rvSection(); return; }

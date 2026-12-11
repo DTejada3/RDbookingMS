@@ -29,10 +29,10 @@ html.dark .mk-ver svg { color:#34D399; }
 .mk-meta svg { width:14px; height:14px; color:var(--p); }
 .mk-acts { display:flex; align-items:center; gap:10px; flex:0 1 auto; min-width:0; }
 .mk-ct { display:flex; gap:8px; }
-.mk-ct a { display:inline-flex; align-items:center; gap:6px; min-height:42px; padding:8px 15px; border-radius:999px; border:1.5px solid var(--line); color:var(--ink); background:var(--card);
+.mk-ct a , .mk-ct button { display:inline-flex; align-items:center; gap:6px; min-height:42px; padding:8px 15px; border-radius:999px; border:1.5px solid var(--line); color:var(--ink); background:var(--card);
   font:600 14px/1 inherit; font-family:inherit; text-decoration:none; white-space:nowrap; transition:border-color .15s, background .15s; }
-.mk-ct a:hover { border-color:var(--p); color:var(--p); }
-.mk-ct a svg { width:17px; height:17px; color:var(--p); }
+.mk-ct a:hover , .mk-ct button:hover { border-color:var(--p); color:var(--p); }
+.mk-ct a svg , .mk-ct button svg { width:17px; height:17px; color:var(--p); }
 .mk-ct a.pri { background:var(--p); border-color:var(--p); color:#fff; }
 .mk-ct a.pri svg { color:#fff; }
 .mk-ct a.pri:hover { background:var(--pd); }
@@ -144,7 +144,7 @@ html.dark .mk-card:hover .mk-go { color:#042F2E; }
   .mk-acts { gap:8px; }
   .mk-ct { flex:1 1 auto; min-width:0; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
   .mk-ct::-webkit-scrollbar { display:none; }
-  .mk-top .mk-ct a { flex:1 0 auto; justify-content:center; min-height:40px; padding:7px 13px; font-size:13.5px; }
+  .mk-top .mk-ct a , .mk-top .mk-ct button { flex:1 0 auto; justify-content:center; min-height:40px; padding:7px 13px; font-size:13.5px; }
 }
 @media (max-width:560px) {
   .mk-av { width:50px; height:50px; font-size:18px; }
@@ -154,12 +154,12 @@ html.dark .mk-card:hover .mk-go { color:#042F2E; }
   .mk-pills::-webkit-scrollbar { display:none; }
   .mk-grid { grid-template-columns:1fr; gap:18px; }
   .mk-ask .mk-ct { width:100%; display:grid; grid-template-columns:1fr 1fr; }
-  .mk-ask .mk-ct a { flex:1 1 0; justify-content:center; padding:8px 6px; }
+  .mk-ask .mk-ct a , .mk-ask .mk-ct button { flex:1 1 0; justify-content:center; padding:8px 6px; }
 }
 @media (max-width:560px) {
   .mk-top .mk-ct { overflow:visible; gap:6px; }
-  .mk-top .mk-ct a { flex:1 1 0; min-width:0; flex-direction:column; gap:3px; padding:6px 2px; min-height:52px; border-radius:14px; font-size:12px; }
-  .mk-top .mk-ct a svg { width:18px; height:18px; }
+  .mk-top .mk-ct a , .mk-top .mk-ct button { flex:1 1 0; min-width:0; flex-direction:column; gap:3px; padding:6px 2px; min-height:52px; border-radius:14px; font-size:12px; }
+  .mk-top .mk-ct a svg , .mk-top .mk-ct button svg { width:18px; height:18px; }
   .mk-share { width:52px; height:52px; border-radius:14px; }
 }
 
@@ -291,3 +291,23 @@ html.dark .mk-btn { color:#042F2E; }
 html.dark .mk-rv-ok { background:#064E3B; border-color:#047857; color:#D1FAE5; }
 @media (max-width:560px) { .mk-revs { padding:16px; } .mk-rv-btns { width:100%; } .mk-rv-btns button { flex:1; justify-content:center; } }
 @media (prefers-reduced-motion: reduce) { .mk-stars button { transition:none; } }
+
+/* update 73: See Rates, resort address with Maps, the number chooser */
+.mk-rbtns { flex:0 0 auto; display:flex; flex-direction:column; gap:10px; align-items:stretch; }
+.mk-seer { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:46px; padding:10px 20px; border-radius:14px; border:1.5px solid var(--p); background:var(--card); color:var(--p); font-family:inherit; font-size:15px; font-weight:700; cursor:pointer; }
+.mk-seer svg { width:18px; height:18px; } .mk-seer:hover { background:var(--pl); }
+.mk-addr { display:inline-flex; align-items:center; gap:8px; margin-top:10px; padding:8px 12px 8px 8px; border-radius:12px; background:var(--pl); color:var(--ink); text-decoration:none; font-size:14px; line-height:1.35; max-width:100%; }
+.mk-addr-ic { width:30px; height:30px; flex:0 0 auto; border-radius:50%; background:var(--p); color:#fff; display:flex; align-items:center; justify-content:center; } .mk-addr-ic svg { width:16px; height:16px; color:#fff; }
+.mk-addr b { display:inline-flex; align-items:center; gap:4px; color:var(--p); font-size:13px; white-space:nowrap; margin-left:4px; } .mk-addr b svg { width:15px; height:15px; }
+.mk-addr:hover { box-shadow:0 0 0 1.5px var(--p) inset; }
+.mk-rates .mk-rg { border:1px solid var(--line); border-radius:14px; padding:10px 14px; margin:0 0 10px; }
+.mk-rates h4 { margin:0 0 6px; display:flex; align-items:center; gap:6px; font-size:15px; } .mk-rates h4 svg { width:16px; height:16px; color:var(--p); }
+.mk-rrow { display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-top:1px dashed var(--line); font-size:14px; } .mk-rrow:first-of-type { border-top:0; }
+.mk-rrow span { color:var(--muted); } .mk-rrow b { white-space:nowrap; }
+.mk-sheet .mk-disc, .mk-disc { color:#DC2626; font-weight:600; font-size:13.5px; margin:6px 0 14px !important; } html.dark .mk-sheet .mk-disc { color:#F87171; }
+.mk-inq.wide { width:100%; justify-content:center; }
+.mk-nums { display:flex; flex-direction:column; gap:8px; }
+.mk-num { display:flex; align-items:center; gap:10px; min-height:50px; padding:10px 14px; border:1.5px solid var(--line); border-radius:14px; text-decoration:none; color:var(--ink); font-weight:700; font-size:16px; }
+.mk-num svg { width:20px; height:20px; color:var(--p); } .mk-num:hover { border-color:var(--p); background:var(--pl); }
+.mk-ct button { font-family:inherit; font-size:14px; font-weight:600; line-height:1; cursor:pointer; }
+@media (max-width:700px) { .mk-rbtns { width:100%; } .mk-rcard { flex-wrap:wrap; } }

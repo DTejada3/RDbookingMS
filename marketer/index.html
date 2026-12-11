@@ -242,6 +242,37 @@
     .inst { bottom:calc(84px + env(safe-area-inset-bottom)); } .toast { bottom:calc(86px + env(safe-area-inset-bottom)); }
     .grid3 { grid-template-columns:1fr; }
   }
+  /* update 73: public link card, preview card, more numbers, rates */
+  .slugc #pSlugNew { border:1.5px dashed var(--p); border-radius:14px; padding:12px 14px; background:var(--pl); }
+  .req { color:var(--bad); }
+  .slug-in { display:flex; align-items:center; border:1.5px solid var(--line); border-radius:10px; background:var(--card); overflow:hidden; }
+  .slug-in span { padding:0 8px; color:var(--muted); font-size:13.5px; white-space:nowrap; } .slug-in span:first-child { padding-left:12px; }
+  .slug-in input { border:0 !important; border-radius:0 !important; padding-left:0 !important; padding-right:0 !important; min-width:0; flex:1; outline:0 !important; }
+  .slug-in:focus-within { outline:2px solid var(--p); outline-offset:1px; border-color:var(--p); }
+  #pSlugGo { margin-top:10px; }
+  .linkbox .lk-ic { font-size:15px; }
+  @media (max-width:480px) { .slug-in span:last-child { display:none; } .slug-in span:first-child { font-size:12.5px; padding-right:2px; } }
+  .opt { font-size:12px; font-weight:600; color:var(--muted); background:var(--bg); border:1px solid var(--line); border-radius:99px; padding:2px 8px; vertical-align:middle; margin-left:4px; }
+  .lp { border:1px solid var(--line); border-radius:12px; overflow:hidden; max-width:520px; background:var(--bg); }
+  .lp-img { aspect-ratio:1200/630; background:linear-gradient(135deg, #CCFBF1, #99F6E4); display:flex; align-items:center; justify-content:center; color:var(--p); font-weight:800; font-size:34px; overflow:hidden; }
+  .lp-img img { width:100%; height:100%; object-fit:cover; display:block; }
+  .lp-img.round img { width:auto; height:78%; aspect-ratio:1; border-radius:50%; border:4px solid #fff; }
+  .lp-t { padding:9px 12px 11px; } .lp-t small { display:block; color:var(--muted); font-size:11.5px; letter-spacing:.4px; } .lp-t b { display:block; font-size:15px; } .lp-t span { display:block; color:var(--muted); font-size:13px; }
+  .cr-stage.rect .cr-mask { background:none; box-shadow:inset 0 0 0 10px rgba(15,23,42,.62); }
+  .cr-stage.rect .cr-ring, .cr-stage.rect .cr-grid { border-radius:6px; }
+  .card-acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center; } .card-acts #cardSave { margin-left:auto; }
+  .xph { display:flex; gap:8px; align-items:center; margin-top:8px; } .xph input { flex:1; } .xph .xbtn { flex:0 0 auto; }
+  .lnk.add-ph { margin-top:8px; font-weight:700; color:var(--p); background:none; border:0; padding:6px 0; cursor:pointer; }
+  .needlink { border:1px solid #F59E0B; background:#FFFBEB; color:#78350F; border-radius:12px; padding:10px 12px; font-size:14px; margin:0 0 12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  html.dark .needlink { background:#3a2a06; border-color:#B45309; color:#FDE68A; }
+  .ed-h3 { margin:18px 0 0; font-size:16px; }
+  .rt { border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-bottom:8px; display:grid; grid-template-columns:.9fr 1.7fr 1.4fr 36px; gap:8px; align-items:end; }
+  .rt label { margin:0 0 4px; font-size:12.5px; color:var(--muted); }
+  .rt .pair { display:flex; align-items:center; gap:4px; } .rt .pair input { min-width:0; padding:8px; } .rt .pair span { color:var(--muted); }
+  .rt select { width:100%; min-height:44px; border:1.5px solid var(--line); border-radius:10px; background:var(--card); padding:8px; font:inherit; color:inherit; }
+  .rt .rday-c { margin-top:6px; }
+  .rt .xbtn { align-self:center; }
+  @media (max-width:640px) { .rt { grid-template-columns:1fr 1fr 36px; } .rt .rprice { grid-column:1 / 3; } .rt .rguests { grid-column:1 / 2; } .rt .rday { grid-column:2 / 3; } .rt .xbtn { grid-row:1; grid-column:3; } }
 </style>
 </head>
 <body>
@@ -290,6 +321,21 @@
 </header>
   <main>
     <div class="pane" id="pn_prof" role="tabpanel" aria-labelledby="tb_prof" data-pane="prof" hidden>
+    <!-- update 73: the public link, created once (required before the page can be shared); afterwards only the address shows -->
+    <section class="card slugc" aria-labelledby="hSlug" id="slugCard">
+      <h2 id="hSlug">Your public link</h2>
+      <div id="pSlugNew">
+        <p class="hint" style="margin-top:0"><b class="req">Required.</b> Choose your page address before you share your resorts. It is set <b>once</b>: after you save it, only the RD Booking team (License Admin) can change it.</p>
+        <label for="pSlug">Public name (your page address)</label>
+        <div class="slug-in"><span>rdbookingms.com/</span><input type="text" id="pSlug" maxlength="40" autocapitalize="off" spellcheck="false" placeholder="ron-carlos"><span>/resorts</span></div>
+        <div class="slugst" id="pSlugSt" aria-live="polite"></div>
+        <button class="btn pri" type="button" id="pSlugGo">Create my public link</button>
+      </div>
+      <div id="pSlugDone" hidden>
+        <div class="linkbox" id="pLink"><span class="lk-ic" aria-hidden="true">&#128274;</span><code id="pUrl"></code><button class="btn sm" type="button" id="pCopy">Copy</button><button class="btn sm" type="button" id="pShare">Share</button><button class="btn sm" type="button" id="pQr">QR</button><a class="btn sm" id="pOpen" target="_blank" rel="noopener">Open</a></div>
+        <p class="hint">Locked. To change it, contact RD Booking (License Admin).</p>
+      </div>
+    </section>
     <section class="card" aria-labelledby="hProf">
       <h2 id="hProf">Profile</h2>
       <div class="prow">
@@ -299,26 +345,37 @@
       </div>
       <div class="grid2">
         <div><label for="pName">Marketer name</label><input type="text" id="pName" maxlength="80" autocomplete="name"></div>
-        <div><label for="pSlug">Public name (your page address)</label><input type="text" id="pSlug" maxlength="40" autocapitalize="off" spellcheck="false" placeholder="ron-carlos"><div class="slugst" id="pSlugSt" aria-live="polite"></div></div>
+        <div><label for="pArea">Base location (optional)</label><input type="text" id="pArea" maxlength="60" placeholder="Calamba, Laguna"></div>
       </div>
-      <div class="linkbox" id="pLink" hidden><code id="pUrl"></code><button class="btn sm" type="button" id="pCopy">Copy</button><button class="btn sm" type="button" id="pShare">Share</button><button class="btn sm" type="button" id="pQr">QR</button><a class="btn sm" id="pOpen" target="_blank" rel="noopener">Open</a></div>
       <label for="pBio">About you (optional)</label><textarea id="pBio" maxlength="300" placeholder="For example: Your guide to private pool resorts in Laiya, Batangas."></textarea>
-      <label for="pArea">Base location (optional)</label><input type="text" id="pArea" maxlength="60" placeholder="Calamba, Laguna">
-      <p class="hint">Shown under your name at the top of your page.</p>
       <div class="grid2">
         <div><label for="pFb">Facebook or Messenger link</label><input type="url" id="pFb" maxlength="160" placeholder="m.me/yourpage"></div>
         <div><label for="pPhone">Mobile number</label><input type="tel" id="pPhone" maxlength="40" placeholder="0917 123 4567"></div>
       </div>
+      <div id="pXph"></div><button class="lnk add-ph" type="button" id="pXphAdd">+ Add Mobile Number</button>
+      <p class="hint" style="margin-top:4px">Up to 4 numbers. When guests tap Call or Text on your page, they choose which one.</p>
       <label for="pEmail">Email</label><input type="email" id="pEmail" maxlength="120" autocomplete="email">
       <p class="hint">Contacts you leave empty are hidden on your page.</p>
       <label class="sw"><input type="checkbox" id="pOn" checked> Show my page to the public</label>
       <div style="margin-top:14px"><button class="btn pri" type="button" id="pSave">Save profile</button></div>
       <div class="msg" id="pMsg" role="status" aria-live="polite"></div>
     </section>
+    <!-- update 73: link preview card, saved with its own button (never by Save profile or a resort save) -->
+    <section class="card" aria-labelledby="hCard" id="cardCard">
+      <h2 id="hCard">Public Link Preview Card <small class="opt">optional</small></h2>
+      <p class="hint" style="margin-top:0">The picture people see when your link is shared on Messenger, Facebook, Viber or WhatsApp. Best at 1200 &times; 630. Without one, your profile photo is used.</p>
+      <div class="lp" id="cardLp"><div class="lp-img" id="cardImg"></div><div class="lp-t"><small>RDBOOKINGMS.COM</small><b id="cardTitle"></b><span id="cardDesc"></span></div></div>
+      <div class="card-acts"><label class="btn sm" for="cardIn">Upload image</label><input type="file" id="cardIn" accept="image/*" hidden>
+        <button class="btn sm bad" type="button" id="cardX" hidden>Remove</button>
+        <button class="btn pri sm" type="button" id="cardSave" disabled>Save Preview Card</button></div>
+      <p class="hint" id="cardSt"></p>
+      <div class="msg" id="cardMsg" role="status" aria-live="polite"></div>
+    </section>
     </div>
     <div class="pane" id="pn_res" role="tabpanel" aria-labelledby="tb_res" data-pane="res" hidden>
     <section class="card" aria-labelledby="hRes">
       <h2 id="hRes">My resorts <small id="rCount"></small></h2>
+      <div class="needlink" id="rNeedLink" hidden><b>Create your public link first.</b> Your resorts can be added now, but your page goes live only after you create its link. <button class="btn sm" type="button" data-goto="prof">Create my link</button></div>
       <div id="rList"></div>
       <div class="lim" id="rLimit" hidden></div>
       <div style="margin-top:12px"><button class="btn pri" type="button" id="rAdd">+ Add a resort</button></div>
@@ -368,6 +425,9 @@
       <div class="logo-row"><div class="elogo" id="eLogo">No logo</div><div><label class="btn sm" for="eLogoIn" style="margin:0">Upload logo</label><input type="file" id="eLogoIn" accept="image/*" hidden> <button class="btn sm bad" type="button" id="eLogoX">Remove</button></div></div>
       <label for="eName">Resort name</label><input type="text" id="eName" maxlength="80">
       <label for="eLoc">Location (optional)</label><input type="text" id="eLoc" maxlength="120" placeholder="Laiya, San Juan, Batangas">
+      <label for="eAddr">Resort address (optional)</label><input type="text" id="eAddr" maxlength="200" placeholder="Purok 3, Brgy. Bagong Kalsada, Calamba, Laguna">
+      <label for="eMap">Google Maps link or coordinates (optional)</label><input type="text" id="eMap" maxlength="300" placeholder="https://maps.app.goo.gl/...  or  14.1913, 121.1626" autocapitalize="off" spellcheck="false">
+      <p class="hint">Guests tap the address on your page to open it in their Maps app. Without a link, the address itself is searched.</p>
       <label for="eHi">Highlight (optional)</label><input type="text" id="eHi" maxlength="40" placeholder="Hot Spring Pool">
       <p class="hint">Shown on the resort's cover photo, with the place.</p>
       <div class="grid2">
@@ -377,6 +437,9 @@
       <label for="eAmIn">Amenities (optional)</label>
       <div class="am-box"><div class="am-chips" id="eAm"></div><div class="am-add"><input type="text" id="eAmIn" maxlength="30" placeholder="Type one and press Add"><button class="btn sm" type="button" id="eAmAdd">Add</button></div>
         <div class="am-sug" id="eAmSug" aria-label="Common amenities"></div></div>
+      <h3 class="ed-h3">Rates <small class="opt">optional</small></h3>
+      <p class="hint" style="margin:2px 0 8px">Price ranges by number of guests and day of the week. Guests see them with <b>See Rates</b>.</p>
+      <div id="eRates"></div><button class="btn sm" type="button" id="eRateAdd">+ Add a rate</button>
       <label for="eDesc">Description</label><textarea id="eDesc" maxlength="1500" placeholder="What guests get: rooms, pool, rates to ask about, rules..."></textarea>
       <h3 style="margin:18px 0 0;font-size:16px">Photo sections <span class="hint" id="eSecN"></span></h3>
       <p class="hint" style="margin:4px 0 0">Drag photos to change their order (on a phone, hold a photo or use its grip). The first photo is the cover.</p>

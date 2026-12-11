@@ -11,6 +11,9 @@
 // the marketer's name, a summary of their resorts and their photo in its head, so Facebook, Messenger, Viber and
 // WhatsApp show a preview card) and <name>/resorts/photo.*. Kept in r/marketers.json.
 //
+// Booking App update 57: the marketer's link preview card (saved on its own) comes first. listMarketerPages gives c = the id
+// of the preview picture; when it is the same as last time, the picture is kept as it is (same file, same ?v=), so a profile
+// or resort save only refreshes the title and description and link previews already cached stay valid.
 // 2026-12-11: the marketer preview picture is the profile photo (now a square 1080 px crop), else the first resort photo;
 // a copy over 600 KB is swapped for the 640 px small copy, because WhatsApp leaves out large pictures. The tags carry
 // og:image:width / height / type, a ?v=<hash> on the picture link (so Facebook drops an old photo), and a square
@@ -149,7 +152,8 @@ async function marketerPages(now) {
   try { list = await call('listMarketerPages', []); }
   catch (e) { console.log('marketer pages skipped:', e.message); return { state, changed: 0 }; }      // an older Booking App
   const live = {};
-  (list && list.pages || []).forEach(x => { if (NAME_RE.test(x.p)) live[x.p] = Number(x.u) || 0; });
+  const pic = {};      // update 57: the preview picture id (undefined = an older Booking App)
+  (list && list.pages || []).forEach(x => { if (NAME_RE.test(x.p)) { live[x.p] = Number(x.u) || 0; if (typeof x.c === 'string') pic[x.p] = x.c; } });
   for (const p of Object.keys(state.pages)) if (!(p in live)) { removeMk(p); delete state.pages[p]; changed++; console.log('marketer removed', p); }
   for (const p of Object.keys(live)) {
     const dir = path.join(ROOT, p, 'resorts'), s = state.pages[p];
@@ -163,11 +167,17 @@ async function marketerPages(now) {
     if (!info || info.found !== true) { if (s) { removeMk(p); delete state.pages[p]; changed++; console.log('marketer turned off', p); } continue; }
     const name = String(info.name || p).slice(0, 80), resorts = Array.isArray(info.resorts) ? info.resorts : [];
     const next = { u: live[p], name, desc: mkSummary(name, resorts), photo: '', v: '', checked: now };
-    let pic = info.photoFull || '', small = info.photoFull ? info.photo || '' : '';      // the profile photo (full size), else the first resort photo
-    if (!pic) for (const r of resorts) { const f = r.sec && r.sec[0] && r.sec[0].p && r.sec[0].p[0]; if (f && f[1]) { pic = f[1]; small = f[0] || ''; break; } }
+    if (p in pic) next.c = pic[p];
+    if (s && s.photo && p in pic && s.c === pic[p] && fs.existsSync(path.join(dir, s.photo))) {      // update 57: same picture: keep it
+      next.photo = s.photo; next.v = s.v || ''; next.w = s.w; next.h = s.h;
+      if (writeIfChanged(path.join(dir, 'index.html'), mkPageHtml(p, next))) changed++;
+      state.pages[p] = next; console.log('marketer page', p, '->', name, '(picture kept)'); continue;
+    }
+    let pic1 = info.card || info.photoFull || '', small = info.card ? info.cardSmall || '' : info.photoFull ? info.photo || '' : '';      // update 57: the card, else the profile photo (full size), else the first resort photo
+    if (!pic1) for (const r of resorts) { const f = r.sec && r.sec[0] && r.sec[0].p && r.sec[0].p[0]; if (f && f[1]) { pic1 = f[1]; small = f[0] || ''; break; } }
     try {
-      const ph = pic ? await call('getMarketerPhotos', [p, [pic]]) : null;
-      let f = dataUri(ph && ph.pics && ph.pics[pic]);
+      const ph = pic1 ? await call('getMarketerPhotos', [p, [pic1]]) : null;
+      let f = dataUri(ph && ph.pics && ph.pics[pic1]);
       if ((!f || f.buf.length > MK_PIC_MAX) && small) {      // too big for WhatsApp (or left out): the 640 px copy
         const ps = await call('getMarketerPhotos', [p, [small]]), fs2 = dataUri(ps && ps.pics && ps.pics[small]);
         if (fs2) f = fs2;
@@ -175,7 +185,7 @@ async function marketerPages(now) {
       if (f) { const d = imgSize(f.buf); next.v = crypto.createHash('sha1').update(f.buf).digest('hex').slice(0, 10); if (d) { next.w = d.w; next.h = d.h; } }
       for (const old of fs.existsSync(dir) ? fs.readdirSync(dir) : []) if (old.startsWith('photo.') && (!f || old !== 'photo.' + f.ext)) { fs.unlinkSync(path.join(dir, old)); changed++; }
       if (f) { if (writeIfChanged(path.join(dir, 'photo.' + f.ext), f.buf)) changed++; next.photo = 'photo.' + f.ext; }
-    } catch (e) { console.log('marketer picture kept for', p, e.message); if (s) { next.photo = s.photo; next.v = s.v || ''; next.w = s.w; next.h = s.h; } }
+    } catch (e) { console.log('marketer picture kept for', p, e.message); if (s) { next.photo = s.photo; next.v = s.v || ''; next.w = s.w; next.h = s.h; next.c = s.c; } }
     if (writeIfChanged(path.join(dir, 'index.html'), mkPageHtml(p, next))) changed++;
     state.pages[p] = next;
     console.log('marketer page', p, '->', name);

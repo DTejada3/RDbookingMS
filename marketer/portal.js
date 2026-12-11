@@ -1,6 +1,8 @@
 /* Resort Marketer portal (Booking App update 51; drag to reorder photos, 3 uploads at once, photo crop, quick sign-in with
  * biometrics + PIN keypad, and the RD Marketer app since 2026-12-11). Sign in: activateLicense(key) then verifyPin(pin, key).
- * Calls: mkGet, mkCheckSlug, mkSaveProfile, mkUpload, mkSaveResort, mkDeleteResort, mkOrder, mkPhotos. */
+ * Calls: mkGet, mkCheckSlug, mkSaveProfile, mkSaveCard (update 57), mkUpload, mkSaveResort, mkDeleteResort, mkOrder, mkPhotos.
+ * Update 57: the public link is created once in its own card (then only the address shows), the link preview card has its
+ *   own save, up to 3 more mobile numbers, resort address / map link / rates. */
 (function () {
   'use strict';
   var API = String(window.RD_API_URL || '').trim();
@@ -399,25 +401,78 @@
     var P = D.profile; PHOTO = P.photo || null;
     $('pName').value = P.name || ''; $('pSlug').value = P.slug || ''; $('pBio').value = P.bio || ''; $('pArea').value = P.area || ''; $('pFb').value = P.fb || '';
     $('pPhone').value = P.phone || ''; $('pEmail').value = P.email || ''; $('pOn').checked = P.on !== false;
+    xphFill(P.xph || []); cardFill();      // update 73
     $('tName').textContent = P.name || 'Your marketer name';
     avatar($('tAv'), PHOTO, P.name); avatar($('pPhoto'), PHOTO, P.name);
     $('pPhotoX').hidden = !PHOTO;
     linkSync(P.slug); slugLock();
   }
-  function slugLock() {      // update 53: the public link is set once; then only the License Admin changes it
-    var on = !!(D && D.profile.slug), st = $('pSlugSt');
-    $('pSlug').readOnly = on; $('pSlug').title = on ? 'Locked. Contact RD Booking (License Admin) to change it.' : '';
-    st.className = on ? 'slugst lk' : 'slugst'; st.textContent = on ? 'Your link is locked. To change it, contact RD Booking (License Admin).' : '';
+  function slugLock() {      // update 53: the public link is set once; update 73: after that the input is gone, only the address shows
+    var on = !!(D && D.profile.slug);
+    $('pSlugNew').hidden = on; $('pSlugDone').hidden = !on; $('pSlug').disabled = on;
+    $('rNeedLink').hidden = on;
+    if (!on) { $('pSlugSt').className = 'slugst'; }
+    if (!on && D && D.profile.name && !$('pSlug').value && !$('pSlug').dataset.touched) { $('pSlug').value = slugify(D.profile.name); $('pSlug').dispatchEvent(new Event('input')); }      // a first suggestion from the name
   }
+  /* ---------- update 73: more mobile numbers (up to 3 besides the main one) ---------- */
+  var XPH_MAX = 3;
+  function xphRow(v) {
+    var d = document.createElement('div'); d.className = 'xph';
+    d.innerHTML = '<input type="tel" maxlength="40" placeholder="0918 765 4321" aria-label="Another mobile number"><button class="xbtn" type="button" aria-label="Remove this number">&times;</button>';
+    d.querySelector('input').value = v || ''; d.querySelector('button').onclick = function () { d.remove(); xphBtn(); };
+    $('pXph').appendChild(d); xphBtn(); return d;
+  }
+  function xphBtn() { $('pXphAdd').hidden = $('pXph').children.length >= XPH_MAX; }
+  function xphFill(list) { $('pXph').innerHTML = ''; (list || []).slice(0, XPH_MAX).forEach(function (v) { xphRow(v); }); xphBtn(); }
+  function xphGet() { return Array.prototype.map.call($('pXph').querySelectorAll('input'), function (i) { return i.value.trim(); }).filter(Boolean); }
+  $('pXphAdd').onclick = function () { xphRow('').querySelector('input').focus(); };
+
+  /* ---------- update 73: Public Link Preview Card (its own save: mkSaveCard) ----------
+   * A 1200 x 630 JPEG framed with the crop tool. Only "Save Preview Card" changes it, so profile and resort saves never
+   * touch the link preview. Without a card, the profile photo is used. */
+  var CARD = null, CARD_DIRTY = false;
+  function cardFill() { CARD = (D && D.profile.card) || null; CARD_DIRTY = false; cardDraw(); }
+  function cardDraw() {
+    var P = (D && D.profile) || {}, box = $('cardImg'), n = D && D.resorts ? D.resorts.length : 0;
+    $('cardTitle').textContent = ($('pName').value.trim() || P.name || 'Your name') + ' \u00b7 Resorts';
+    $('cardDesc').textContent = 'Resort Marketer \u00b7 ' + n + ' resort' + (n === 1 ? '' : 's');
+    box.className = 'lp-img';
+    if (CARD) box.innerHTML = img(CARD.f);
+    else if (PHOTO) { box.className = 'lp-img round'; box.innerHTML = img(PHOTO.t); }
+    else box.textContent = initials(P.name || '');
+    fillImgs(box);
+    $('cardX').hidden = !CARD; $('cardSave').disabled = !CARD_DIRTY;
+    $('cardSt').textContent = CARD_DIRTY ? 'Not saved yet. Press Save Preview Card.' : CARD ? 'Your preview card is saved. Link previews update within about an hour.' : PHOTO ? 'No preview card saved: your profile photo is used.' : 'No preview card or profile photo yet: the first photo of your resorts is used.';
+  }
+  $('cardIn').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+    msg('cardMsg', '');
+    Crop.open(f, { ratio: 630 / 1200, out: 1200, small: 600, rect: true, title: 'Position your preview card' }).then(function (c) {
+      if (!c) return;
+      busy('Uploading your preview card...');
+      return api('mkUpload', [TOKEN, c.full, c.thumb]).then(function (r) {
+        busy(''); if (!r.ok) throw new Error(r.message);
+        PICS[r.t] = c.thumb; PICS[r.f] = c.full; CARD = { f: r.f, t: r.t }; CARD_DIRTY = true; cardDraw();
+      });
+    }).catch(function (e) { busy(''); msg('cardMsg', e.message, 'err'); });
+  });
+  $('cardX').onclick = function () { CARD = null; CARD_DIRTY = true; cardDraw(); };
+  $('cardSave').onclick = function () {
+    busy('Saving your preview card...'); msg('cardMsg', '');
+    api('mkSaveCard', [TOKEN, CARD]).then(function (r) {
+      busy(''); if (!r.ok) { msg('cardMsg', r.message, 'err'); return; }
+      D = r.data; cardFill(); msg('cardMsg', CARD ? 'Preview card saved.' : 'Preview card removed. Your profile photo is used.', 'ok'); toast('Preview card saved');
+    }, function (e) { busy(''); msg('cardMsg', 'Could not save: ' + e.message, 'err'); });
+  };
+  $('pName').addEventListener('input', function () { if (D) cardDraw(); });
   function pageUrl(s) { return BASE + s + '/resorts'; }
   function linkSync(s) {
     var saved = !!(D && D.profile.slug && D.profile.slug === s);
-    $('pLink').hidden = !saved;
     if (saved) { $('pUrl').textContent = pageUrl(s).replace(/^https:\/\//, ''); $('pOpen').href = pageUrl(s); }
   }
   var slugT = null, slugN = 0;
   $('pSlug').addEventListener('input', function () {
-    if (this.readOnly) return;
+    if (this.disabled) return;
     var s = slugify(this.value), st = $('pSlugSt'); clearTimeout(slugT); linkSync(s);
     if (!s) { st.textContent = ''; return; }
     if (D && s === D.profile.slug) { st.className = 'slugst ok'; st.textContent = 'This is your page address.'; return; }
@@ -430,7 +485,8 @@
       }, function () {});
     }, 450);
   });
-  $('pSlug').addEventListener('blur', function () { if (this.value && !this.readOnly) this.value = slugify(this.value); });
+  $('pSlug').addEventListener('blur', function () { if (this.value && !this.disabled) this.value = slugify(this.value); });
+  $('pSlugGo').onclick = function () { $('pSave').onclick(); };      // update 73: the same save, with the lock prompt
   $('pSlug').addEventListener('keydown', function () { this.dataset.touched = '1'; });
   $('pName').addEventListener('input', function () {
     if (D && !D.profile.slug && !$('pSlug').dataset.touched) { $('pSlug').value = slugify(this.value); $('pSlug').dispatchEvent(new Event('input')); }
@@ -446,16 +502,16 @@
       return api('mkUpload', [TOKEN, c.full, c.thumb]).then(function (r) {
         busy(''); if (!r.ok) throw new Error(r.message);
         PICS[r.t] = c.thumb; PICS[r.f] = c.full; var p = { f: r.f, t: r.t };
-        PHOTO = p; avatar($('pPhoto'), p, $('pName').value); $('pPhotoX').hidden = false; msg('pMsg', 'Photo ready. Press Save profile to keep it.', 'ok');
+        PHOTO = p; avatar($('pPhoto'), p, $('pName').value); $('pPhotoX').hidden = false; cardDraw(); msg('pMsg', 'Photo ready. Press Save profile to keep it.', 'ok');
       });
     }).catch(function (e) { busy(''); msg('pMsg', e.message, 'err'); });
   });
-  $('pPhotoX').onclick = function () { PHOTO = null; avatar($('pPhoto'), null, $('pName').value); this.hidden = true; msg('pMsg', 'Press Save profile to remove the photo.'); };
+  $('pPhotoX').onclick = function () { PHOTO = null; avatar($('pPhoto'), null, $('pName').value); this.hidden = true; cardDraw(); msg('pMsg', 'Press Save profile to remove the photo.'); };
   $('pSave').onclick = function () {
     var p = { name: $('pName').value.trim(), slug: D && D.profile.slug ? D.profile.slug : slugify($('pSlug').value), bio: $('pBio').value.trim(), area: $('pArea').value.trim(), fb: $('pFb').value.trim(), phone: $('pPhone').value.trim(),
-              email: $('pEmail').value.trim(), on: $('pOn').checked, photo: PHOTO };
+              email: $('pEmail').value.trim(), on: $('pOn').checked, photo: PHOTO, xph: xphGet() };
     if (!p.name) { msg('pMsg', 'Please enter your marketer name.', 'err'); $('pName').focus(); return; }
-    if (!p.slug) { msg('pMsg', 'Choose the public name of your page.', 'err'); $('pSlug').focus(); return; }
+    if (!p.slug) { msg('pMsg', 'Create your public link first (at the top).', 'err'); $('pSlug').focus(); return; }
     if (!(D && D.profile.slug)) {      // update 53: first save, so the link gets locked: ask first
       $('lkUrl').textContent = pageUrl(p.slug).replace(/^https:\/\//, ''); $('lkBg').hidden = false; LK_P = p;
       setTimeout(function () { $('lkNo').focus(); }, 30); return;
@@ -572,12 +628,13 @@
   /* ---------- resort editor ---------- */
   var ED = null, DIRTY = false;
   function edOpen(r) {
-    ED = r ? JSON.parse(JSON.stringify(r)) : { id: '', name: '', desc: '', loc: '', hi: '', guests: 0, beds: 0, amen: [], logo: null, sec: [{ n: 'Pool Area', p: [] }, { n: 'Bedrooms', p: [] }] };
+    ED = r ? JSON.parse(JSON.stringify(r)) : { id: '', name: '', desc: '', loc: '', hi: '', guests: 0, beds: 0, amen: [], addr: '', map: '', rates: [], logo: null, sec: [{ n: 'Pool Area', p: [] }, { n: 'Bedrooms', p: [] }] };
     DIRTY = false;
     $('edT').textContent = r ? 'Edit resort' : 'Add a resort';
     $('eName').value = ED.name; $('eLoc').value = ED.loc || ''; $('eDesc').value = ED.desc || ''; msg('eMsg', '');
     $('eHi').value = ED.hi || ''; $('eGuests').value = ED.guests || ''; $('eBeds').value = ED.beds || ''; $('eAmIn').value = '';
     ED.amen = Array.isArray(ED.amen) ? ED.amen.slice() : []; amRender();
+    $('eAddr').value = ED.addr || ''; $('eMap').value = ED.map || ''; rtFill(ED.rates || []);      // update 73
     edLogo(); edSecs();
     $('edBg').hidden = false; document.body.style.overflow = 'hidden'; setTimeout(function () { $('eName').focus(); }, 50);
   }
@@ -585,7 +642,45 @@
     if (!force && DIRTY && !confirm('Leave without saving? Photos you added here are not kept.')) return;
     $('edBg').hidden = true; document.body.style.overflow = ''; ED = null;
   }
-  ['eName', 'eLoc', 'eDesc', 'eHi', 'eGuests', 'eBeds'].forEach(function (id) { $(id).addEventListener('input', function () { DIRTY = true; }); });
+  ['eName', 'eLoc', 'eDesc', 'eHi', 'eGuests', 'eBeds', 'eAddr', 'eMap'].forEach(function (id) { $(id).addEventListener('input', function () { DIRTY = true; }); });
+  /* ---------- update 73: rates by number of guests and day of the week (at most 12) ---------- */
+  var RT_MAX = 12, RT_DAYS = ['Weekdays (Mon\u2013Thu)', 'Weekends (Fri\u2013Sun) & Holidays', 'Any day', 'Holidays only', 'Mon\u2013Fri', 'Sat\u2013Sun'];
+  function mapOk(v) { return /^https:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(v) || /^-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?$/.test(v); }
+  function rtRow(x) {
+    x = x || {}; var d = document.createElement('div'), custom = x.d && RT_DAYS.indexOf(x.d) < 0;
+    d.className = 'rt';
+    d.innerHTML = '<div class="rguests"><label>Guests</label><div class="pair"><input type="number" min="1" max="999" inputmode="numeric" class="g1" placeholder="1" aria-label="Guests from"><span>\u2013</span><input type="number" min="1" max="999" inputmode="numeric" class="g2" placeholder="15" aria-label="Guests up to"></div></div>' +
+      '<div class="rday"><label>Day of the week</label><select class="dsel">' + RT_DAYS.map(function (o) { return '<option>' + esc(o) + '</option>'; }).join('') + '<option value="*">Other (type it)\u2026</option></select><input type="text" class="dtxt rday-c" maxlength="40" placeholder="e.g. Christmas week" hidden></div>' +
+      '<div class="rprice"><label>Price (\u20b1)</label><div class="pair"><input type="number" min="0" max="9999999" inputmode="numeric" class="p1" placeholder="8,000" aria-label="Lowest price"><span>\u2013</span><input type="number" min="0" max="9999999" inputmode="numeric" class="p2" placeholder="12,000" aria-label="Highest price (optional)"></div></div>' +
+      '<button class="xbtn" type="button" aria-label="Remove this rate">&times;</button>';
+    var q = function (c) { return d.querySelector('.' + c); };
+    q('g1').value = x.g1 || ''; q('g2').value = x.g2 || ''; q('p1').value = x.lo || ''; q('p2').value = x.hi || '';
+    q('dsel').value = custom ? '*' : (x.d || RT_DAYS[0]); q('dtxt').hidden = !custom; q('dtxt').value = custom ? x.d : '';
+    q('dsel').onchange = function () { q('dtxt').hidden = this.value !== '*'; if (this.value === '*') q('dtxt').focus(); DIRTY = true; };
+    d.addEventListener('input', function () { DIRTY = true; });
+    d.querySelector('.xbtn').onclick = function () { d.remove(); DIRTY = true; rtBtn(); };
+    $('eRates').appendChild(d); rtBtn(); return d;
+  }
+  function rtBtn() { $('eRateAdd').hidden = $('eRates').children.length >= RT_MAX; }
+  function rtFill(list) { $('eRates').innerHTML = ''; (list || []).slice(0, RT_MAX).forEach(rtRow); rtBtn(); }
+  $('eRateAdd').onclick = function () { var last = $('eRates').lastElementChild, x = {};
+    if (last) { var g2 = +last.querySelector('.g2').value; if (g2) x.g1 = g2 + 1; }
+    rtRow(x).querySelector(x.g1 ? '.g2' : '.g1').focus(); DIRTY = true; };
+  function rtGet() {
+    var list = [], err = '';
+    Array.prototype.forEach.call($('eRates').children, function (d, i) {
+      if (err) return;
+      var v = function (c) { return d.querySelector('.' + c).value.trim(); }, n = function (c) { return Math.floor(+v(c) || 0); };
+      var g1 = n('g1'), g2 = n('g2'), lo = n('p1'), hi = n('p2'), day = v('dsel') === '*' ? v('dtxt') : v('dsel');
+      if (!g1 && !g2 && !lo && !hi) return;      // an empty row is left out
+      if (!lo) { err = 'Rate ' + (i + 1) + ': enter the price.'; return; }
+      if (hi && hi < lo) { err = 'Rate ' + (i + 1) + ': the highest price is lower than the lowest.'; return; }
+      if (g1 && g2 && g2 < g1) { err = 'Rate ' + (i + 1) + ': the guest numbers are the wrong way round.'; return; }
+      if (!day) { err = 'Rate ' + (i + 1) + ': type the days.'; return; }
+      list.push({ g1: g1, g2: g2, d: day, lo: lo, hi: hi > lo ? hi : 0 });
+    });
+    return { list: list, err: err };
+  }
   /* 2026-12-11: amenities as chips (at most 16, no repeats), with common ones to tap */
   var AM_MAX = 16, AM_SUG = ['Swimming pool', 'Kiddie pool', 'Hot spring pool', 'Videoke', 'Billiards', 'Kitchen', 'Wi-Fi', 'Air-conditioned rooms', 'Grill area', 'Parking', 'Beach access', 'Function hall'];
   function amHas(a) { a = a.toLowerCase(); return ED.amen.some(function (x) { return x.toLowerCase() === a; }); }
@@ -744,6 +839,9 @@
     if ($('eAmIn').value.trim()) { amAdd($('eAmIn').value); $('eAmIn').value = ''; }      // typed but not added yet
     ED.hi = $('eHi').value.trim(); ED.guests = Math.max(0, Math.min(999, Math.floor(+$('eGuests').value || 0))); ED.beds = Math.max(0, Math.min(99, Math.floor(+$('eBeds').value || 0)));
     if (!ED.name) { msg('eMsg', 'Please enter the resort name.', 'err'); $('eName').focus(); return; }
+    ED.addr = $('eAddr').value.trim(); ED.map = $('eMap').value.trim();      // update 73
+    if (ED.map && !mapOk(ED.map)) { msg('eMsg', 'The map must be a Google Maps link or coordinates like 14.1913, 121.1626.', 'err'); $('eMap').focus(); return; }
+    var rr = rtGet(); if (rr.err) { msg('eMsg', rr.err, 'err'); return; } ED.rates = rr.list;
     busy('Saving the resort...');
     api('mkSaveResort', [TOKEN, ED]).then(function (r) {
       busy('');
@@ -762,13 +860,13 @@
    * Drag to move, pinch / wheel / slider / + - keys to zoom, ⟲ turns it. The circle is what is kept: a square 1080 px JPEG
    * (0.88) and a 640 px copy (0.8). The photo always covers the circle (no empty corners). */
   var Crop = (function () {
-    var st = $('crStage'), im = $('crImg'), zr = $('crZoom'), M = 10, OUT = 1080, SMALL = 640;
-    var S = { base: 1, z: 1, x: 0, y: 0, rot: 0 }, W = 0, url = '', done = null, P = {}, pinch = null;
+    var st = $('crStage'), im = $('crImg'), zr = $('crZoom'), M = 10, OUT = 1080, SMALL = 640, RATIO = 1;      // update 73: RATIO = height / width
+    var S = { base: 1, z: 1, x: 0, y: 0, rot: 0 }, W = 0, H = 0, url = '', done = null, P = {}, pinch = null;
     function dims() { var r = S.rot % 180; return { w: r ? im.naturalHeight : im.naturalWidth, h: r ? im.naturalWidth : im.naturalHeight }; }
-    function layout() { W = st.clientWidth; var d = dims(); S.base = (W - 2 * M) / Math.min(d.w, d.h); }
+    function layout() { W = st.clientWidth; H = st.clientHeight; var d = dims(); S.base = Math.max((W - 2 * M) / d.w, (H - 2 * M) / d.h); }
     function clamp() {
       var d = dims(), k = S.base * S.z;
-      S.x = Math.min(M, Math.max(W - M - d.w * k, S.x)); S.y = Math.min(M, Math.max(W - M - d.h * k, S.y));
+      S.x = Math.min(M, Math.max(W - M - d.w * k, S.x)); S.y = Math.min(M, Math.max(H - M - d.h * k, S.y));
     }
     function offs(k) { var w = im.naturalWidth * k, h = im.naturalHeight * k, r = S.rot; return { x: r === 90 ? h : r === 180 ? w : 0, y: r === 180 ? h : r === 270 ? w : 0 }; }
     function draw() {
@@ -776,10 +874,10 @@
       im.style.width = im.naturalWidth + 'px'; im.style.height = im.naturalHeight + 'px';
       im.style.transform = 'translate(' + (S.x + o.x) + 'px,' + (S.y + o.y) + 'px) rotate(' + S.rot + 'deg) scale(' + k + ')';
     }
-    function center() { var d = dims(), k = S.base * S.z; S.x = (W - d.w * k) / 2; S.y = (W - d.h * k) / 2; }
+    function center() { var d = dims(), k = S.base * S.z; S.x = (W - d.w * k) / 2; S.y = (H - d.h * k) / 2; }
     function init() { S.z = 1; zr.value = 1; layout(); center(); draw(); }
     function zoomTo(z, cx, cy) {
-      z = Math.max(1, Math.min(4, z)); if (cx == null) { cx = W / 2; cy = W / 2; }
+      z = Math.max(1, Math.min(4, z)); if (cx == null) { cx = W / 2; cy = H / 2; }
       var f = z / S.z; S.x = cx - (cx - S.x) * f; S.y = cy - (cy - S.y) * f; S.z = z; zr.value = z; draw();
     }
     function close(res) {
@@ -787,7 +885,10 @@
       if (url) { URL.revokeObjectURL(url); url = ''; }
       var d = done; done = null; if (d) d(res || null);
     }
-    function open(file) {
+    function open(file, opt) {
+      opt = opt || {}; RATIO = opt.ratio || 1; OUT = opt.out || 1080; SMALL = opt.small || 640;      // update 73
+      st.style.aspectRatio = String(1 / RATIO); st.classList.toggle('rect', !!opt.rect);
+      $('crT').textContent = opt.title || 'Position your photo';
       return new Promise(function (ok, no) {
         if (done) close(null);
         url = URL.createObjectURL(file);
@@ -802,14 +903,14 @@
     function result() {
       if (!W || W !== st.clientWidth) init();      // the first layout had not run yet (or the window changed size)
       if (W <= 2 * M) throw new Error('the photo window is not ready');
-      var c = document.createElement('canvas'); c.width = c.height = OUT;
+      var c = document.createElement('canvas'), OH = Math.round(OUT * RATIO); c.width = OUT; c.height = OH;
       var x = c.getContext('2d'), sc = OUT / (W - 2 * M), k = S.base * S.z, o = offs(k);
-      x.fillStyle = '#fff'; x.fillRect(0, 0, OUT, OUT); x.imageSmoothingQuality = 'high';
+      x.fillStyle = '#fff'; x.fillRect(0, 0, OUT, OH); x.imageSmoothingQuality = 'high';
       x.setTransform(sc, 0, 0, sc, (S.x - M) * sc, (S.y - M) * sc);
       x.translate(o.x, o.y); x.rotate(S.rot * Math.PI / 180); x.scale(k, k);
       x.drawImage(im, 0, 0);
-      var s = document.createElement('canvas'); s.width = s.height = SMALL;
-      var y = s.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, SMALL, SMALL);
+      var s = document.createElement('canvas'), SH = Math.round(SMALL * RATIO); s.width = SMALL; s.height = SH;
+      var y = s.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, SMALL, SH);
       return { full: c.toDataURL('image/jpeg', 0.88), thumb: s.toDataURL('image/jpeg', 0.8) };
     }
     zr.addEventListener('input', function () { zoomTo(+zr.value); });
