@@ -4422,7 +4422,34 @@
     $('btnExSave').disabled = false;
     $('exBg').style.display = 'flex';
   }
-  function closeExpenseForm() { $('exBg').style.display = 'none'; exEdit = null; $('ex_photos').innerHTML = ''; }
+  function closeExpenseForm() {
+    var my = exEdit;
+    if (my) {      // update 74: photos uploaded for this form but not saved with it go to the bin
+      var gone = (my.dropped || []).concat(my.saved ? [] : my.items.filter(function(it){ return it.fid; }).map(function(it){ return it.fid; }));
+      exDrop_(gone);
+    }
+    $('exBg').style.display = 'none'; exEdit = null; $('ex_photos').innerHTML = '';
+  }
+  /* Update 74 (server: Code update 61): each new photo is uploaded as soon as it is attached, so Save only writes the
+   * row. An older server (no uploadExpensePhoto) or a failed upload sends the picture with Save, as before. */
+  var EX_UP_OFF = false;
+  function exUp_(my, it) {
+    if (EX_UP_OFF || !(window.google && google.script) || !TOKEN) return;
+    it.up = 1;
+    google.script.run
+      .withSuccessHandler(function(r){
+        it.up = 0;
+        if (!(r && r.ok && r.id)) return;
+        it.fid = r.id;
+        if (exEdit !== my || my.items.indexOf(it) < 0) { if (!my.saved) exDrop_([r.id]); }      // removed or closed meanwhile
+      })
+      .withFailureHandler(function(e){ it.up = 0; if (/unknown|not (found|allowed)|is not a function/i.test(String((e && e.message) || e))) EX_UP_OFF = true; })
+      .uploadExpensePhoto(TOKEN, it.data);
+  }
+  function exDrop_(ids) {
+    if (!ids || !ids.length || !TOKEN || !(window.google && google.script)) return;
+    google.script.run.withFailureHandler(function(){}).dropExpensePhotos(TOKEN, ids);
+  }
   // shrink a chosen photo in the browser before it is sent (keeps uploads small and fast)
   function exShrink(file, cb) {
     var rd = new FileReader();
@@ -4454,7 +4481,7 @@
         got[i] = data;
         if (++done < files.length || exEdit !== my) return;
         var added = 0;
-        got.forEach(function(d){ if (d) { my.items.push({old: false, data: d}); added++; } });
+        got.forEach(function(d){ if (d) { var it = {old: false, data: d}; my.items.push(it); exUp_(my, it); added++; } });      // update 74: upload at once
         if (added < got.length) admMsg('exFormMsg', 'Some files could not be read as pictures and were skipped.', 'err');
         renderExPhotos();
       });
@@ -4464,7 +4491,7 @@
     if (!exEdit) return;
     var my = exEdit;
     var d = {id: my.id, resort: $('ex_resort').value, description: $('ex_desc').value.trim(), datePaid: $('ex_date').value,
-             amount: parseFloat($('ex_amt').value), paidTo: $('ex_to').value.trim(), type: exTypeVal(), keep: [], add: []};
+             amount: parseFloat($('ex_amt').value), paidTo: $('ex_to').value.trim(), type: exTypeVal(), keep: [], add: [], addIds: []};
     var msg = '';
     if (!d.resort) msg = 'Please choose the resort.';
     else if (!d.description) msg = 'Please enter the description or name of the expense, for example Electricity.';
@@ -4473,14 +4500,22 @@
     else if (!d.paidTo) msg = 'Please enter who the payment was made to.';
     else if (!d.type) msg = 'Please choose the expense type: Product or Service.';
     if (msg) { admMsg('exFormMsg', msg, 'err'); return; }
-    my.items.forEach(function(it){ if (it.old) d.keep.push(it.id); else d.add.push(it.data); });
-    var btn = $('btnExSave');
-    setBusy(btn, true, d.add.length ? 'Uploading...' : 'Saving...'); admMsg('exFormMsg', '');
-    RUN
+    var btn = $('btnExSave'), waited = 0;
+    admMsg('exFormMsg', '');
+    var go = function(){
+      if (exEdit !== my) return;
+      if (my.items.some(function(it){ return it.up; }) && waited < 90000) {      // update 74: photos still uploading
+        setBusy(btn, true, 'Uploading photos...'); waited += 250; setTimeout(go, 250); return;
+      }
+      my.items.forEach(function(it){ if (it.old) d.keep.push(it.id); else if (it.fid) d.addIds.push(it.fid); else d.add.push(it.data); });
+      setBusy(btn, true, d.add.length ? 'Uploading...' : 'Saving...');
+      send();
+    };
+    var send = function(){ RUN
       .withSuccessHandler(function(r){
         setBusy(btn, false);
-        if (!r.ok) { admMsg('exFormMsg', r.message, 'err'); return; }
-        closeExpenseForm();
+        if (!r.ok) { d.keep = []; d.add = []; d.addIds = []; admMsg('exFormMsg', r.message, 'err'); return; }
+        my.saved = true; closeExpenseForm();
         var verb = d.id ? 'updated' : 'added';
         loadExpenses(function(){
           var saved = exFind(r.id);
@@ -4488,8 +4523,9 @@
           else exMsg('Expense ' + verb + '.', 'ok');
         });
       })
-      .withFailureHandler(function(e){ setBusy(btn, false); if (authFail(e)) return; admMsg('exFormMsg', 'Could not save: ' + e.message, 'err'); })
-      .saveExpense(TOKEN, d);
+      .withFailureHandler(function(e){ setBusy(btn, false); d.keep = []; d.add = []; d.addIds = []; if (authFail(e)) return; admMsg('exFormMsg', 'Could not save: ' + e.message, 'err'); })
+      .saveExpense(TOKEN, d); };
+    go();
   }
 
   // ----- view photos / delete -----
@@ -5015,7 +5051,8 @@
   $('ex_photos').addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('[data-rm]') : null;
     if (!b || !exEdit) return;
-    exEdit.items.splice(parseInt(b.getAttribute('data-rm'), 10), 1);
+    var gone = exEdit.items.splice(parseInt(b.getAttribute('data-rm'), 10), 1)[0];
+    if (gone && gone.fid) (exEdit.dropped = exEdit.dropped || []).push(gone.fid);      // update 74: binned when the form closes
     admMsg('exFormMsg', ''); renderExPhotos();
   });
   $('btnExPhClose').addEventListener('click', function(){ $('exPhBg').style.display = 'none'; $('exPhBody').innerHTML = ''; });
