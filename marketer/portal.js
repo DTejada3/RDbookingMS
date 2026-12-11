@@ -22,7 +22,7 @@
   }
   function noKb() { var a = document.activeElement; if (isTxt(a)) a.blur(); }
   function phMax() { return (LIM && LIM.total) || 50; }
-  function phBatch() { return (LIM && LIM.batch) || 3; }
+  function phBatch() { return phMax(); }      // update 66: no batch limit any more; the picked photos queue up to the resort limit
   var SUGGEST = ['Dining Area', 'Living Room', 'Pool Area', 'Bedrooms', 'Kitchen', 'Bathrooms', 'Outdoor Area', 'Amenities'];
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
   try { TOKEN = sessionStorage.getItem('rd_mk_tok') || ''; KEY = localStorage.getItem('rd_mk_key') || ''; } catch (e) {}
@@ -1023,7 +1023,7 @@
   $('eAmIn').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); $('eAmAdd').onclick(); } });
   $('eAm').addEventListener('click', function (e) { var b = e.target.closest('[data-amx]'); if (b) { ED.amen.splice(+b.getAttribute('data-amx'), 1); DIRTY = true; amRender(); } });
   $('eAmSug').addEventListener('click', function (e) { var b = e.target.closest('[data-ams]'); if (b) amAdd(b.getAttribute('data-ams')); });
-  function edLogo() { $('eLogo').innerHTML = ED.logo ? img(ED.logo.t) : 'No logo'; fillImgs($('eLogo')); $('eLogoX').hidden = !ED.logo; }
+  function edLogo() { $('eLogo').innerHTML = ED.logo ? img(ED.logo.t) : 'No logo'; $('eLogo').classList.toggle('sq', ED.ls === 's'); fillImgs($('eLogo')); $('eLogoX').hidden = !ED.logo; }
   function lmSync() { Array.prototype.forEach.call($('eLm').querySelectorAll('[data-lm]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-lm') === ED.lm)); b.tabIndex = b.getAttribute('data-lm') === ED.lm ? 0 : -1; }); }
   $('eLm').addEventListener('click', function (e) { var b = e.target.closest('[data-lm]'); if (!b || !ED) return; ED.lm = b.getAttribute('data-lm'); DIRTY = true; lmSync(); });
   $('eLm').addEventListener('keydown', function (e) { var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (!d || !ED) return; e.preventDefault(); var L = ['b', 'a', 'd', 'n'], i = (L.indexOf(ED.lm) + d + 4) % 4; ED.lm = L[i]; DIRTY = true; lmSync(); $('eLm').querySelector('[data-lm="' + ED.lm + '"]').focus(); });
@@ -1071,7 +1071,7 @@
         (pi ? '' : ', cover') + '. Drag, or press the left and right arrows, to move it.">' + img(p.t) +
         '<span class="grip">' + GRIP + '</span><span class="num" aria-hidden="true">' + (pi + 1) + '</span>' +
         '<button class="tx" type="button" data-px="' + si + ':' + pi + '" aria-label="Remove photo ' + (pi + 1) + '">&times;</button></div>';
-    }).join('') + (s.p.length < phMax() ? '<label class="addph"><input type="file" accept="image/*" multiple data-pa="' + si + '">+ Add photos<small>Up to ' + Math.min(phBatch(), phMax() - s.p.length) + ' at a time \u00b7 ' + (phMax() - s.p.length) + ' left</small></label>'
+    }).join('') + (s.p.length < phMax() ? '<label class="addph"><input type="file" accept="image/*" multiple data-pa="' + si + '">+ Add photos<small>Pick as many as you like \u00b7 ' + (phMax() - s.p.length) + ' left</small></label>'
       : '<div class="addph off" aria-disabled="true">' + phMax() + ' / ' + phMax() + '<small>Limit reached. Remove a photo to add another.</small></div>');      // update 63
   }
   // redraws one section's photos; the others slide to their new places (FLIP)
@@ -1153,22 +1153,37 @@
   });
   $('eSecs').addEventListener('change', function (e) {
     var si = e.target.getAttribute('data-pa'); if (si === null) return;
-    var s = ED.sec[+si], files = Array.prototype.slice.call(e.target.files || []), left = phMax() - s.p.length, room = Math.min(phBatch(), left), note = '';
+    var s = ED.sec[+si], files = Array.prototype.slice.call(e.target.files || []), left = phMax() - s.p.length, room = left, note = '';      // update 66: all of them, up to the limit
     e.target.value = '';
     if (left <= 0) { msg('eMsg', 'This resort already has ' + phMax() + ' photos. Remove one to add another.', 'err'); return; }      // update 63
-    if (files.length > phBatch() && left >= phBatch()) note = 'You picked ' + files.length + ' photos. Only ' + phBatch() + ' can be added at a time, so the first ' + phBatch() + ' were added. Add the rest in the next batch.';
-    else if (files.length > room) note = 'Only ' + room + ' more photo' + (room === 1 ? '' : 's') + ' fit (' + phMax() + ' per resort). The other ' + (files.length - room) + ' were not added.';
-    uploadMany(files, room, function (p) { s.p.push(p); DIRTY = true; }).then(function (errs) { if (ED) edSecs(); msg('eMsg', errs.length ? errs.join(' ') : note, errs.length ? 'err' : note ? 'ok' : ''); });
+    if (files.length > room) note = 'Only ' + room + ' more photo' + (room === 1 ? '' : 's') + ' fit (' + phMax() + ' per resort). The other ' + (files.length - room) + ' were not added.';
+    var nUp = Math.min(files.length, room);
+    uploadMany(files, room, function (p) { s.p.push(p); DIRTY = true; }).then(function (errs) {
+      if (ED) edSecs();
+      var good = nUp - errs.length, head = good > 0 ? good + ' photo' + (good === 1 ? '' : 's') + ' added. Press Save resort to keep ' + (good === 1 ? 'it' : 'them') + '. ' : '';
+      msg('eMsg', errs.length ? head + errs.length + ' could not be added: ' + errs.join(' ') + (note ? ' ' + note : '') : head + note, errs.length ? 'err' : 'ok');
+    });
   });
   $('eChips').addEventListener('click', function (e) {
     var b = e.target.closest('[data-add]'); if (!b || ED.sec.length >= LIM.sections) return;
     ED.sec.push({ n: b.getAttribute('data-add') || 'Photos', p: [] }); DIRTY = true; edSecs();
     var ins = $('eSecs').querySelectorAll('input[data-sn]'), last = ins[ins.length - 1]; if (last) fx(last, !b.getAttribute('data-add'));
   });
+  /* update 66: the logo is framed first (zoom out to fit a wide logo, circle or square, a background colour) and
+   * uploads as a 512 px square (PNG when the background is clear, else JPEG) with a 384 px copy. */
   $('eLogoIn').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
-    busy('Uploading the logo...');
-    upload(f).then(function (p) { busy(''); if (!ED) return; ED.logo = p; DIRTY = true; edLogo(); }, function (e) { busy(''); msg('eMsg', e.message, 'err'); });
+    msg('eMsg', '');
+    Crop.open(f, { logo: true, out: 512, small: 384, shape: ED && ED.ls === 's' ? 's' : 'c', title: 'Position your resort logo' }).then(function (c) {
+      if (!c || !ED) return;
+      busy('Uploading the logo...');
+      return api('mkUpload', [TOKEN, c.full, c.thumb]).then(function (r) {
+        busy(''); if (!r.ok) throw new Error(r.message);
+        PICS[r.t] = c.thumb; PICS[r.f] = c.full;
+        if (!ED) return;
+        ED.logo = { f: r.f, t: r.t }; ED.ls = c.shape === 's' ? 's' : ''; DIRTY = true; edLogo(); msg('eMsg', 'Logo ready. Press Save resort to keep it.', 'ok');
+      });
+    }).catch(function (e) { busy(''); msg('eMsg', e.message, 'err'); });
   });
   $('eLogoX').onclick = function () { ED.logo = null; DIRTY = true; edLogo(); };
   $('edX').onclick = function () { edClose(false); }; $('edCancel').onclick = function () { edClose(false); };
@@ -1206,11 +1221,16 @@
   var Crop = (function () {
     var st = $('crStage'), im = $('crImg'), zr = $('crZoom'), M = 10, OUT = 1080, SMALL = 640, RATIO = 1;      // update 73: RATIO = height / width
     var S = { base: 1, z: 1, x: 0, y: 0, rot: 0 }, W = 0, H = 0, url = '', done = null, P = {}, pinch = null;
+    var LOGO = false, MINZ = 1, SHAPE = 'c', BG = '#ffffff';      // update 66: logo mode (zoom below 1x, frame shape, background)
     function dims() { var r = S.rot % 180; return { w: r ? im.naturalHeight : im.naturalWidth, h: r ? im.naturalWidth : im.naturalHeight }; }
     function layout() { W = st.clientWidth; H = st.clientHeight; var d = dims(); S.base = Math.max((W - 2 * M) / d.w, (H - 2 * M) / d.h); }
-    function clamp() {
-      var d = dims(), k = S.base * S.z;
-      S.x = Math.min(M, Math.max(W - M - d.w * k, S.x)); S.y = Math.min(M, Math.max(H - M - d.h * k, S.y));
+    function clamp() {      // update 66: a picture smaller than the frame (zoomed out) stays inside it
+      var d = dims(), k = S.base * S.z, ex = W - M - d.w * k, ey = H - M - d.h * k;
+      S.x = Math.min(Math.max(M, ex), Math.max(Math.min(M, ex), S.x)); S.y = Math.min(Math.max(M, ey), Math.max(Math.min(M, ey), S.y));
+    }
+    function fitZ() {      // the whole picture inside the frame (inside the circle for a round logo)
+      var d = dims(), fw = W - 2 * M, fh = H - 2 * M;
+      return (LOGO && SHAPE === 'c' ? fw / Math.hypot(d.w, d.h) : Math.min(fw / d.w, fh / d.h)) / S.base;
     }
     function offs(k) { var w = im.naturalWidth * k, h = im.naturalHeight * k, r = S.rot; return { x: r === 90 ? h : r === 180 ? w : 0, y: r === 180 ? h : r === 270 ? w : 0 }; }
     function draw() {
@@ -1219,9 +1239,14 @@
       im.style.transform = 'translate(' + (S.x + o.x) + 'px,' + (S.y + o.y) + 'px) rotate(' + S.rot + 'deg) scale(' + k + ')';
     }
     function center() { var d = dims(), k = S.base * S.z; S.x = (W - d.w * k) / 2; S.y = (H - d.h * k) / 2; }
-    function init() { S.z = 1; zr.value = 1; layout(); center(); draw(); }
+    function init() {
+      layout();
+      if (LOGO) { var fz = fitZ(); MINZ = Math.max(0.1, Math.min(0.4, fz)); zr.min = MINZ.toFixed(2); S.z = Math.max(MINZ, Math.min(1, fz)); }      // a logo starts whole
+      else { MINZ = 1; zr.min = '1'; S.z = 1; }
+      zr.value = S.z; center(); draw();
+    }
     function zoomTo(z, cx, cy) {
-      z = Math.max(1, Math.min(4, z)); if (cx == null) { cx = W / 2; cy = H / 2; }
+      z = Math.max(MINZ, Math.min(4, z)); if (cx == null) { cx = W / 2; cy = H / 2; }
       var f = z / S.z; S.x = cx - (cx - S.x) * f; S.y = cy - (cy - S.y) * f; S.z = z; zr.value = z; draw();
     }
     function close(res) {
@@ -1231,7 +1256,9 @@
     }
     function open(file, opt) {
       opt = opt || {}; RATIO = opt.ratio || 1; OUT = opt.out || 1080; SMALL = opt.small || 640;      // update 73
-      st.style.aspectRatio = String(1 / RATIO); st.classList.toggle('rect', !!opt.rect);
+      LOGO = !!opt.logo; SHAPE = opt.shape === 's' ? 's' : 'c'; if (!LOGO) BG = '#ffffff';      // update 66
+      $('crLogo').hidden = !LOGO; $('crFit').hidden = !LOGO; $('crUse').textContent = LOGO ? 'Use logo' : 'Use photo';
+      st.style.aspectRatio = String(1 / RATIO); st.classList.toggle('rect', !!opt.rect || (LOGO && SHAPE === 's')); logoUi();
       $('crT').textContent = opt.title || 'Position your photo';
       return new Promise(function (ok, no) {
         if (done) close(null);
@@ -1248,14 +1275,15 @@
       if (!W || W !== st.clientWidth) init();      // the first layout had not run yet (or the window changed size)
       if (W <= 2 * M) throw new Error('the photo window is not ready');
       var c = document.createElement('canvas'), OH = Math.round(OUT * RATIO); c.width = OUT; c.height = OH;
-      var x = c.getContext('2d'), sc = OUT / (W - 2 * M), k = S.base * S.z, o = offs(k);
-      x.fillStyle = '#fff'; x.fillRect(0, 0, OUT, OH); x.imageSmoothingQuality = 'high';
+      var x = c.getContext('2d'), sc = OUT / (W - 2 * M), k = S.base * S.z, o = offs(k), clear = LOGO && BG === 'clear';
+      if (!clear) { x.fillStyle = LOGO ? BG : '#fff'; x.fillRect(0, 0, OUT, OH); } x.imageSmoothingQuality = 'high';      // update 66: the logo background
       x.setTransform(sc, 0, 0, sc, (S.x - M) * sc, (S.y - M) * sc);
       x.translate(o.x, o.y); x.rotate(S.rot * Math.PI / 180); x.scale(k, k);
       x.drawImage(im, 0, 0);
       var s = document.createElement('canvas'), SH = Math.round(SMALL * RATIO); s.width = SMALL; s.height = SH;
       var y = s.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, SMALL, SH);
-      return { full: c.toDataURL('image/jpeg', 0.88), thumb: s.toDataURL('image/jpeg', 0.8) };
+      if (clear) return { full: c.toDataURL('image/png'), thumb: s.toDataURL('image/png'), shape: SHAPE };
+      return { full: c.toDataURL('image/jpeg', LOGO ? 0.92 : 0.88), thumb: s.toDataURL('image/jpeg', LOGO ? 0.88 : 0.8), shape: SHAPE };
     }
     zr.addEventListener('input', function () { zoomTo(+zr.value); });
     st.addEventListener('pointerdown', function (e) { st.setPointerCapture(e.pointerId); P[e.pointerId] = { x: e.clientX, y: e.clientY }; st.classList.add('moving'); pinch = null; });
@@ -1282,6 +1310,19 @@
     });
     window.addEventListener('resize', function () { if (!$('crBg').hidden) init(); });
     $('crRot').onclick = function () { S.rot = (S.rot + 270) % 360; init(); };
+    /* update 66: logo tools */
+    function logoUi() {
+      st.classList.toggle('logo', LOGO); st.classList.toggle('clear', LOGO && BG === 'clear');
+      st.style.background = LOGO && BG !== 'clear' ? BG : '';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-crsh]'), function (b) { var on = b.getAttribute('data-crsh') === SHAPE; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-crbg]'), function (b) { var on = b.getAttribute('data-crbg') === BG; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    }
+    $('crLogo').addEventListener('click', function (e) {
+      var sh = e.target.closest('[data-crsh]'), bg = e.target.closest('[data-crbg]');
+      if (sh) { SHAPE = sh.getAttribute('data-crsh'); st.classList.toggle('rect', SHAPE === 's'); var fz = fitZ(); if (fz < MINZ) { MINZ = Math.max(0.1, fz); zr.min = MINZ.toFixed(2); } logoUi(); }
+      if (bg) { BG = bg.getAttribute('data-crbg'); logoUi(); }
+    });
+    $('crFit').onclick = function () { if (!W) init(); var z = fitZ(); MINZ = Math.max(0.1, Math.min(MINZ, z)); zr.min = MINZ.toFixed(2); S.z = Math.max(MINZ, Math.min(4, z)); zr.value = S.z; center(); draw(); };
     $('crReset').onclick = function () { S.rot = 0; init(); };
     $('crNo').onclick = function () { close(null); };
     $('crBg').addEventListener('click', function (e) { if (e.target === this) close(null); });

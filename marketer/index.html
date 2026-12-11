@@ -224,6 +224,19 @@
   .cr-grid { position:absolute; inset:10px; border-radius:50%; pointer-events:none; opacity:0; transition:opacity .2s;
     background:linear-gradient(#fff6,#fff6) 33.3% 0/1px 100% no-repeat, linear-gradient(#fff6,#fff6) 66.6% 0/1px 100% no-repeat, linear-gradient(#fff6,#fff6) 0 33.3%/100% 1px no-repeat, linear-gradient(#fff6,#fff6) 0 66.6%/100% 1px no-repeat; }
   .cr-stage.moving .cr-grid { opacity:1; }
+  /* update 66: resort logo tools in the crop window */
+  .cr-logo { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 2px; }
+  .cr-logo[hidden] { display:none; }
+  .cr-seg { display:inline-flex; border:1.5px solid var(--line); border-radius:12px; overflow:hidden; }
+  .cr-seg button { border:0; background:var(--card); color:var(--ink); padding:8px 12px; min-height:40px; font:700 13px inherit; font-family:inherit; cursor:pointer; }
+  .cr-seg button.on { background:var(--p); color:#fff; }
+  .cr-bgs { display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--muted); }
+  .cr-bgs button { width:30px; height:30px; border-radius:50%; border:2px solid var(--line); cursor:pointer; padding:0; }
+  .cr-bgs button.on { border-color:var(--p); box-shadow:0 0 0 2px var(--p); }
+  .cr-bgs .chk, .cr-stage.clear { background:repeating-conic-gradient(#CBD5E1 0 25%, #fff 0 50%) 50% / 14px 14px; }
+  .cr-stage.logo .cr-mask { background:radial-gradient(circle at 50% 50%, transparent 0 calc(50% - 10px), rgba(15,23,42,.45) calc(50% - 9px)); }
+  .cr-stage.logo.rect .cr-mask { background:none; box-shadow:inset 0 0 0 10px rgba(15,23,42,.45); }
+  .elogo.sq, .elogo.sq img { border-radius:14px !important; }
   .cr-z { display:flex; align-items:center; gap:10px; margin:12px 0 4px; } .cr-z span { font-size:20px; color:var(--muted); width:20px; text-align:center; }
   .cr-z input { flex:1; accent-color:var(--p); height:30px; }
   .cr-acts { display:grid; grid-template-columns:48px 1fr 1fr 1.4fr; gap:8px; margin-top:10px; } .cr-acts .btn { padding:8px 10px; }
@@ -600,6 +613,9 @@
   <h3 id="crT">Position your photo</h3><p class="hint" style="margin:0">Drag to move · pinch, scroll or use the slider to zoom</p>
   <div class="cr-stage" id="crStage" tabindex="0" aria-label="Photo. Arrow keys move it, plus and minus zoom."><img id="crImg" alt=""><div class="cr-grid"></div><div class="cr-mask"></div><div class="cr-ring"></div></div>
   <div class="cr-z"><span aria-hidden="true">−</span><input type="range" id="crZoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><span aria-hidden="true">+</span></div>
+  <div class="cr-logo" id="crLogo" hidden><div class="cr-seg" role="radiogroup" aria-label="Logo frame"><button type="button" role="radio" data-crsh="c">&#9679; Circle</button><button type="button" role="radio" data-crsh="s">&#9632; Square</button></div>
+    <div class="cr-bgs" role="radiogroup" aria-label="Background around the logo"><span>Background</span><button type="button" role="radio" data-crbg="#ffffff" aria-label="White" style="background:#fff"></button><button type="button" role="radio" data-crbg="#0F172A" aria-label="Dark" style="background:#0F172A"></button><button type="button" role="radio" data-crbg="#0F766E" aria-label="Teal" style="background:#0F766E"></button><button type="button" role="radio" data-crbg="clear" aria-label="Clear (no background)" class="chk"></button></div>
+    <button class="btn sm" type="button" id="crFit" hidden>Fit whole logo</button></div>
   <div class="cr-acts"><button class="btn" type="button" id="crRot" aria-label="Turn the photo" title="Turn">&#10226;</button><button class="btn" type="button" id="crReset">Reset</button><button class="btn" type="button" id="crNo">Cancel</button><button class="btn pri" type="button" id="crUse">Use photo</button></div>
 </div></div>
 <!-- 2026-12-11: turn on biometric login -->
@@ -628,6 +644,6 @@
 <div class="ex-bg" id="exBg" hidden role="dialog" aria-modal="true" aria-labelledby="exT"><div class="ex-card"><div class="ex-ic" aria-hidden="true">&#127965;&#65039;</div><h2 id="exT">Exit RD Marketer?</h2><p>Are you sure you want to leave the app?</p><div class="ex-btns"><button class="btn ex-cancel" type="button" id="exNo">Cancel</button><button class="btn ex-go" type="button" id="exGo">Exit</button></div></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="/marketer/portal.js?v=e00b7a67d7"></script>
+<script src="/marketer/portal.js?v=a489260074"></script>
 </body>
 </html>

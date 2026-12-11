@@ -419,3 +419,32 @@ html.dark .mk-rtag { background:#78350F; color:#FDE68A; }
 /* 2026-12-11 (Code 64): the Photo Gallery comes right after the resort header, then Things to Know and Amenities */
 .mk-photos.mk-ph1 { margin:0 0 24px; }
 .mk-two.mk-two2 { margin:0 0 26px; }
+
+/* update 66: resort rating, guest photos, sliding photo viewer, square logos */
+.mk-rlogo.sq, .mk-rlogo.sq img { border-radius:18px; }
+.mk-rsum { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+.mk-rsum[hidden] { display:none; }
+.mk-rchip { display:inline-flex; align-items:center; gap:4px; min-height:34px; padding:5px 12px; border-radius:999px; border:1px solid #FDE68A; background:#FFFBEB; color:#92400E; font:700 13px inherit; font-family:inherit; cursor:pointer; }
+.mk-rchip b { font-weight:800; } .mk-rchip span { font-weight:600; } .mk-rchip.none { cursor:default; color:#64748B; border-color:var(--line); background:var(--bg); }
+html.dark .mk-rchip { background:#422006; border-color:#78350F; color:#FDE68A; } html.dark .mk-rchip.none { background:transparent; color:#94A3B8; border-color:#334155; }
+.mk-rrbtn { min-height:34px; padding:5px 14px; border-radius:999px; border:0; background:var(--p); color:#fff; font:800 13px inherit; font-family:inherit; cursor:pointer; }
+html.dark .mk-rrbtn { color:#042F2E; }
+.mk-rrbtn:focus-visible, .mk-rchip:focus-visible, .mk-rvph:focus-visible { outline:3px solid #99F6E4; outline-offset:2px; }
+.mk-rrv { margin-top:22px; }
+.mk-rvph { display:block; margin-top:10px; padding:0; border:0; background:none; border-radius:12px; overflow:hidden; width:132px; height:100px; cursor:zoom-in; }
+.mk-rvph img { width:100%; height:100%; object-fit:cover; display:block; }
+.mk-rph-add { display:flex; align-items:center; gap:12px; border:1.5px dashed var(--line); border-radius:14px; padding:12px 14px; cursor:pointer; background:var(--bg); }
+.mk-rph-add > span:first-of-type { font-size:24px; } .mk-rph-add b { display:block; font-size:14.5px; } .mk-rph-add small { color:var(--muted); font-size:12.5px; }
+.mk-rph-add:hover { border-color:var(--p); }
+.mk-rph-on { display:flex; align-items:center; gap:12px; border:1px solid var(--line); border-radius:14px; padding:10px; background:var(--bg); }
+.mk-rph-on img { width:92px; height:70px; object-fit:cover; border-radius:10px; flex:0 0 auto; }
+.mk-rph-on b { display:block; font-size:14px; margin-bottom:6px; }
+.mk-rph-on button, .mk-rph-ch { display:inline-flex; align-items:center; min-height:36px; padding:6px 12px; margin-right:6px; border-radius:10px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); font:700 13px inherit; font-family:inherit; cursor:pointer; }
+.mk-rph-on button { color:#B91C1C; border-color:#FECACA; } html.dark .mk-rph-on button { color:#FCA5A5; border-color:#7F1D1D; }
+.mk-rph-no { margin:0; font-size:13px; color:#B91C1C; }
+.mk-lb-track { position:absolute; inset:0; display:flex; transform:translateX(-100%); will-change:transform; }
+.mk-lb-track.anim { transition:transform .34s cubic-bezier(.22,.8,.24,1); }
+.mk-lb-sl { flex:0 0 100%; width:100%; height:100%; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.mk-lb-sl img { max-width:100%; max-height:100%; }
+@media (max-width:767px) { .mk-pgrid { scroll-behavior:smooth; } }
+@media (prefers-reduced-motion: reduce) { .mk-lb-track.anim { transition:none; } .mk-pgrid { scroll-behavior:auto; } }

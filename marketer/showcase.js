@@ -330,13 +330,14 @@
       (am.length || r.hi ? '<section class="mk-card2"><h3>Amenities &amp; Features</h3><ul class="mk-amen">' + (r.hi && am.map(function (x) { return x.toLowerCase(); }).indexOf(String(r.hi).toLowerCase()) < 0 ? [r.hi] : []).concat(am)
         .map(function (x) { return '<li>' + ICON.check + esc(x) + '</li>'; }).join('') + '</ul></section>' : '');
     return '<a class="mk-back" href="#" data-back><span aria-hidden="true">&larr;</span> Back to All Resorts</a>' +
-      '<div class="mk-rcard"><span class="mk-rlogo">' + (r.logo ? imgTag(r.logo, '') : f ? imgTag(f[0], '') : esc(initials(r.name))) + '</span>' +
-        '<div class="mk-rtext"><h2>' + esc(r.name) + '</h2>' + (r.hi ? '<span class="mk-rtag">\u2605 ' + esc(r.hi) + '</span>' : '') + (meta.length ? '<p class="mk-meta">' + meta.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>' : '') + addrHtml(r) + '</div>' +
+      '<div class="mk-rcard"><span class="mk-rlogo' + (r.ls === 's' ? ' sq' : '') + '">' + (r.logo ? imgTag(r.logo, '') : f ? imgTag(f[0], '') : esc(initials(r.name))) + '</span>' +
+        '<div class="mk-rtext"><h2>' + esc(r.name) + '</h2>' + (r.hi ? '<span class="mk-rtag">\u2605 ' + esc(r.hi) + '</span>' : '') + (meta.length ? '<p class="mk-meta">' + meta.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>' : '') + addrHtml(r) + '<div class="mk-rsum" id="mkRsum" hidden></div></div>' +      // update 66: rating + Rate This Resort
         '<div class="mk-rbtns">' + (rates(r).length ? '<button class="mk-seer" type="button" data-rates>' + ICON.tag + 'See Rates</button>' : '') +
         (hasContact() ? '<button class="mk-inq" type="button" data-inq>Inquire About This Resort <b aria-hidden="true">&rarr;</b></button>' : '') + '</div></div>' +
       (PH.length ? '<div class="mk-photos mk-ph1"><div class="mk-ph-head"><h3>Photo Gallery</h3><span>' + plural(PH.length, 'photo') + '</span></div>' +      // update 63: 5 x 6 grid
         pagesHtml(PH) + '</div>' : '<div class="mk-empty">Photos are coming soon.</div>') +
       (cards ? '<div class="mk-two mk-two2' + (tips.length && (am.length || r.hi) ? '' : ' one') + '">' + cards + '</div>' : '') +
+      '<section class="mk-revs mk-rrv" id="mkRrv" aria-label="Guest reviews of this resort" hidden></section>' +      // update 66
       (hasContact() ? '<div class="mk-ask" id="mkAsk"><div><b>Interested in ' + esc(r.name) + '?</b><span>Message ' + esc(D.name) + ' for rates and details.</span></div><nav class="mk-ct">' + contacts(D.contacts || {}, r.name) + '</nav></div>' : '');
   }
   /* ---------- update 73: resort address with Maps, and rates ---------- */
@@ -446,6 +447,7 @@
     if (r) { eager(main); pagesWire(main); } else { list(); rvSection(); }
     window.scrollTo(0, r ? 0 : (was ? LIST_Y : 0));
     CUR = r || null;
+    if (r) rrShow(r);      // update 66: after CUR is set
     if (r && r !== was) { LD.show('Opening ' + r.name + '...', 'Getting the photos ready'); LD.until(main, 4); }      // 2026-12-11
   }
   function dots(tr) {
@@ -480,6 +482,10 @@
     if (t.closest('[data-rates]')) { seeRates(); return; }      // update 73
     var pk = t.closest('[data-pick]'); if (pk) { pick(pk.getAttribute('data-pick'), pk.getAttribute('data-r')); return; }
     if (t.closest('[data-rate]')) { rvStart('rate'); return; }      // update 56
+    if (t.closest('[data-rrate]')) { if (CUR) rvStart('rrate'); return; }      // update 66: resort reviews
+    if (t.closest('[data-rrall]')) { RR_ALL = true; rrPaint(); return; }
+    if (t.closest('[data-rrevs]')) { var rs = document.getElementById('mkRrv'); if (rs && !rs.hidden) rs.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    var rph = t.closest('[data-rph]'); if (rph && CUR) { var PL = rrPhotos(); if (PL.length) lbOpen({ n: CUR.name, p: PL }, Math.min(PL.length - 1, +rph.getAttribute('data-rph'))); return; }
     if (t.closest('[data-report]')) { rvStart('report'); return; }
     if (t.closest('[data-rvall]')) { RV_ALL = true; rvSection(); return; }
     if (t.closest('[data-revs]')) { var go = function () { var el = document.getElementById('mkRevs'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; if (CUR) { location.hash = ''; setTimeout(go, 60); } else go(); return; }
@@ -492,45 +498,73 @@
     var gp = t.closest('[data-gi]'); if (gp && CUR) lbOpen({ n: CUR.name, p: allPhotos(CUR) }, +gp.getAttribute('data-gi'));      // update 63
   });
   root.addEventListener('input', function (e) { if (e.target && e.target.id === 'mkQ') { Q = e.target.value.trim(); list(); } });
-  window.addEventListener('hashchange', function () { if (D) { lbClose(); shClose(); rvClose(); route(); } });
+  window.addEventListener('hashchange', function () { if (D) { lbClose(true); shClose(); rvClose(); route(); } });      // update 66: true = no history step back
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && LB.hidden) { shClose(); rvClose(); } });
 
   /* ---------- full-screen photo with pinch-to-zoom ---------- */
   var LB = document.createElement('div'), SEC = null, IDX = 0, Z = { s: 1, x: 0, y: 0 };
   LB.className = 'mk-lb'; LB.hidden = true; LB.setAttribute('role', 'dialog'); LB.setAttribute('aria-modal', 'true'); LB.setAttribute('aria-label', 'Photo');
   LB.innerHTML = '<div class="mk-lb-top"><span id="mkLbN"></span><div class="mk-lb-strip" id="mkLbStr" aria-label="Previous and next photos"></div><button type="button" id="mkLbX" aria-label="Close">&times;</button></div>' +
-    '<div class="mk-lb-stage" id="mkLbS"><img id="mkLbI" alt=""><button class="mk-lb-nav l" type="button" id="mkLbP" aria-label="Previous photo">&lsaquo;</button><button class="mk-lb-nav r" type="button" id="mkLbNx" aria-label="Next photo">&rsaquo;</button></div>' +
+    '<div class="mk-lb-stage" id="mkLbS"><div class="mk-lb-track" id="mkLbTr"><div class="mk-lb-sl"><img id="mkLbI0" alt=""></div><div class="mk-lb-sl"><img id="mkLbI" alt=""></div><div class="mk-lb-sl"><img id="mkLbI2" alt=""></div></div><button class="mk-lb-nav l" type="button" id="mkLbP" aria-label="Previous photo">&lsaquo;</button><button class="mk-lb-nav r" type="button" id="mkLbNx" aria-label="Next photo">&rsaquo;</button></div>' +
     '<div class="mk-lb-cap">Swipe or use \u2039 \u203a \u00b7 pinch or double-tap to zoom</div><div class="mk-lb-wrap" id="mkLbW" aria-live="polite"></div>';
   document.body.appendChild(LB);
   var $ = function (id) { return document.getElementById(id); }, IMG = $('mkLbI'), STAGE = $('mkLbS');
+  /* update 66: the photo slides left and right (and follows the finger); the photos either side wait in the track */
+  var TR = $('mkLbTr'), IMG0 = $('mkLbI0'), IMG2 = $('mkLbI2'), SLIDING = false, LB_PUSHED = false;
+  var CALM = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function trSet(px, anim) { TR.classList.toggle('anim', !!anim); TR.style.transform = 'translateX(calc(-100% + ' + Math.round(px) + 'px))'; }
+  function sideFill(im, j) {
+    if (!SEC || SEC.p.length < 2) { im.removeAttribute('data-k'); im.src = BLANK; return; }
+    var p = SEC.p[j]; im.setAttribute('data-k', p[0]); im.src = PICS[p[1]] || PICS[p[0]] || BLANK;
+    if (!PICS[p[0]] && !PICS[p[1]]) want(p[0], function (d) { if (im.getAttribute('data-k') === p[0] && im.src === BLANK) im.src = d; });
+  }
   function apply() { IMG.style.transform = 'translate(' + Z.x + 'px,' + Z.y + 'px) scale(' + Z.s + ')'; }
   function reset() { Z = { s: 1, x: 0, y: 0 }; IMG.style.transformOrigin = '50% 50%'; IMG.style.transform = ''; }
   function lbShow() {
     var p = SEC.p[IDX]; reset();
-    IMG.src = PICS[p[0]] || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    IMG.src = PICS[p[1]] || PICS[p[0]] || BLANK;      // update 66: the sharp copy when it is already here
     want(p[0], function (d) { if (SEC && SEC.p[IDX] === p && !PICS[p[1]]) IMG.src = d; });
     want(p[1], function (d) { if (SEC && SEC.p[IDX] === p) IMG.src = d; });
     var L = SEC.p.length, pi = (IDX - 1 + L) % L, ni = (IDX + 1) % L;
     want(SEC.p[ni][1], function () {});
     $('mkLbP').hidden = $('mkLbNx').hidden = L < 2;      // update 63: it loops, so both stay
     $('mkLbN').textContent = (IDX + 1) + ' / ' + L;
+    sideFill(IMG0, pi); sideFill(IMG2, ni); trSet(0, false);      // update 66
     var st = $('mkLbStr');
     st.innerHTML = L < 2 ? '' : [[pi, 'p', 'Previous photo, '], [IDX, 'c', 'This photo, '], [ni, 'n', 'Next photo, ']].map(function (x) {
       return '<button type="button" class="' + x[1] + '"' + (x[1] === 'c' ? ' aria-current="true"' : ' data-lj="' + x[0] + '"') + ' aria-label="' + x[2] + (x[0] + 1) + ' of ' + L + '"><img alt="" src="' + (PICS[SEC.p[x[0]][0]] || BLANK) + '" data-sid="' + esc(SEC.p[x[0]][0]) + '"></button>';
     }).join('');
     Array.prototype.forEach.call(st.querySelectorAll('img[data-sid]'), function (im) { var id = im.getAttribute('data-sid'); if (!PICS[id]) want(id, function (d) { im.src = d; }); });
   }
-  function lbOpen(sec, i) { noKb(); SEC = sec; IDX = i; LB.hidden = false; document.body.style.overflow = 'hidden'; lbShow(); $('mkLbX').focus(); }
-  function lbClose() { if (LB.hidden) return; LB.hidden = true; document.body.style.overflow = ''; SEC = null; }
+  /* update 66: opening the viewer adds a history step, so the phone's Back button closes only the viewer
+   * (the resort page stays); a second Back goes to the list. Closing with the close button, Escape or a swipe down takes the step back. */
+  function lbOpen(sec, i) {
+    noKb(); SEC = sec; IDX = i; SLIDING = false; LB.hidden = false; document.body.style.overflow = 'hidden'; lbShow(); $('mkLbX').focus();
+    if (!LB_PUSHED) { try { history.pushState({ mkLb: 1 }, '', location.href); LB_PUSHED = true; } catch (e) {} }
+  }
+  function lbClose(noHist) {
+    if (LB.hidden) return;
+    LB.hidden = true; document.body.style.overflow = ''; SEC = null; SLIDING = false;
+    if (LB_PUSHED) { LB_PUSHED = false; if (noHist !== true) { try { history.back(); } catch (e) {} } }
+  }
+  window.addEventListener('popstate', function () { if (!LB.hidden) lbClose(true); else LB_PUSHED = false; });
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', wrapT = 0;
-  function go(d) {      // update 63: past the last photo is the first one, before the first is the last
-    if (!SEC || SEC.p.length < 2) return;
+  function step(d) {      // update 63: past the last photo is the first one, before the first is the last
     var L = SEC.p.length, j = IDX + d, note = j >= L ? 'Back to the first photo' : j < 0 ? 'Jumped to the last photo' : '';
     IDX = (j % L + L) % L; lbShow();
     var w = $('mkLbW'); if (note) { w.textContent = note; w.classList.add('on'); clearTimeout(wrapT); wrapT = setTimeout(function () { w.classList.remove('on'); }, 1400); }
   }
+  function go(d) {      // update 66: slides to the next photo, then the track is filled again around it
+    if (!SEC || SEC.p.length < 2 || SLIDING) return;
+    if (Z.s > 1) reset();
+    if (CALM) { step(d); return; }
+    SLIDING = true;
+    var done = false, fin = function () { if (done) return; done = true; TR.removeEventListener('transitionend', fin); if (SEC) step(d); SLIDING = false; };
+    TR.addEventListener('transitionend', fin); setTimeout(fin, 460);
+    trSet(-d * STAGE.clientWidth, true);
+  }
   $('mkLbStr').addEventListener('click', function (e) { var b = e.target.closest('[data-lj]'); if (!b || !SEC) return; var j = +b.getAttribute('data-lj'); go(j === (IDX + 1) % SEC.p.length ? 1 : -1); });
-  $('mkLbX').onclick = lbClose; $('mkLbP').onclick = function () { go(-1); }; $('mkLbNx').onclick = function () { go(1); };
+  $('mkLbX').onclick = function () { lbClose(); }; $('mkLbP').onclick = function () { go(-1); }; $('mkLbNx').onclick = function () { go(1); };
   document.addEventListener('keydown', function (e) {
     if (LB.hidden) return;
     if (e.key === 'Escape') lbClose(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
@@ -552,7 +586,7 @@
     STAGE.setPointerCapture(e.pointerId); PT[e.pointerId] = { x: e.clientX, y: e.clientY };
     var p = pts();
     if (p.length === 1) {
-      start = { x: e.clientX, y: e.clientY, zx: Z.x, zy: Z.y, t: Date.now() };
+      start = { x: e.clientX, y: e.clientY, zx: Z.x, zy: Z.y, t: Date.now(), ax: '' };
       if (Date.now() - lastTap < 300) { zoomAt(Z.s > 1 ? 1 : 2.5, e.clientX, e.clientY); lastTap = 0; start = null; }
       else lastTap = Date.now();
     } else if (p.length === 2) start = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), s: Z.s };
@@ -564,17 +598,22 @@
     if (p.length === 2 && start.d) { var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); zoomAt(start.s * d / start.d, (p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2); }
     else if (p.length === 1 && start.x !== undefined) {
       if (Z.s > 1) { Z.x = start.zx + e.clientX - start.x; Z.y = start.zy + e.clientY - start.y; apply(); }
-      else { IMG.style.transform = 'translate(' + (e.clientX - start.x) + 'px,' + Math.max(0, e.clientY - start.y) * .6 + 'px)'; }
+      else if (!SLIDING) {      // update 66: lock to one direction after a few pixels
+        var mx = e.clientX - start.x, my = e.clientY - start.y;
+        if (!start.ax && Math.abs(mx) + Math.abs(my) > 8) start.ax = Math.abs(mx) >= Math.abs(my) ? 'x' : 'y';
+        if (start.ax === 'x') trSet(SEC && SEC.p.length > 1 ? mx : mx * .3, false);
+        else if (start.ax === 'y') IMG.style.transform = 'translate(0px,' + Math.max(0, my) * .6 + 'px)';
+      }
     }
   });
   function up(e) {
     if (!PT[e.pointerId]) return;
     var was = start; delete PT[e.pointerId];
     if (pts().length === 0 && was && was.x !== undefined && Z.s === 1) {
-      var dx = e.clientX - was.x, dy = e.clientY - was.y;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
-      else if (dy > 110 && Math.abs(dy) > Math.abs(dx)) lbClose();
-      else reset();
+      var dx = e.clientX - was.x, dy = e.clientY - was.y, fast = Math.abs(dx) > 24 && Math.abs(dx) / Math.max(1, Date.now() - (was.t || 0)) > .45;
+      if (was.ax === 'x' && SEC && SEC.p.length > 1 && (Math.abs(dx) > STAGE.clientWidth * .18 || Math.abs(dx) > 70 || fast)) go(dx < 0 ? 1 : -1);
+      else if (was.ax === 'y' && dy > 110) lbClose();
+      else { reset(); if (!SLIDING) trSet(0, !CALM); }
     }
     if (pts().length === 1) { var q = pts()[0]; start = { x: q.x, y: q.y, zx: Z.x, zy: Z.y }; } else if (!pts().length) start = null;
   }
@@ -587,6 +626,10 @@
    * After Google sign-in (Google Identity Services, popup) the ID token goes with mkReviewMine / mkReviewSave / mkReportSend,
    * and the server checks it with Google. Kept for this tab only (sessionStorage rd_mk_gid) until it expires. */
   var RV = null, GT = '', ME = null, MINE = null, RV_ALL = false, RVM = null, RV_MODE = '';
+  /* update 66: resort reviews. getResortReviews(slug, id) -> {n, avg, counts, list [{i, n, p, s, t, at, ed, ph: [small, full] | null}], gcid};
+   * RR = answers by resort id, RRM = my review of each resort (after Google sign-in), MK_OK = MINE is known for this sign-in.
+   * An older server has no such call: no rating and no button. */
+  var RR = {}, RRM = {}, RRH = {}, RR_ALL = false, RR_G = '', MK_OK = false, RPH = null;
   var STAR = '★', REASONS = [['fake', 'Fake or misleading resort listings'], ['scam', 'Asked for payment, then stopped replying'], ['unauth', 'Not authorized to market these resorts'],
     ['imperson', 'Pretending to be someone else'], ['abuse', 'Rude or abusive behaviour'], ['other', 'Something else']];
   var LBL = ['Tap a star', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
@@ -619,12 +662,77 @@
       '<p class="mk-rv-note">Reviews are from people who signed in with Google. RD Booking removes fake or abusive reviews.</p>';
   }
   function rvPaint() { rvBadge(); rvSection(); }
+  function rrShow(r) { RR_ALL = false; if (RR[r.id]) rrPaint(); else rrLoad(r.id); }
+  function rrLoad(id) {
+    api('getResortReviews', [SLUG, id]).then(function (r) { if (r && r.found) { RR[id] = r; RR_G = r.gcid || RR_G; if (CUR && CUR.id === id) rrPaint(); } }, function () {});
+  }
+  function rrPhotos() {      // the guest photos of the shown reviews, in their order
+    var R = CUR && RR[CUR.id]; if (!R) return [];
+    return R.list.filter(function (x) { return x.ph; }).map(function (x) { return x.ph; });
+  }
+  function rrPaint() {
+    var R = CUR && RR[CUR.id], sum = document.getElementById('mkRsum'), el = document.getElementById('mkRrv');
+    if (!R || !sum || !el) return;
+    var mine = RRM[CUR.id], mineId = mine ? mine.i : '';
+    sum.hidden = false;
+    sum.innerHTML = (R.n ? '<button type="button" class="mk-rchip" data-rrevs><b>' + STAR + ' ' + R.avg.toFixed(1) + '</b> <span>(' + plural(R.n, 'review') + ')</span></button>'
+      : '<span class="mk-rchip none">' + STAR + ' No reviews yet</span>') +
+      '<button type="button" class="mk-rrbtn" data-rrate>' + (mineId ? '&#9998; Edit your review' : STAR + ' Rate This Resort') + '</button>';
+    var L = R.list, shown = RR_ALL ? L : L.slice(0, 6), k = 0, at = {};
+    L.forEach(function (x) { if (x.ph) at[x.i] = k++; });
+    var bars = R.counts.map(function (c, i) { return '<div><span>' + (5 - i) + ' ' + STAR + '</span><i><b style="width:' + (R.n ? c / R.n * 100 : 0) + '%"></b></i><span>' + c + '</span></div>'; }).join('');
+    el.hidden = false;
+    el.innerHTML = '<h2 class="mk-rv-h" style="margin-top:0">Guest reviews of this resort</h2><div class="mk-rv-top"><div class="mk-rv-big">' + (R.n ? '<b>' + R.avg.toFixed(1) + '</b>' + stars(R.avg) + '<small>' + plural(R.n, 'review') + '</small>' : '<b>&ndash;</b><small>No reviews yet</small>') + '</div>' +
+      '<div class="mk-rv-bars">' + bars + '</div>' +
+      '<div class="mk-rv-btns"><button type="button" class="mk-rv-rate" data-rrate>' + (mineId ? '&#9998; Edit your review' : STAR + ' Rate This Resort') + '</button></div></div>' +
+      (L.length ? '<div class="mk-rv-list" style="margin-top:16px">' + shown.map(function (x) {
+        var me = x.i === mineId;
+        return '<article class="mk-rv' + (me ? ' mine' : '') + '"><div class="mk-rv-who">' + rvAvatar(x, 'mk-rv-av') + '<div><b>' + esc(x.n) + (me ? ' (you)' : '') + '</b><small>' + esc(x.at) + (x.ed ? ' · edited' : '') + '</small></div><span class="mk-rv-g">' + ICON.g + 'Google</span></div>' +
+          stars(x.s) + (x.t ? '<p>' + esc(x.t) + '</p>' : '') +
+          (x.ph ? '<button type="button" class="mk-rvph" data-rph="' + at[x.i] + '" aria-label="Photo by ' + esc(x.n) + ', tap to enlarge">' + imgTag(x.ph[0], '') + '</button>' : '') +
+          (me ? '<button type="button" class="mk-rv-ed" data-rrate>Edit or delete</button>' : '') + '</article>';
+      }).join('') + '</div>' + (L.length > shown.length ? '<button type="button" class="mk-clear" data-rrall>Show all ' + L.length + ' reviews</button>' : '')
+        : '<p class="mk-empty" style="margin:16px 0 0">Stayed at ' + esc(CUR.name) + '? Be the first to rate it.</p>') +
+      '<p class="mk-rv-note">Reviews are from guests who signed in with Google. RD Booking removes fake or abusive reviews and photos.</p>';
+    lazy(el);
+  }
+  /* the guest's photo in the rate sheet: shrunk on the phone to 1600 px (and a 480 px copy) before it is sent */
+  function phShrink(im, max, q) {
+    var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, max / Math.max(w, h));
+    var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', q);
+  }
+  function phRead(file) {
+    return new Promise(function (ok, bad) {
+      if (!file || (file.type && !/^image\//.test(file.type))) { bad(new Error('Please choose a photo (JPG or PNG).')); return; }
+      var u = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        try {
+          var full = phShrink(im, 1600, .85); if (full.length > 2400000) full = phShrink(im, 1600, .7); if (full.length > 2400000) full = phShrink(im, 1200, .7);
+          ok({ full: full, thumb: phShrink(im, 480, .78) });
+        } catch (e) { bad(new Error('This photo could not be prepared.')); }
+        URL.revokeObjectURL(u);
+      };
+      im.onerror = function () { URL.revokeObjectURL(u); bad(new Error('"' + file.name + '" could not be read as a photo. Try a JPG or PNG.')); };
+      im.src = u;
+    });
+  }
+  function rphPaint() {
+    var box = document.getElementById('mkRph'); if (!box || !RPH) return;
+    if (RPH.hid) { box.innerHTML = '<p class="mk-rph-no">Your earlier photo was removed by RD Booking, so another one can\u2019t be added.</p>'; return; }
+    var src = RPH.mode === 'new' ? RPH.thumb : RPH.mode === 'keep' && RPH.ph ? (PICS[RPH.ph[0]] || BLANK) : '';
+    box.innerHTML = src ? '<div class="mk-rph-on"><img src="' + src + '" alt="Your photo"' + (RPH.mode === 'keep' ? ' data-rk="' + esc(RPH.ph[0]) + '"' : '') + '><div><b>' + (RPH.mode === 'new' ? 'New photo ready' : 'Your photo') + '</b>' +
+        '<label class="mk-rph-ch"><input type="file" accept="image/*" id="mkRphIn" hidden>Change</label><button type="button" data-rphx>Remove</button></div></div>'
+      : '<label class="mk-rph-add"><input type="file" accept="image/*" id="mkRphIn" hidden><span aria-hidden="true">&#128247;</span><span><b>Add a photo</b><small>One photo from your stay. It shows with your review.</small></span></label>';
+    var k = box.querySelector('[data-rk]'); if (k && !PICS[RPH.ph[0]]) want(RPH.ph[0], function (d) { k.src = d; });
+  }
   function rvLoad() {
     api('getMarketerReviews', [SLUG]).then(function (r) { if (r && r.found) { RV = r; rvPaint(); } }, function () {});
   }
   /* the pop-up */
   function rvOpen(mode) {
-    if (!RV) return;
+    if (mode === 'rrate' ? !(CUR && RR[CUR.id]) : !RV) return;      // update 66
     RV_MODE = mode;
     if (!RVM) {
       RVM = document.createElement('div'); RVM.className = 'mk-sheet-bg mk-rv-bg'; RVM.hidden = true;
@@ -633,7 +741,14 @@
       root.appendChild(RVM);
       RVM.addEventListener('click', rvClick);
       RVM.addEventListener('input', function (e) { if (e.target.id === 'mkRvTx') document.getElementById('mkRvC').textContent = e.target.value.length; });
-      RVM.addEventListener('change', function (e) { if (e.target.name === 'mkRr') document.getElementById('mkRpGo').disabled = false; });
+      RVM.addEventListener('change', function (e) {
+        if (e.target.name === 'mkRr') document.getElementById('mkRpGo').disabled = false;
+        if (e.target.id === 'mkRphIn') {      // update 66: the guest's photo
+          var f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+          rvMsg('Preparing your photo...');
+          phRead(f).then(function (p) { RPH.mode = 'new'; RPH.full = p.full; RPH.thumb = p.thumb; rphPaint(); rvMsg(''); var g = document.getElementById('mkRvGo'); if (g && +g.getAttribute('data-s0')) g.disabled = false; }, function (err) { rvMsg(err.message, true); });
+        }
+      });
     }
     RVM.hidden = false; document.body.style.overflow = 'hidden';
     rvBody('');
@@ -642,17 +757,29 @@
   function rvTitle(t) { document.getElementById('mkRvT').textContent = t; }
   function rvMsg(t, bad) { var m = document.getElementById('mkRvM'); if (m) { m.textContent = t || ''; m.className = 'mk-rv-msg' + (bad ? ' bad' : ''); } }
   function rvBody(note) {
-    var B = document.getElementById('mkRvB'), rate = RV_MODE === 'rate';
+    var B = document.getElementById('mkRvB'), rr = RV_MODE === 'rrate', rate = RV_MODE === 'rate' || rr;
     if (!GT || !ME) {      // sign in first
-      rvTitle(rate ? 'Rate ' + D.name : 'Report ' + D.name);
-      B.innerHTML = '<div class="mk-gwhy">To keep ' + (rate ? 'ratings' : 'reports') + ' honest, please sign in with Google first.<ul><li>One review per Google account (you can edit it later)</li><li>Your name and photo show with your review; your email stays private</li></ul></div>' +
+      rvTitle(rr ? 'Rate ' + CUR.name : rate ? 'Rate ' + D.name : 'Report ' + D.name);
+      B.innerHTML = '<div class="mk-gwhy">To keep ' + (rate ? 'ratings' : 'reports') + ' honest, please sign in with Google first.<ul><li>One review per Google account' + (rr ? ' for each resort' : '') + ' (you can edit it later)</li><li>Your name and photo show with your review; your email stays private</li></ul></div>' +
         '<div id="mkGbtn" class="mk-gbtn"><span class="mk-rv-msg">Loading Google sign-in...</span></div><div class="mk-rv-msg' + (note ? ' bad' : '') + '" id="mkRvM">' + esc(note || '') + '</div>' +
         '<p class="mk-priv">We only receive your name, email and profile photo from Google.</p>';
       gButton();
       return;
     }
     var who = '<div class="mk-who-g">' + rvAvatar(ME, 'mk-rv-av') + '<div><b>' + esc(ME.n) + '</b><small>' + esc(ME.e) + ' · signed in with Google</small></div><button type="button" data-gout>Not you?</button></div>';
-    if (rate) {
+    if (rr) {      // update 66: a resort review with an optional photo
+      var M = RRM[CUR.id] || null, s0 = M ? M.s : 0;
+      RPH = { mode: M && M.ph ? 'keep' : 'none', ph: M && M.ph, hid: !!(M && M.phHidden) };
+      rvTitle(M ? 'Edit your review' : 'Rate ' + CUR.name);
+      B.innerHTML = who + '<p class="mk-q">How was your stay at ' + esc(CUR.name) + '?</p><div class="mk-stars" role="radiogroup" aria-label="Stars">' +
+        [1, 2, 3, 4, 5].map(function (i) { return '<button type="button" role="radio" data-s="' + i + '" aria-checked="' + (i === s0) + '" aria-label="' + i + ' star' + (i > 1 ? 's' : '') + '">' + STAR + '</button>'; }).join('') +
+        '</div><div class="mk-slab" id="mkSlab"></div><label class="mk-lab" for="mkRvTx">Your review (optional)</label><textarea id="mkRvTx" maxlength="600" placeholder="How was the place, the pool, the rooms, the caretaker?">' + esc(M ? M.t : '') + '</textarea>' +
+        '<div class="mk-cnt"><span id="mkRvC">' + (M ? M.t.length : 0) + '</span>/600</div><div class="mk-lab">A photo from your stay (optional)</div><div class="mk-rph" id="mkRph"></div><div class="mk-rv-msg" id="mkRvM"></div>' +
+        '<button type="button" class="mk-btn" id="mkRvGo"' + (s0 ? '' : ' disabled') + ' data-s0="' + s0 + '">' + (M ? 'Save changes' : 'Post review') + '</button>' +
+        (M ? '<button type="button" class="mk-btn ghost" id="mkRvDel">Delete my review</button>' : '') + '<p class="mk-priv">Your Google name and photo show with your review; your email stays private. Fake or abusive reviews and photos are removed.</p>';
+      paintStars(s0); rphPaint();
+      if (RRH[CUR.id]) rvMsg('Your earlier review was removed by RD Booking for breaking the rules.', true);
+    } else if (rate) {
       var s = MINE ? MINE.s : 0;
       rvTitle(MINE ? 'Edit your review' : 'Rate ' + D.name);
       B.innerHTML = who + '<p class="mk-q">How was your experience with this marketer?</p><div class="mk-stars" role="radiogroup" aria-label="Stars">' +
@@ -689,37 +816,51 @@
   function gButton() {
     gScript().then(function () {
       var box = document.getElementById('mkGbtn'); if (!box) return;
-      if (!G_INIT) { google.accounts.id.initialize({ client_id: RV.gcid, callback: gDone, ux_mode: 'popup', auto_select: false, itp_support: true, context: 'signin' }); G_INIT = true; }
+      if (!G_INIT) { google.accounts.id.initialize({ client_id: (RV && RV.gcid) || RR_G, callback: gDone, ux_mode: 'popup', auto_select: false, itp_support: true, context: 'signin' }); G_INIT = true; }
       box.innerHTML = '';
       google.accounts.id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', logo_alignment: 'left', width: Math.min(360, Math.max(220, box.clientWidth || 300)) });
     }, function (e) { var box = document.getElementById('mkGbtn'); if (box) box.innerHTML = '<span class="mk-rv-msg bad">' + esc(e.message) + '</span>'; });
   }
+  /* update 66: who is signed in and their review, for the marketer (mkReviewMine) or the open resort (resortReviewMine) */
+  function mineFor(mode, t) {
+    if (mode === 'rrate') {
+      var id = CUR.id;
+      return api('resortReviewMine', [SLUG, id, t]).then(function (r) { if (r.ok) { ME = r.me; RRM[id] = r.mine; RRH[id] = !!r.hidden; if (CUR && CUR.id === id) rrPaint(); } return r; });
+    }
+    return api('mkReviewMine', [SLUG, t]).then(function (r) { if (r.ok) { ME = r.me; MINE = r.mine; MK_OK = true; rvSection(); } return r; });
+  }
+  function known(mode) { return !!ME && (mode === 'rrate' ? !!CUR && RRM.hasOwnProperty(CUR.id) : mode !== 'rate' || MK_OK); }
   function gDone(resp) {
     var t = resp && resp.credential; if (!t) return;
     gSave(t); rvMsg('Confirming your sign-in...');
-    api('mkReviewMine', [SLUG, t]).then(function (r) {
+    mineFor(RV_MODE, t).then(function (r) {
       if (!r.ok) { gSave(''); ME = null; rvBody(r.message || 'Sign-in failed. Please try again.'); return; }
-      ME = r.me; MINE = r.mine; rvSection();
       if (r.hidden && RV_MODE === 'rate') { rvBody(''); rvMsg('Your earlier review was removed by RD Booking for breaking the rules.', true); return; }
       rvBody('');
     }, function (e) { gSave(''); rvBody('Sign-in could not be checked: ' + e.message); });
   }
-  function signinLost(r) { gSave(''); ME = null; rvBody(r.message || 'Please sign in again.'); }
+  function signOutG() { gSave(''); ME = null; MINE = null; MK_OK = false; RRM = {}; RRH = {}; }
+  function signinLost(r) { signOutG(); rvBody(r.message || 'Please sign in again.'); }
   function rvClick(e) {
     var t = e.target;
     if (t === RVM || t.closest('.mk-sh-x')) { rvClose(); return; }
-    if (t.closest('[data-gout]')) { gSave(''); ME = null; MINE = null; try { google.accounts.id.disableAutoSelect(); } catch (x) {} rvSection(); rvBody(''); return; }
+    if (t.closest('[data-gout]')) { signOutG(); try { google.accounts.id.disableAutoSelect(); } catch (x) {} rvSection(); rrPaint(); rvBody(''); return; }
+    if (t.closest('[data-rphx]')) { if (RPH) { RPH.mode = 'none'; RPH.full = RPH.thumb = ''; rphPaint(); var g0 = document.getElementById('mkRvGo'); if (g0 && +g0.getAttribute('data-s0')) g0.disabled = false; } return; }      // update 66
     var sb = t.closest('[data-s]');
     if (sb) { var n = +sb.getAttribute('data-s'), go = document.getElementById('mkRvGo'); go.setAttribute('data-s0', n); go.disabled = false; paintStars(n);
       Array.prototype.forEach.call(RVM.querySelectorAll('[data-s]'), function (b) { b.setAttribute('aria-checked', b === sb); }); return; }
     if (t.closest('#mkRvGo') || t.closest('#mkRvDel')) {
       var del = !!t.closest('#mkRvDel'), s = del ? 0 : +document.getElementById('mkRvGo').getAttribute('data-s0');
-      if (del && !confirm('Delete your review of ' + D.name + '?')) return;
+      var RRS = RV_MODE === 'rrate', rid = RRS && CUR ? CUR.id : '';      // update 66
+      if (del && !confirm('Delete your review of ' + (RRS ? CUR.name : D.name) + '?' + (RRS && RPH && RPH.ph ? ' Your photo is deleted too.' : ''))) return;
       if (!del && !s) { rvMsg('Tap a star first.', true); return; }
-      var btns = RVM.querySelectorAll('.mk-btn'); Array.prototype.forEach.call(btns, function (b) { b.disabled = true; }); rvMsg('Saving...');
-      api('mkReviewSave', [SLUG, GT, s, del ? '' : document.getElementById('mkRvTx').value]).then(function (r) {
+      var btns = RVM.querySelectorAll('.mk-btn'); Array.prototype.forEach.call(btns, function (b) { b.disabled = true; }); rvMsg(RRS && RPH && RPH.mode === 'new' && !del ? 'Uploading your photo and saving...' : 'Saving...');
+      var tx = del ? '' : document.getElementById('mkRvTx').value;
+      (RRS ? api('resortReviewSave', [SLUG, rid, GT, s, tx, del ? null : RPH.mode === 'new' ? { full: RPH.full, thumb: RPH.thumb } : RPH.mode === 'none' ? null : 'keep'])
+        : api('mkReviewSave', [SLUG, GT, s, tx])).then(function (r) {
         if (!r.ok) { if (r.code === 'signin') { signinLost(r); return; } Array.prototype.forEach.call(btns, function (b) { b.disabled = false; }); rvMsg(r.message, true); return; }
-        MINE = r.mine; RV = r; rvPaint();
+        if (RRS) { RRM[rid] = r.mine; RR[rid] = r; if (r.mine && r.mine.ph && RPH && RPH.mode === 'new') { PICS[r.mine.ph[0]] = RPH.thumb; PICS[r.mine.ph[1]] = RPH.full; } if (CUR && CUR.id === rid) rrPaint(); }
+        else { MINE = r.mine; RV = r; rvPaint(); }
         document.getElementById('mkRvB').innerHTML = '<div class="mk-rv-ok"><b>' + (del ? 'Your review was deleted.' : 'Thanks! Your review is posted.') + '</b>' + (del ? '' : '<br>You can edit or delete it any time from this page.') + '</div><button type="button" class="mk-btn ghost" data-rvdone>Done</button>';
       }, function (err) { Array.prototype.forEach.call(btns, function (b) { b.disabled = false; }); rvMsg('Could not save: ' + err.message, true); });
       return;
@@ -738,9 +879,9 @@
     if (t.closest('[data-rvdone]')) rvClose();
   }
   function rvStart(mode) {
-    if (!GT || ME) { rvOpen(mode); return; }
-    rvOpen(mode); rvMsg('Confirming your sign-in...');      // a sign-in from earlier in this tab: no need to tap Google again
-    api('mkReviewMine', [SLUG, GT]).then(function (r) { if (r.ok) { ME = r.me; MINE = r.mine; rvSection(); } else gSave(''); rvBody(''); }, function () { gSave(''); rvBody(''); });
+    if (!GT || known(mode)) { rvOpen(mode); return; }
+    var me0 = ME; ME = null; rvOpen(mode); ME = me0; rvMsg('Confirming your sign-in...');      // a sign-in from earlier in this tab: no need to tap Google again
+    mineFor(mode, GT).then(function (r) { if (!r.ok) signOutG(); rvBody(''); }, function () { signOutG(); rvBody(''); });
   }
   gLoad();
 
