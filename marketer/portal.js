@@ -500,40 +500,90 @@
   /* ---------- update 73: Public Link Preview Card (its own save: mkSaveCard) ----------
    * A 1200 x 630 JPEG framed with the crop tool. Only "Save Preview Card" changes it, so profile and resort saves never
    * touch the link preview. Without a card, the profile photo is used. */
-  var CARD = null, CARD_DIRTY = false;
-  function cardFill() { CARD = (D && D.profile.card) || null; CARD_DIRTY = false; cardDraw(); }
+  /* update 59: the card is a composite: the banner full size (1200 x 630) with the profile photo in a circle in the middle.
+   * CBASE = the saved banner {f,t} (an older card without one is its own banner); NEWB = a banner just cropped {full, thumb};
+   * COMP = the composite to save {full, thumb} (the banner itself when there is no profile photo). A new profile photo redraws
+   * the card from the banner (cardRegen). Saving starts the link preview update on the server (about 2 minutes). */
+  var CARD = null, CBASE = null, NEWB = null, COMP = null, CARD_DIRTY = false;
+  function cardFill() { var P = (D && D.profile) || {}; CARD = P.card || null; CBASE = P.cardBase || P.card || null; NEWB = null; COMP = null; CARD_DIRTY = false; cardDraw(); }
   function cardDraw() {
     var P = (D && D.profile) || {}, box = $('cardImg'), n = D && D.resorts ? D.resorts.length : 0;
     $('cardTitle').textContent = ($('pName').value.trim() || P.name || 'Your name') + ' \u00b7 Resorts';
     $('cardDesc').textContent = 'Resort Marketer \u00b7 ' + n + ' resort' + (n === 1 ? '' : 's');
     box.className = 'lp-img';
-    if (CARD) box.innerHTML = img(CARD.f);
+    if (COMP) box.innerHTML = '<img alt="" src="' + COMP.full + '">';
+    else if (CARD) box.innerHTML = img(CARD.f);
     else if (PHOTO) { box.className = 'lp-img round'; box.innerHTML = img(PHOTO.t); }
     else box.textContent = initials(P.name || '');
     fillImgs(box);
-    $('cardX').hidden = !CARD; $('cardSave').disabled = !CARD_DIRTY;
-    $('cardSt').textContent = CARD_DIRTY ? 'Not saved yet. Press Save Preview Card.' : CARD ? 'Your preview card is saved. Link previews update within about an hour.' : PHOTO ? 'No preview card saved: your profile photo is used.' : 'No preview card or profile photo yet: the first photo of your resorts is used.';
+    $('cardX').hidden = !(CARD || COMP); $('cardSave').disabled = !CARD_DIRTY;
+    $('cardSt').textContent = CARD_DIRTY ? 'Not saved yet. Press Save Preview Card.' : CARD ? 'Your preview card is saved.' : PHOTO ? 'No preview card saved: your profile photo is used.' : 'No preview card or profile photo yet: the first photo of your resorts is used.';
   }
+  function picData(id) { return new Promise(function (ok, no) { var t = setTimeout(function () { no(new Error('A picture could not be loaded. Please try again.')); }, 20000); want(id, function (d) { clearTimeout(t); ok(d); }); }); }
+  function loadImg(src) { return new Promise(function (ok, no) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { no(new Error('A picture could not be read.')); }; i.src = src; }); }
+  function compose(bg, pic) {      // -> {full: 1200 x 630 JPEG, thumb: 600 x 315}
+    var c = document.createElement('canvas'); c.width = 1200; c.height = 630; var x = c.getContext('2d');
+    var s = Math.max(1200 / bg.width, 630 / bg.height), w = bg.width * s, h = bg.height * s;
+    x.drawImage(bg, (1200 - w) / 2, (630 - h) / 2, w, h);
+    if (pic) {
+      var cx = 600, cy = 315, R = 150;
+      x.save(); x.shadowColor = 'rgba(15,23,42,.45)'; x.shadowBlur = 30; x.shadowOffsetY = 10;
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, R + 14, 0, Math.PI * 2); x.fill(); x.restore();      // white ring with a soft shadow
+      x.fillStyle = '#0F766E'; x.beginPath(); x.arc(cx, cy, R + 7, 0, Math.PI * 2); x.fill();      // teal ring
+      x.save(); x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.clip();
+      var ps = Math.max(2 * R / pic.width, 2 * R / pic.height); x.drawImage(pic, cx - pic.width * ps / 2, cy - pic.height * ps / 2, pic.width * ps, pic.height * ps); x.restore();
+    }
+    var t = document.createElement('canvas'); t.width = 600; t.height = 315; t.getContext('2d').drawImage(c, 0, 0, 600, 315);
+    return { full: c.toDataURL('image/jpeg', 0.88), thumb: t.toDataURL('image/jpeg', 0.8) };
+  }
+  function composeFrom(bannerSrc, photoId) {      // null when there is no profile photo (the banner is used as it is)
+    if (!photoId) return Promise.resolve(null);
+    return Promise.all([loadImg(bannerSrc), picData(photoId).then(loadImg)]).then(function (a) { return compose(a[0], a[1]); });
+  }
+  function up(p) { return api('mkUpload', [TOKEN, p.full, p.thumb]).then(function (r) { if (!r.ok) throw new Error(r.message); PICS[r.f] = p.full; PICS[r.t] = p.thumb; return { f: r.f, t: r.t }; }); }
+  function cardPut(card, base, label) {
+    busy(label || 'Saving your preview card...');
+    return api('mkSaveCard', [TOKEN, card, base]).then(function (r) { busy(''); if (!r.ok) throw new Error(r.message); D = r.data; cardFill(); cardLive(r.kick); return r; });
+  }
+  function cardLive(kick) {      // the link as it will look, with Refresh Facebook preview and Copy share link
+    var P = (D && D.profile) || {}, box = $('cardLiveImg');
+    if (!P.slug) { $('cardLive').hidden = true; return; }
+    box.className = 'lp-img';
+    if (P.card) box.innerHTML = img(P.card.f); else if (P.photo) { box.className = 'lp-img round'; box.innerHTML = img(P.photo.t); } else box.textContent = initials(P.name || '');
+    fillImgs(box);
+    $('cardLiveT').textContent = $('cardTitle').textContent; $('cardLiveD').textContent = $('cardDesc').textContent;
+    $('cardLiveSt').textContent = kick ? '\u2713 Saved. Your link preview updates in about 2 minutes.' : '\u2713 Saved. Your link preview updates within the hour.';
+    $('cardFb').href = 'https://developers.facebook.com/tools/debug/?q=' + encodeURIComponent(pageUrl(P.slug));
+    $('cardLive').hidden = false;
+  }
+  $('cardCopy').onclick = function () { copyLink(); };
   $('cardIn').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
     msg('cardMsg', '');
-    Crop.open(f, { ratio: 630 / 1200, out: 1200, small: 600, rect: true, title: 'Position your preview card' }).then(function (c) {
+    Crop.open(f, { ratio: 630 / 1200, out: 1200, small: 600, rect: true, title: 'Position your banner' }).then(function (c) {
       if (!c) return;
-      busy('Uploading your preview card...');
-      return api('mkUpload', [TOKEN, c.full, c.thumb]).then(function (r) {
-        busy(''); if (!r.ok) throw new Error(r.message);
-        PICS[r.t] = c.thumb; PICS[r.f] = c.full; CARD = { f: r.f, t: r.t }; CARD_DIRTY = true; cardDraw();
-      });
+      NEWB = { full: c.full, thumb: c.thumb };
+      busy('Making your preview card...');
+      return composeFrom(c.full, PHOTO && PHOTO.f).then(function (m) { busy(''); COMP = m || NEWB; CARD_DIRTY = true; $('cardLive').hidden = true; cardDraw(); });
     }).catch(function (e) { busy(''); msg('cardMsg', e.message, 'err'); });
   });
-  $('cardX').onclick = function () { CARD = null; CARD_DIRTY = true; cardDraw(); };
+  $('cardX').onclick = function () { CARD = null; CBASE = null; NEWB = null; COMP = null; CARD_DIRTY = true; $('cardLive').hidden = true; cardDraw(); };
   $('cardSave').onclick = function () {
-    busy('Saving your preview card...'); msg('cardMsg', '');
-    api('mkSaveCard', [TOKEN, CARD]).then(function (r) {
-      busy(''); if (!r.ok) { msg('cardMsg', r.message, 'err'); return; }
-      D = r.data; cardFill(); msg('cardMsg', CARD ? 'Preview card saved.' : 'Preview card removed. Your profile photo is used.', 'ok'); toast('Preview card saved');
-    }, function (e) { busy(''); msg('cardMsg', 'Could not save: ' + e.message, 'err'); });
+    msg('cardMsg', '');
+    var fail = function (e) { busy(''); msg('cardMsg', 'Could not save: ' + e.message, 'err'); };
+    if (!COMP) { cardPut(null, null).then(function () { msg('cardMsg', 'Preview card removed. Your profile photo is used.', 'ok'); toast('Preview card removed'); }, fail); return; }
+    busy('Uploading your preview card...');
+    up(NEWB).then(function (b) { return COMP === NEWB ? [b, b] : up(COMP).then(function (m) { return [m, b]; }); })
+      .then(function (a) { return cardPut(a[0], a[1]); })
+      .then(function () { msg('cardMsg', 'Preview card saved.', 'ok'); toast('Preview card saved'); }, fail);
   };
+  function cardRegen(kick) {      // a new (or no) profile photo: the card is drawn again from the saved banner
+    var b = CBASE; if (!b) return;
+    var make = PHOTO ? picData(b.f).then(function (src) { return composeFrom(src, PHOTO.f); }) : Promise.resolve(null);
+    busy('Updating your preview card...');
+    make.then(function (m) { return m ? up(m) : b; }).then(function (card) { return cardPut(card, b, 'Updating your preview card...'); })
+      .then(function () { toast('Preview card updated'); }, function (e) { busy(''); cardLive(kick); msg('cardMsg', 'Your preview card could not be updated: ' + e.message, 'err'); });
+  }
   $('pName').addEventListener('input', function () { if (D) cardDraw(); });
   function pageUrl(s) { return BASE + s + '/resorts'; }
   function linkSync(s) {
@@ -598,7 +648,9 @@
       busy('');
       if (r.code === 'locked') { msg('pMsg', r.message, 'err'); load(); return; }
       if (!r.ok) { msg('pMsg', r.message, 'err'); var f = { name: 'pName', slug: 'pSlug', fb: 'pFb', email: 'pEmail' }[r.field]; if (f) $(f).focus(); return; }
+      var ph0 = (D && D.profile.photo && D.profile.photo.f) || '';      // update 59: a new profile photo redraws the preview card
       D = r.data; fillProfile(); meSave(); msg('pMsg', D.profile.on ? 'Saved. Your page is live.' : 'Saved. Your page is hidden for now.', 'ok'); toast('Profile saved');
+      if (((D.profile.photo && D.profile.photo.f) || '') !== ph0 && CBASE) cardRegen(r.kick);
     }, function (e) { busy(''); msg('pMsg', 'Could not save: ' + e.message, 'err'); });
   }
   function copyLink() {

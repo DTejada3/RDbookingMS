@@ -35,7 +35,7 @@ if (!API || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) throw new Er
 const TEMPLATE = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
 if (!/<!--RD-META-->[\s\S]*<!--\/RD-META-->/.test(TEMPLATE)) throw new Error('404.html has no <!--RD-META--> block');
 const TPL_HASH = crypto.createHash('sha256').update(TEMPLATE).digest('hex').slice(0, 16);
-const MK_TPL = TPL_HASH + '-m2';        // marketer pages: tag layout of 2026-12-11 (a new layout rewrites every page)
+const MK_TPL = TPL_HASH + '-m3';        // marketer pages: tag layout of 2026-12-11 (a new layout rewrites every page; m3 = og:updated_time, Booking App update 59)
 const MK_PIC_MAX = 600 * 1024;          // bigger preview pictures are often left out by WhatsApp
 // width and height of a JPEG, PNG or WebP picture (null when unknown)
 function imgSize(b) {
@@ -128,11 +128,12 @@ function mkPageHtml(p, s) {
     '<meta property="og:site_name" content="RD Booking">',
     '<meta property="og:title" content="' + esc(title) + '">',
     '<meta property="og:description" content="' + esc(s.desc) + '">',
-    '<meta property="og:url" content="' + esc(url) + '">',
+    '<meta property="og:url" content="' + esc(url) + '">'
+  ].concat(s.u ? ['<meta property="og:updated_time" content="' + new Date(s.u).toISOString().replace(/\.\d{3}Z$/, '+00:00') + '">'] : []).concat([      // update 59: when the marketer last saved
     '<meta property="og:image" content="' + esc(img) + '">',
     '<meta property="og:image:secure_url" content="' + esc(img) + '">',
     '<meta property="og:image:type" content="' + type + '">'
-  ].concat(w && h ? ['<meta property="og:image:width" content="' + w + '">', '<meta property="og:image:height" content="' + h + '">'] : []).concat([
+  ]).concat(w && h ? ['<meta property="og:image:width" content="' + w + '">', '<meta property="og:image:height" content="' + h + '">'] : []).concat([
     '<meta property="og:image:alt" content="' + esc(s.name) + '">',
     '<meta name="twitter:card" content="' + (square ? 'summary' : 'summary_large_image') + '">',
     '<meta name="twitter:title" content="' + esc(title) + '">',
