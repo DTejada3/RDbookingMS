@@ -315,7 +315,7 @@
     var n = D.resorts.length, area = baseArea();
     return '<header class="mk-top">' + dpBar() + '<div class="mk-top-in">' +      // 2026-12-11: down-payment bar
       '<div class="mk-id"><div class="mk-av">' + (D.photo ? imgTag(D.photo, D.name) : esc(initials(D.name))) + '</div>' +
-      '<div class="mk-who"><div class="mk-badges"><span class="mk-ver">' + ICON.badge + 'Verified</span><span class="mk-tag">Resort Marketer</span></div>' +
+      '<div class="mk-who"><div class="mk-badges">' + (D.ver === 'v' ? '<span class="mk-ver">' + ICON.badge + 'Verified</span>' : '') + '<span class="mk-tag">Resort Marketer</span></div>' +
       '<h1>' + esc(D.name) + '</h1><p class="mk-meta">' + (area ? '<span>' + ICON.pin + esc(area) + '</span>' : '') + '<span>' + plural(n, 'resort') + '</span><span id="mkRate"></span></p></div></div>' +      // update 56: rating badge
       '<div class="mk-acts"><nav class="mk-ct" aria-label="Contact ' + esc(D.name) + '">' + contacts(D.contacts || {}) + '</nav>' +
       '<button class="mk-share" type="button" data-share aria-label="Share this page">' + ICON.share + '</button></div>' +
@@ -492,7 +492,7 @@
       h += '<h4 class="mk-cg">Text</h4>' + nums.map(function (n, i) { return inqRow(ICON.text, (many ? 'Text mobile ' + (i + 1) : 'Text') + ' (message ready)', smsHref(n, q), n, n); }).join('');
     }
     if (c.email) h += '<h4 class="mk-cg">Email</h4>' + inqRow(ICON.mail, 'Email (subject ready)', 'mailto:' + c.email + '?subject=' + encodeURIComponent('Resort inquiry' + (resort ? ': ' + resort : '')) + '&body=' + encodeURIComponent(q), c.email, c.email);
-    return '<div class="mk-who2"><span class="mk-who2-av">' + (D.photo ? imgTag(D.photo, '') : esc(initials(D.name))) + '</span><div><b>' + esc(D.name) + '</b><small>Verified Resort Marketer' + (baseArea() ? ' \u00b7 ' + esc(baseArea()) : '') + '</small></div></div>' +
+    return '<div class="mk-who2"><span class="mk-who2-av">' + (D.photo ? imgTag(D.photo, '') : esc(initials(D.name))) + '</span><div><b>' + esc(D.name) + '</b><small>' + (D.ver === 'v' ? 'Verified Resort Marketer' : 'Resort Marketer') + (baseArea() ? ' \u00b7 ' + esc(baseArea()) : '') + '</small></div></div>' +
       h + '<p class="mk-cfoot">Only the contact details ' + esc(D.name) + ' filled in are shown.</p>';
   }
   function inquire() {
@@ -528,7 +528,7 @@
   window.addEventListener('resize', stick);
   if (MQ && MQ.addEventListener) MQ.addEventListener('change', stick);
   function foot() {
-    return '<footer class="mk-foot">Page by ' + esc(D.name) + ' <i>&bull;</i> Verified Resort Marketer <i>&bull;</i> Powered by <a href="/">RD Booking Management System</a></footer>';
+    return '<footer class="mk-foot">Page by ' + esc(D.name) + ' <i>&bull;</i> ' + (D.ver === 'v' ? 'Verified Resort Marketer' : 'Resort Marketer') + ' <i>&bull;</i> <a href="/marketers-list/">All Resort Marketers</a> <i>&bull;</i> Powered by <a href="/">RD Booking Management System</a></footer>';
   }
   var LIST_Y = 0;
   function noKb() { var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.blur(); }      // 2026-12-11: the phone keyboard only opens on a tap

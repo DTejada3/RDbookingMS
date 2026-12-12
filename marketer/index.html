@@ -116,6 +116,39 @@
   .si-pick b { display:block; padding:9px 12px; background:rgba(148,163,184,.15); font-size:13px; }
   .si-pick button { display:flex; justify-content:space-between; gap:8px; width:100%; padding:12px; border:0; border-top:1px solid var(--line,#E2E8F0); background:var(--card); color:inherit; font:inherit; cursor:pointer; text-align:left; }
   .si-pick button small { color:var(--muted); }
+  /* 2026-12-12 (update 70): verification banner, modal, held photo, Marketer terms */
+  .vb { display:flex; align-items:center; gap:12px; flex-wrap:wrap; border-radius:16px; padding:14px 16px; margin:0 0 16px; border:1px solid var(--line); background:var(--card); }
+  .vb .vb-ic { width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .vb .vb-ic svg { width:26px; height:26px; }
+  .vb div { flex:1 1 220px; } .vb b { display:block; font-size:15.5px; } .vb span { font-size:13.5px; color:var(--muted); }
+  .vb.u { background:linear-gradient(90deg, #0B2540, #0F766E); border:0; color:#fff; cursor:pointer; } .vb.u span { color:#CCFBF1; } .vb.u .vb-ic { background:rgba(255,255,255,.14); color:#fff; }
+  .vb.u .btn { background:#fff; color:#0B2540; border-color:#fff; font-weight:800; }
+  .vb.r { border-color:#FCA5A5; background:#FEF2F2; } .vb.r .vb-ic { background:#FEE2E2; color:#B91C1C; } .vb.r b { color:#991B1B; } .vb.r span { color:#7F1D1D; }
+  .vb.p { border-color:#FCD34D; background:#FFFBEB; } .vb.p .vb-ic { background:#FEF3C7; color:#B45309; } .vb.p b { color:#92400E; } .vb.p span { color:#78350F; }
+  html.dark .vb.r { background:#3B0D0D !important; border-color:#7F1D1D !important; } html.dark .vb.r b, html.dark .vb.r span { color:#FECACA !important; }
+  html.dark .vb.p { background:#3A2A07 !important; border-color:#92400E !important; } html.dark .vb.p b, html.dark .vb.p span { color:#FDE68A !important; }
+  .vchip { display:inline-flex; align-items:center; gap:3px; font-size:11.5px; font-weight:800; border-radius:999px; padding:1px 8px; margin-left:6px; background:#CCFBF1; color:#115E59; }
+  .vchip.p { background:#FEF3C7; color:#92400E; } .vchip.u { background:var(--line); color:var(--muted); }
+  .vf-card { background:var(--card); color:var(--ink); border-radius:20px; padding:20px; max-width:520px; width:100%; max-height:calc(100dvh - 32px); overflow-y:auto; }
+  .vf-card h3 { margin:0 0 6px; font-size:19px; } .vf-card > p { margin:0 0 10px; font-size:14px; color:var(--muted); }
+  .vf-two { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin:10px 0; }
+  @media (max-width:420px) { .vf-two { grid-template-columns:minmax(0, 1fr); } }
+  .vf-box { border:2px dashed var(--line); border-radius:14px; padding:12px; text-align:center; cursor:pointer; min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; background:transparent; color:inherit; font:inherit; }
+  .vf-box:hover, .vf-box:focus-visible { border-color:var(--p); }
+  .vf-box.ok { border-style:solid; border-color:var(--p); }
+  .vf-box img { width:100%; max-height:150px; object-fit:contain; border-radius:8px; }
+  .vf-box.sf img { width:120px; height:120px; border-radius:50%; object-fit:cover; }
+  .vf-box b { font-size:14px; } .vf-box small { font-size:12px; color:var(--muted); }
+  .vf-note { display:flex; gap:8px; align-items:flex-start; background:var(--pl); color:var(--ink); border-radius:12px; padding:10px 12px; font-size:13.5px; margin:0 0 10px; }
+  .vf-chk { display:flex; gap:8px; align-items:flex-start; font-size:13.5px; margin:0 0 12px; } .vf-chk input { width:20px; height:20px; flex:none; margin-top:1px; }
+  .vf-acts { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; } .vf-acts .btn { min-width:120px; }
+  .pend { display:flex; gap:10px; align-items:center; flex-wrap:wrap; border:1px solid #FCD34D; background:#FFFBEB; color:#78350F; border-radius:12px; padding:10px 12px; margin:10px 0 0; font-size:13.5px; }
+  .pend.r { border-color:#FCA5A5; background:#FEF2F2; color:#7F1D1D; }
+  html.dark .pend { background:#3A2A07 !important; color:#FDE68A !important; border-color:#92400E !important; } html.dark .pend.r { background:#3B0D0D !important; color:#FECACA !important; border-color:#7F1D1D !important; }
+  .pend .pthumb { width:52px; height:52px; border-radius:50%; overflow:hidden; flex:none; background:var(--line); } .pend .pthumb img { width:100%; height:100%; object-fit:cover; }
+  .pend div { flex:1 1 180px; } .pend .btn { min-height:36px; }
+  .terms-mk ol { padding-left:20px; margin:8px 0 0; font-size:14px; line-height:1.55; } .terms-mk li { margin:6px 0; }
+  .terms-mk summary { cursor:pointer; font-weight:700; color:var(--p); min-height:40px; display:flex; align-items:center; }
   .lk-card { background:var(--card); color:var(--ink); border-radius:18px; padding:20px; max-width:420px; width:100%; }
   .lk-card h3 { margin:0 0 8px; font-size:18px; } .lk-card p { margin:0 0 10px; font-size:14px; line-height:1.55; } .lk-url { font-weight:700; color:var(--p); overflow-wrap:anywhere; }
   .lk-warn { color:var(--warn); } .lk-acts { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px; }
@@ -452,13 +485,15 @@
 <div id="app" hidden>
   <header class="top"><div class="top-in">
     <div class="av" id="tAv"></div>
-    <div class="who"><b id="tName"></b><span><span class="pill">Marketer</span><span id="tPlan"></span></span></div>
+    <div class="who"><b id="tName"></b><span><span class="pill">Marketer</span><span class="vchip" id="tVer" hidden></span><span id="tPlan"></span></span></div>
     <button class="btn sm" id="btnOut" type="button">Sign out</button>
   </div>
   <!-- 2026-12-11 (tabs): one workspace at a time; top tabs on computers, a bottom bar on phones -->
   <nav class="tabs" id="mkTabs" role="tablist" aria-label="Marketer page"><button type="button" role="tab" id="tb_prof" data-tab="prof" aria-controls="pn_prof" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="tl">Profile &amp; Link</span><span class="ts">Profile</span></button><button type="button" role="tab" id="tb_res" data-tab="res" aria-controls="pn_res" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span class="tl">My Resorts</span><span class="ts">Resorts</span></button><button type="button" role="tab" id="tb_sub" data-tab="sub" aria-controls="pn_sub" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg><span class="tl">Subscription</span><span class="ts">Plan</span></button><button type="button" role="tab" id="tb_set" data-tab="set" aria-controls="pn_set" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="tl">Security &amp; Settings</span><span class="ts">Settings</span></button></nav>
 </header>
   <main>
+    <!-- 2026-12-12 (update 70): verification status (Unverified = Get Verified; In Progress; not approved = the reason + Try again) -->
+    <div class="vb" id="vb" hidden role="region" aria-label="Verification"></div>
     <div class="pane" id="pn_prof" role="tabpanel" aria-labelledby="tb_prof" data-pane="prof" hidden>
     <!-- update 73: the public link, created once (required before the page can be shared); afterwards only the address shows -->
     <section class="card slugc" aria-labelledby="hSlug" id="slugCard">
@@ -480,8 +515,9 @@
       <div class="prow">
         <div class="pphoto" id="pPhoto"></div>
         <div><label class="btn sm" for="pPhotoIn" style="margin:0 0 6px">Change photo</label><input type="file" id="pPhotoIn" accept="image/*" hidden>
-          <button class="btn sm bad" id="pPhotoX" type="button">Remove</button><p class="hint">A clear face or logo, shown at the top of your page.</p></div>
+          <button class="btn sm bad" id="pPhotoX" type="button">Remove</button><p class="hint" id="pPhotoHint">A clear face or logo, shown at the top of your page.</p></div>
       </div>
+      <div class="pend" id="pPend" hidden role="status" aria-live="polite"></div>
       <div class="grid2">
         <div><label for="pName">Marketer name</label><input type="text" id="pName" maxlength="80" autocomplete="name"></div>
         <div><label for="pArea">Base location (optional)</label><input type="text" id="pArea" maxlength="60" placeholder="Calamba, Laguna"></div>
@@ -542,6 +578,23 @@
       <h2 id="hHow">How renewal works</h2>
       <ol class="steps"><li><b>Choose a plan</b> and any extra resorts you need.</li><li><b>Scan the QR code</b> with GCash, Maya or your bank app and pay the total.</li><li><b>Send the receipt</b> screenshot with the reference number.</li><li><b>We confirm it</b> within 48 hours and extend your plan. Your page stays on while we check.</li></ol>
     </section>
+    <section class="card terms-mk" aria-labelledby="hTermsMkS">
+      <h2 id="hTermsMkS">Resort Marketer terms</h2>
+      <p class="hint" style="margin-top:0">Your account status (Unverified, Verification in Progress or Verified), what to send, the 7-day review and profile photo approval.</p>
+      <details><summary>Read the Marketer terms</summary>
+      <ol>
+        <li><b>Status.</b> Every Resort Marketer account has one of three statuses, shown on its public page and in the Marketers List (rdbookingms.com/marketers-list): <b>Unverified</b> (the default for every new account), <b>Verification in Progress</b> (a request was sent and is being reviewed), or <b>Verified</b> (approved by RD Booking).</li>
+        <li><b>What to send.</b> To request verification you upload (a) a clear photo of a valid government-issued or company ID in your own name, and (b) a selfie taken by you that clearly shows your face. Pictures that are edited, belong to someone else, or don't match each other will be rejected, and the account may be suspended.</li>
+        <li><b>Review time.</b> We review each request and reply within 7 days. We may approve or reject it, and we will say why when we reject. You may send a new request after a rejection.</li>
+        <li><b>Your selfie.</b> When a request is approved, the selfie becomes your public profile picture.</li>
+        <li><b>Profile picture changes.</b> Once Verified, any new profile picture must be approved by RD Booking (License Admin) before it is shown publicly. Until then your current picture stays.</li>
+        <li><b>Your ID.</b> ID pictures are used only to confirm who you are. They are kept privately, never shown on any public page, and deleted 30 days after a decision. See the Privacy Policy.</li>
+        <li><b>What Verified means.</b> Verified confirms only that we checked the identity of the account holder. It is not an endorsement of any resort, price or offer. Guests deal with Marketers and resorts directly.</li>
+        <li><b>Removal.</b> We may remove the Verified status, or hide an account from the Marketers List, if the account breaks these Terms or we receive credible reports about it.</li>
+      </ol>
+      </details>
+      <p class="hint"><a href="/terms.html#marketers" target="_blank" rel="noopener">Full Terms and Conditions</a> · <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p>
+    </section>
     </div>
     <div class="pane" id="pn_set" role="tabpanel" aria-labelledby="tb_set" data-pane="set" hidden>
     <section class="card" aria-labelledby="hLang" id="langCard">
@@ -552,6 +605,23 @@
         <button type="button" class="lg-opt" role="radio" data-lang="fil" lang="fil"><i aria-hidden="true"></i><span><b translate="no">Filipino</b><small translate="no">Gamitin ang Filipino (Tagalog / Taglish)</small></span></button>
       </div>
       <div class="msg" id="lgMsg" role="status" aria-live="polite"></div>
+    </section>
+    <section class="card terms-mk" id="termsSet" aria-labelledby="hTermsMkT">
+      <h2 id="hTermsMkT">Resort Marketer terms</h2>
+      <p class="hint" style="margin-top:0">Your account status (Unverified, Verification in Progress or Verified), what to send, the 7-day review and profile photo approval.</p>
+      <details><summary>Read the Marketer terms</summary>
+      <ol>
+        <li><b>Status.</b> Every Resort Marketer account has one of three statuses, shown on its public page and in the Marketers List (rdbookingms.com/marketers-list): <b>Unverified</b> (the default for every new account), <b>Verification in Progress</b> (a request was sent and is being reviewed), or <b>Verified</b> (approved by RD Booking).</li>
+        <li><b>What to send.</b> To request verification you upload (a) a clear photo of a valid government-issued or company ID in your own name, and (b) a selfie taken by you that clearly shows your face. Pictures that are edited, belong to someone else, or don't match each other will be rejected, and the account may be suspended.</li>
+        <li><b>Review time.</b> We review each request and reply within 7 days. We may approve or reject it, and we will say why when we reject. You may send a new request after a rejection.</li>
+        <li><b>Your selfie.</b> When a request is approved, the selfie becomes your public profile picture.</li>
+        <li><b>Profile picture changes.</b> Once Verified, any new profile picture must be approved by RD Booking (License Admin) before it is shown publicly. Until then your current picture stays.</li>
+        <li><b>Your ID.</b> ID pictures are used only to confirm who you are. They are kept privately, never shown on any public page, and deleted 30 days after a decision. See the Privacy Policy.</li>
+        <li><b>What Verified means.</b> Verified confirms only that we checked the identity of the account holder. It is not an endorsement of any resort, price or offer. Guests deal with Marketers and resorts directly.</li>
+        <li><b>Removal.</b> We may remove the Verified status, or hide an account from the Marketers List, if the account breaks these Terms or we receive credible reports about it.</li>
+      </ol>
+      </details>
+      <p class="hint"><a href="/terms.html#marketers" target="_blank" rel="noopener">Full Terms and Conditions</a> · <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a></p>
     </section>
     <section class="card" aria-labelledby="hDev" id="devCard">
       <h2 id="hDev">Sign-in on this device</h2>
@@ -646,6 +716,20 @@
   <p class="lk-warn">Once saved, you can't change it yourself. Only the RD Booking team (License Admin) can change it later, and then the old link stops working.</p>
   <div class="lk-acts"><button class="btn" type="button" id="lkNo">Go back</button><button class="btn pri" type="button" id="lkYes">Save and lock</button></div>
 </div></div>
+<!-- 2026-12-12 (update 70): Get Verified -->
+<div class="qr-bg" id="vfBg" hidden role="dialog" aria-modal="true" aria-labelledby="vfT"><div class="vf-card">
+  <h3 id="vfT">Get Verified</h3>
+  <p>Send a photo of a valid ID and a selfie. Verified marketers get the badge on their page and in the Marketers List.</p>
+  <div class="vf-two">
+    <button type="button" class="vf-box" id="vfId"><span aria-hidden="true" style="font-size:30px">&#129706;</span><b>Valid Government / Company ID</b><small>The whole card, readable, no glare</small></button>
+    <button type="button" class="vf-box sf" id="vfSf"><span aria-hidden="true" style="font-size:30px">&#129331;</span><b>Selfie</b><small>Your face, clear and well lit. It becomes your profile photo when approved.</small></button>
+  </div>
+  <input type="file" id="vfIdIn" accept="image/*" hidden><input type="file" id="vfSfIn" accept="image/*" capture="user" hidden>
+  <div class="vf-note"><span aria-hidden="true">&#9203;</span><span>Your verification request will be reviewed and a response will be provided within 7 days.</span></div>
+  <label class="vf-chk"><input type="checkbox" id="vfOk"><span>The ID is mine and valid, and I accept the <a href="/terms.html#marketers" target="_blank" rel="noopener">Resort Marketer terms</a>. My ID is kept privately and deleted 30 days after the decision.</span></label>
+  <div class="msg" id="vfMsg" role="status" aria-live="polite"></div>
+  <div class="vf-acts"><button class="btn" type="button" id="vfNo">Cancel</button><button class="btn pri" type="button" id="vfGo" disabled>Submit for review</button></div>
+</div></div>
 <div class="qr-bg" id="qrBg" hidden role="dialog" aria-modal="true" aria-label="QR code"><div class="qr"><b>Scan to open your page</b><div id="qrBox" style="margin:12px 0"></div><button class="btn sm" type="button" id="qrDl">Download</button> <button class="btn sm" type="button" id="qrX">Close</button></div></div>
 <!-- 2026-12-11: profile photo crop -->
 <div class="qr-bg" id="crBg" hidden role="dialog" aria-modal="true" aria-labelledby="crT"><div class="cr-card">
@@ -684,6 +768,6 @@
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="/marketer/i18n.js?v=11a969a548"></script>
-<script src="/marketer/portal.js?v=2920c8d102"></script>
+<script src="/marketer/portal.js?v=ac91c18863"></script>
 </body>
 </html>

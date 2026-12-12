@@ -130,7 +130,28 @@
   .rp-h { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; } .rp-h b { font-size:14px; }
   .rp-card p { margin:6px 0; white-space:pre-line; overflow-wrap:anywhere; font-size:13px; }
   .rp-act { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; } .rp-act input { flex:1 1 160px; min-width:0; height:34px; padding:0 8px; }
+  /* update 11: Marketer verification */
+  .mv-tabs { display:flex; gap:4px; overflow-x:auto; border-bottom:1px solid var(--line); margin:0 0 12px; }
+  .mv-tabs button { flex:none; border:0; background:transparent; color:var(--muted); font:inherit; font-weight:700; font-size:13.5px; padding:10px 12px; min-height:42px; cursor:pointer; border-radius:10px 10px 0 0; }
+  .mv-tabs button[aria-selected=true] { color:#0F766E; box-shadow:inset 0 -3px #0F766E; }
+  html.dark .mv-tabs button[aria-selected=true] { color:#5eead4 !important; box-shadow:inset 0 -3px #5eead4; }
+  .mv-n { display:inline-block; min-width:18px; background:#DC2626; color:#fff; border-radius:999px; font-size:11px; padding:1px 6px; margin-left:5px; }
+  .mv-card { border:1px solid var(--line); border-radius:12px; padding:12px; margin:0 0 12px; }
+  .mv-card.late { border-left:4px solid #DC2626; }
+  .mv-h { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; } .mv-h b { font-size:14.5px; }
+  .mv-pair { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:10px; }
+  .mv-pair figure { margin:0; border:1px solid var(--line); border-radius:10px; padding:8px; text-align:center; background:var(--sl); }
+  .mv-pair figcaption { font-size:12px; font-weight:700; color:var(--muted); margin:0 0 6px; }
+  .mv-pair img { display:block; width:100%; max-height:340px; object-fit:contain; border-radius:6px; cursor:zoom-in; background:#fff; }
+  .mv-pair .mv-ph { min-height:140px; display:flex; align-items:center; justify-content:center; font-size:12.5px; color:var(--muted); }
+  .mv-act { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; }
+  .mv-act select, .mv-act input { flex:1 1 180px; min-width:0; height:36px; padding:0 8px; }
+  .mv-days { font-size:12px; font-weight:700; padding:1px 8px; border-radius:999px; background:#CCFBF1; color:#115E59; }
+  .mv-days.late { background:#FEE2E2; color:#991B1B; }
+  .mv-zoom { position:fixed; inset:0; z-index:200; background:rgba(15,23,42,.88); display:flex; align-items:center; justify-content:center; padding:16px; cursor:zoom-out; }
+  .mv-zoom img { max-width:100%; max-height:100%; border-radius:8px; }
   .rp-pill { font-size:11.5px; font-weight:700; padding:1px 8px; border-radius:999px; background:var(--sl); }
+  .rp-pill.Pending { background:#FEF3C7; color:#92400E; } .rp-pill.Approved { background:#CCFBF1; color:#115E59; } .rp-pill.Rejected { background:#FEE2E2; color:#991B1B; }
   .rp-pill.Open { background:#FEE2E2; color:#991B1B; } .rp-pill.Action { background:#FEF3C7; color:#92400E; }
   .mlrow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; } .mlrow input { flex:1 1 130px; min-width:0; height:34px; padding:0 8px; }
   .mlpre { color:var(--muted); font-size:13px; } .mlmsg { min-height:16px; margin-top:4px; }
@@ -403,6 +424,21 @@
       <div style="margin-top:10px"><button class="btn sm" id="btnMoreClear" type="button">Clear these filters</button></div>
     </div>
     <div id="list"></div>
+    <!-- update 11: Marketer verification (Booking App update 70, License Admin update 18) -->
+    <details class="fold" id="f_mkver" data-fold="f_mkver" style="margin-top:14px">
+      <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span>Marketer verification <span class="cnt" id="mvCount"></span></span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+      <div class="fold-b">
+        <div class="mv-tabs" role="tablist" aria-label="Review queues">
+          <button type="button" role="tab" data-mvt="ver" aria-selected="true">New Marketer Verifications<span class="mv-n" id="mvNVer" hidden></span></button>
+          <button type="button" role="tab" data-mvt="photo" aria-selected="false">Profile Photo Updates<span class="mv-n" id="mvNPho" hidden></span></button>
+          <button type="button" role="tab" data-mvt="pay" aria-selected="false">Payment Renewals</button>
+          <button type="button" role="tab" data-mvt="rep" aria-selected="false">Marketer Reports</button>
+        </div>
+        <p class="sub" id="mvSub">Each request has a valid ID and a selfie. Approve = the Verified badge and the selfie becomes their profile picture. Please decide within 7 days.</p>
+        <div class="bar"><select id="mvFilter" aria-label="Show requests"><option value="Pending">Waiting</option><option value="">All</option></select><button class="btn sm" id="mvReload" type="button">Reload</button></div>
+        <div id="mvList"><span class="em">Open this section to load the requests.</span></div>
+      </div>
+    </details>
     <details class="fold" id="f_mkreports" data-fold="f_mkreports" style="margin-top:14px">
       <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4h13l-2 4 2 4H4"/></svg></span><span>Marketer reports <span class="cnt" id="rpCount"></span></span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
       <div class="fold-b">
@@ -1188,6 +1224,7 @@
   function qrMem() { try { return JSON.parse(localStorage.getItem('rdla_qr') || 'null') || {}; } catch (e) { return {}; } }
   function load(v) {
     if (!RP && TOKEN && $('f_mkreports').open) setTimeout(rpLoad, 0);      // update 10: the reports fold was left open
+    if (!MV && TOKEN && !MV_ASKED) { MV_ASKED = true; setTimeout(mvLoad, 300); }      // update 11: the waiting counts show at once
     var cq = v && v.config;
     if (cq) {
       if (cq.qrKept) { var m = qrMem(); cq.qr = m.id === cq.qrFileId ? m.d : ''; }
@@ -1332,6 +1369,99 @@
     var id = b.getAttribute('data-rpset'), n = $('rpn_' + id);
     call('adminMkReportSet', [id, b.getAttribute('data-rpst'), n ? n.value : ''], function (r) { RP = r.reports || []; rpPaint(); toast(r.message || 'Saved.'); });
   });
+  /* update 11: Marketer verification queues. The pictures stay in the Booking App; they are fetched for one request at a time. */
+  var MV = null, MV_ASKED = false, MV_TAB = 'ver', MVPIC = {}, MV_REASONS = {
+    ver: ['The ID photo is blurry or cut off', 'The selfie does not match the ID', 'The ID is expired or not accepted', 'The selfie is not a clear picture of your face', 'Other'],
+    photo: ['The photo is not a clear picture of your face', 'The photo does not look like the verified account holder', 'The photo is not appropriate for a public page', 'Other'] };
+  function mvKind(x) { return x.type === 'Verification' ? 'ver' : 'photo'; }
+  function mvDays(x) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(x.at || ''); if (!m) return '';
+    var age = Math.floor((Date.now() - new Date(+m[1], +m[2] - 1, +m[3]).getTime()) / 864e5), left = 7 - age;
+    return '<span class="mv-days' + (left <= 2 ? ' late' : '') + '">' + (left > 0 ? left + ' day' + (left === 1 ? '' : 's') + ' left' : 'Overdue by ' + (-left || 1) + ' day' + (-left === 1 ? '' : 's')) + '</span>';
+  }
+  function mvCounts() {
+    var nv = 0, np = 0; (MV || []).forEach(function (x) { if (x.status === 'Pending') { if (mvKind(x) === 'ver') nv++; else np++; } });
+    $('mvNVer').textContent = nv; $('mvNVer').hidden = !nv; $('mvNPho').textContent = np; $('mvNPho').hidden = !np;
+    $('mvCount').textContent = nv + np ? '(' + (nv + np) + ' waiting)' : '';
+  }
+  function mvPics(x) {
+    var p = MVPIC[x.id], v = mvKind(x) === 'ver', la = v ? 'Valid ID' : 'Current photo (live)', lb = v ? 'Selfie' : 'Requested photo';
+    function fig(l, src) { return '<figure><figcaption>' + l + '</figcaption>' + (src ? '<img alt="' + esc(l) + '" src="' + src + '" data-mvzoom="1">' : '<div class="mv-ph">' + (p && p.loading ? 'Loading...' : p && p.err ? esc(p.err) : 'No picture') + '</div>') + '</figure>'; }
+    return '<div class="mv-pair">' + fig(la, p && p.a) + fig(lb, p && p.b) + '</div>';
+  }
+  function mvPaint() {
+    var el = $('mvList'); if (!MV) return;
+    mvCounts();
+    if (MV_TAB === 'pay' || MV_TAB === 'rep') return;
+    var f = $('mvFilter').value, list = MV.filter(function (x) { return mvKind(x) === MV_TAB && (!f || x.status === f); });
+    $('mvSub').textContent = MV_TAB === 'ver' ? 'Each request has a valid ID and a selfie. Approve = the Verified badge, and the selfie becomes their profile picture. Please decide within 7 days.'
+      : 'A Verified marketer chose a new profile photo. Their current photo stays on their page until you approve the new one.';
+    if (!list.length) { el.innerHTML = '<span class="em">' + (f ? 'Nothing waiting.' : 'No requests yet.') + '</span>'; return; }
+    var keep = {}; Array.prototype.forEach.call(el.querySelectorAll('[id^=mvn_],[id^=mvr_]'), function (i) { keep[i.id] = i.value; });      // typed notes survive a repaint
+    setTimeout(function () { Object.keys(keep).forEach(function (k) { var i = document.getElementById(k); if (i) i.value = keep[k]; }); }, 0);
+    el.innerHTML = list.map(function (x) {
+      var id = esc(x.id), wait = x.status === 'Pending', k = mvKind(x);
+      if (wait && !MVPIC[x.id]) setTimeout(function () { mvPicLoad(x.id); }, 0);
+      return '<div class="mv-card' + (wait && /late/.test(mvDays(x)) ? ' late' : '') + '"><div class="mv-h"><b>' + esc(x.name) + '</b>' +
+        (x.slug ? '<a class="em" href="https://rdbookingms.com/' + encodeURIComponent(x.slug) + '/resorts" target="_blank" rel="noopener noreferrer">/' + esc(x.slug) + '/resorts</a>' : '') +
+        '<span class="rp-pill ' + esc(x.status) + '">' + esc(x.status) + '</span>' + (wait ? mvDays(x) : '') + '<span class="em">' + esc(x.id) + ' \u00b7 sent ' + esc(x.at) + (x.email ? ' \u00b7 ' + esc(x.email) : '') + '</span></div>' +
+        (wait ? mvPics(x) + '<div class="mv-act"><button class="btn sm pri" type="button" data-mvok="' + id + '">Approve</button>' +
+          '<select id="mvr_' + id + '" aria-label="Reason">' + MV_REASONS[k].map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select>' +
+          '<input type="text" id="mvn_' + id + '" maxlength="200" placeholder="Note to the marketer (optional; needed for Other)" aria-label="Note">' +
+          '<button class="btn sm" type="button" data-mvno="' + id + '">Reject</button></div>'
+          : '<div class="em" style="margin-top:6px">' + (x.decided ? 'Decided ' + esc(x.decided) : '') + (x.reason ? ' \u00b7 ' + esc(x.reason) : '') + '</div>') + '</div>';
+    }).join('');
+  }
+  function mvLoad() {
+    if (!MV) $('mvList').innerHTML = '<span class="em">Loading...</span>';
+    quiet('adminMkVerList', [], function (v) { MV = v.list || []; mvPaint(); }, function (m) { if ($('f_mkver').open) $('mvList').innerHTML = '<span class="em">' + esc(m) + '</span>'; });
+  }
+  function mvPicLoad(id) {
+    MVPIC[id] = { loading: true };
+    quiet('adminMkVerPics', [id], function (v) {
+      if (v.gone) { MVPIC[id] = { err: v.message || 'No longer waiting.' }; mvPaint(); return; }
+      MVPIC[id] = { a: v.a || '', b: v.b || '' }; mvPaint();
+    }, function (m) { MVPIC[id] = { err: m }; mvPaint(); });
+  }
+  function mvDecide(id, ok) {
+    var x = (MV || []).filter(function (r) { return r.id === id; })[0]; if (!x) return;
+    var why = '';
+    if (!ok) {
+      var sel = $('mvr_' + id).value, note = $('mvn_' + id).value.trim();
+      if (sel === 'Other' && !note) { toast('Type a note for the marketer.', true); $('mvn_' + id).focus(); return; }
+      why = sel === 'Other' ? note : sel + (note ? '. ' + note : '');
+      if (!confirm('Reject the request of ' + x.name + '?\n\nThey will be emailed: ' + why)) return;
+    } else if (!confirm(mvKind(x) === 'ver' ? 'Approve ' + x.name + '?\n\nThey get the Verified badge, and the selfie becomes their profile picture.' : 'Approve the new profile photo of ' + x.name + '?')) return;
+    call('adminMkVerDecide', [id, ok, why], function (r) { MV = r.list || []; delete MVPIC[id]; mvPaint(); toast(r.message || 'Saved.'); });
+  }
+  function mvCardHtml(c) {
+    var w = (MV || []).filter(function (x) { return x.key === c.key && x.status === 'Pending'; });
+    if (!c.sheetId) return '<span class="em">Not set up yet.</span>';
+    return (w.length ? '<span class="em">' + w.map(function (x) { return esc(x.type) + ' request waiting'; }).join(', ') + ' \u00b7 </span>' : '') +
+      '<button class="btn sm" type="button" data-mvmark="' + esc(c.key) + '" data-mvv="1">Mark as Verified</button> <button class="btn sm" type="button" data-mvmark="' + esc(c.key) + '" data-mvv="0">Mark as Unverified</button>';
+  }
+  function mvMark(key, v) {
+    var c = byKey(key); if (!c) return;
+    if (!confirm((v ? 'Mark ' : 'Remove the Verified badge of ') + (c.name || 'this marketer') + (v ? ' as Verified without an ID check?' : '?'))) return;
+    call('adminMkVerMark', [key, v], function (r) { MV = r.list || MV; mvPaint(); toast(r.message || 'Saved.'); });
+  }
+  $('f_mkver').addEventListener('toggle', function () { if (this.open && TOKEN) mvLoad(); });
+  $('mvReload').addEventListener('click', function () { MVPIC = {}; mvLoad(); });
+  $('mvFilter').addEventListener('change', mvPaint);
+  document.querySelector('.mv-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-mvt]') : null; if (!b) return;
+    var t = b.getAttribute('data-mvt');
+    if (t === 'pay') { showTab('billing'); var fr = $('f_receipts'); if (fr) { fr.open = true; setTimeout(function () { fr.scrollIntoView({ block: 'start' }); }, 60); } return; }
+    if (t === 'rep') { var fm = $('f_mkreports'); fm.open = true; setTimeout(function () { fm.scrollIntoView({ block: 'start' }); }, 60); return; }
+    MV_TAB = t; Array.prototype.forEach.call(document.querySelectorAll('.mv-tabs [data-mvt]'), function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+    mvPaint();
+  });
+  $('mvList').addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.getAttribute && t.getAttribute('data-mvzoom')) { var z = document.createElement('div'); z.className = 'mv-zoom'; z.innerHTML = '<img alt="" src="' + t.src + '">'; z.onclick = function () { z.remove(); }; document.body.appendChild(z); return; }
+    var b = t.closest ? t.closest('[data-mvok],[data-mvno]') : null; if (!b) return;
+    if (b.hasAttribute('data-mvok')) mvDecide(b.getAttribute('data-mvok'), true); else mvDecide(b.getAttribute('data-mvno'), false);
+  });
   function roleBadge(c) { return c.role ? '<span class="badge ' + (isMk(c) ? 'b-mk' : 'b-own') + '" title="Account type">' + (isMk(c) ? 'Marketer' : 'Owner') + '</span> ' : ''; }
   function histHTML(c) {
     var list = (S.payments || []).filter(function (p) { return p.key === c.key; }).slice(0, 5);
@@ -1363,6 +1493,7 @@
         '<dt>Resorts</dt><dd>' + resorts + '</dd>' +
         (isMk(c) ? '<dt>Public link</dt><dd data-ml="' + k + '">' + mlHtml(c) + '</dd>' : '') +      // update 9
         (isMk(c) ? '<dt>Reviews</dt><dd data-mr="' + k + '">' + mrHtml(c) + '</dd>' : '') +      // update 10
+        (isMk(c) ? '<dt>Verification</dt><dd>' + mvCardHtml(c) + '</dd>' : '') +      // update 11
         '<dt>Referral code</dt><dd>' + (refLine(c) || '<span class="em">None</span>') + '</dd>' +
         '<dt>Last sign-in</dt><dd>' + (c.directLogin ? esc(c.directLogin) : '<span class="em">Not recorded yet</span>') + (act ? ' <span class="badge ' + actCls + '">' + esc(act.label) + '</span>' : '') + '</dd>' +
         '<dt>License key</dt><dd><span class="badge b-code" data-copy="' + k + '" title="Click to copy">' + k + '</span></dd>' +
@@ -2243,6 +2374,7 @@
     if (b.hasAttribute('data-mlload')) { mlLoad(b.getAttribute('data-mlload')); return; }      // update 9
     if (b.hasAttribute('data-mlsave')) { mlSave(b.getAttribute('data-mlsave')); return; }
     if (b.hasAttribute('data-mrload')) { mrLoad(b.getAttribute('data-mrload')); return; }      // update 10
+    if (b.hasAttribute('data-mvmark')) { mvMark(b.getAttribute('data-mvmark'), b.getAttribute('data-mvv') !== '0'); return; }      // update 11
     if (b.hasAttribute('data-mrhide')) { mrHide(b.getAttribute('data-mrhide'), b.getAttribute('data-mrid')); return; }
     if (b.hasAttribute('data-pinreset')) { var pc = byKey(b.getAttribute('data-pinreset')); if (pc) openPinReset(pc); return; }
     var k = b.getAttribute('data-pay') || b.getAttribute('data-key') || b.getAttribute('data-edit') || b.getAttribute('data-dash') || b.getAttribute('data-loginlink') || b.getAttribute('data-k') || b.getAttribute('data-uncancel'), c = byKey(k);

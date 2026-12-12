@@ -414,7 +414,7 @@
       langSync(r);      // 2026-12-12: English / Filipino follows the account
       linkFind(r);      // 2026-12-11 (update 58): a link saved before, under any field, counts as created
       $('siScreen').hidden = true; $('app').hidden = false;
-      plan(r); fillProfile(); renderResorts(); tabStart();      // 2026-12-11 (tabs)
+      plan(r); VER = r.ver || null; fillProfile(); verPaint(); renderResorts(); tabStart();      // 2026-12-11 (tabs); 2026-12-12: verification
       Nav.arm();      // 2026-12-11 (back button)
       meSave();
       if (again) return;      // a quiet refresh: no pop-ups again
@@ -636,7 +636,7 @@
     $('tName').textContent = P.name || 'Your marketer name';
     avatar($('tAv'), PHOTO, P.name); avatar($('pPhoto'), PHOTO, P.name);
     $('pPhotoX').hidden = !PHOTO;
-    linkSync(P.slug); slugLock();
+    linkSync(P.slug); slugLock(); pendPaint();
   }
   /* 2026-12-11 (Booking App update 58): find an existing public link: the server's publicSlug / hasPublicLink, then
    * profile.slug, then older fields (marketerSlug, publicSlug, publicLink, url, link) or a stored .../<name>/resorts address. */
@@ -934,7 +934,8 @@
       return api('mkUpload', [TOKEN, c.full, c.thumb]).then(function (r) {
         busy(''); if (!r.ok) throw new Error(r.message);
         PICS[r.t] = c.thumb; PICS[r.f] = c.full; var p = { f: r.f, t: r.t };
-        PHOTO = p; avatar($('pPhoto'), p, $('pName').value); $('pPhotoX').hidden = false; cardDraw(); msg('pMsg', 'Photo ready. Press Save profile to keep it.', 'ok');
+        PHOTO = p; avatar($('pPhoto'), p, $('pName').value); $('pPhotoX').hidden = false; cardDraw();
+        msg('pMsg', VER && VER.s === 'v' ? 'Photo ready. Press Save profile to send it for approval. Your current photo stays until it is approved.' : 'Photo ready. Press Save profile to keep it.', 'ok');
       });
     }).catch(function (e) { busy(''); msg('pMsg', e.message, 'err'); });
   });
@@ -963,10 +964,101 @@
       if (r.code === 'locked') { msg('pMsg', r.message, 'err'); load(); return; }
       if (!r.ok) { msg('pMsg', r.message, 'err'); var f = { name: 'pName', slug: 'pSlug', fb: 'pFb', email: 'pEmail' }[r.field]; if (f) fx($(f)); return; }
       var ph0 = (D && D.profile.photo && D.profile.photo.f) || '';      // update 59: a new profile photo redraws the preview card
-      D = r.data; fillProfile(); meSave(); msg('pMsg', D.profile.on ? 'Saved. Your page is live.' : 'Saved. Your page is hidden for now.', 'ok'); toast('Profile saved');
+      if (r.ver) VER = r.ver;      // 2026-12-12 (update 70)
+      D = r.data; fillProfile(); verPaint(); meSave();
+      if (r.pending) { msg('pMsg', 'Saved. Your new photo is waiting for approval; your current photo stays on your page until then.', 'ok'); toast('Photo sent for approval'); }
+      else if (r.photoError) msg('pMsg', 'Saved, but ' + r.photoError.charAt(0).toLowerCase() + r.photoError.slice(1), 'err');
+      else { msg('pMsg', D.profile.on ? 'Saved. Your page is live.' : 'Saved. Your page is hidden for now.', 'ok'); toast('Profile saved'); }
       if (((D.profile.photo && D.profile.photo.f) || '') !== ph0 && CBASE) cardRegen(r.kick);
     }, function (e) { busy(''); msg('pMsg', 'Could not save: ' + e.message, 'err'); });
   }
+  /* ---------- 2026-12-12 (Booking App update 70): verification and the held profile photo ----------
+   * VER (from mkGet / mkSaveProfile / mkVerSubmit): {s 'u' | 'p' | 'v', at, why, due, pend {t, f, at}, pr {at, why}}.
+   * An older server sends none: nothing shows. The selfie goes through Crop (square, like the profile photo) because it
+   * becomes the profile photo when approved; the ID is made smaller on the phone (1600 px JPEG). */
+  var VER = null, VF = { id: '', sf: null };
+  var SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>';
+  var CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  var WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/></svg>';
+  function dayTxt(ms) { try { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; } }
+  function verPaint() {
+    var b = $('vb'), c = $('tVer'), V = VER;
+    if (!V || !V.s) { b.hidden = true; c.hidden = true; return; }
+    c.hidden = false; c.className = 'vchip ' + V.s; c.textContent = V.s === 'v' ? '\u2713 Verified' : V.s === 'p' ? 'In review' : 'Unverified';
+    $('pPhotoHint').textContent = V.s === 'v' ? 'You are Verified: a new photo is checked by RD Booking before it shows (within 7 days). Your current photo stays until then.' : 'A clear face or logo, shown at the top of your page.';
+    if (V.s === 'v') { b.hidden = true; pendPaint(); return; }
+    b.hidden = false;
+    if (V.s === 'p') { b.className = 'vb p'; b.innerHTML = '<span class="vb-ic">' + CLOCK + '</span><div><b>Verification in Progress</b><span>We received your ID and selfie' + (V.at ? ' on ' + esc(dayTxt(V.at)) : '') + '. You will get a reply by email' + (V.due ? ' by ' + esc(dayTxt(V.due)) : ' within 7 days') + '.</span></div>'; }
+    else if (V.why) { b.className = 'vb r'; b.innerHTML = '<span class="vb-ic">' + WARN + '</span><div><b>Your verification was not approved</b><span>Reason: ' + esc(V.why) + '</span></div><button class="btn sm" type="button" data-vfopen>Try again</button>'; }
+    else { b.className = 'vb u'; b.innerHTML = '<span class="vb-ic">' + SHIELD + '</span><div><b>Click here to Get Verified</b><span>Your account is Unverified. Send your ID and a selfie to get the Verified badge on your page and in the Marketers List.</span></div><button class="btn sm" type="button" data-vfopen>Get Verified</button>'; }
+    pendPaint();
+  }
+  function pendPaint() {
+    var e = $('pPend'), V = VER; if (!e) return;
+    if (V && V.pend) {
+      e.className = 'pend'; e.hidden = false;
+      e.innerHTML = '<span class="pthumb">' + img(V.pend.t) + '</span><div><b>New photo pending approval.</b> Your current photo stays on your page until RD Booking approves it (within 7 days).</div>' +
+        '<button class="btn sm" type="button" id="pPendNew">Choose another</button><button class="btn sm bad" type="button" id="pPendX">Cancel request</button>';
+      fillImgs(e);
+    } else if (V && V.pr && V.pr.why && V.s === 'v') {
+      e.className = 'pend r'; e.hidden = false;
+      e.innerHTML = '<div><b>Your new photo was not approved.</b> Reason: ' + esc(V.pr.why) + '. Your current photo stays.</div><button class="btn sm" type="button" id="pPendNew">Choose another</button>';
+    } else { e.hidden = true; e.innerHTML = ''; }
+  }
+  $('pPend').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (t.id === 'pPendNew') { $('pPhotoIn').click(); return; }
+    if (t.id === 'pPendX') {
+      if (!confirm('Cancel the photo request? Your current photo stays.')) return;
+      busy('Cancelling the request...');
+      api('mkPhotoCancel', [TOKEN]).then(function (r) { busy(''); if (r.ver) VER = r.ver; pendPaint(); toast('Photo request cancelled'); }, function (e2) { busy(''); msg('pMsg', e2.message, 'err'); });
+    }
+  });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('[data-vfopen], #vb.u') : null;
+    if (t) vfOpen();
+  });
+  function vfCheck() { $('vfGo').disabled = !(VF.id && VF.sf && $('vfOk').checked); }
+  function vfOpen() {
+    if (!VER || VER.s === 'v' || VER.s === 'p') return;
+    if (!(D && D.profile && D.profile.slug)) { toast('Create your public link first'); tab('prof'); return; }
+    VF = { id: '', sf: null }; $('vfOk').checked = false; msg('vfMsg', '');
+    $('vfId').classList.remove('ok'); $('vfSf').classList.remove('ok');
+    $('vfId').innerHTML = '<span aria-hidden="true" style="font-size:30px">&#129706;</span><b>Valid Government / Company ID</b><small>The whole card, readable, no glare</small>';
+    $('vfSf').innerHTML = '<span aria-hidden="true" style="font-size:30px">&#129331;</span><b>Selfie</b><small>Your face, clear and well lit. It becomes your profile photo when approved.</small>';
+    vfCheck(); $('vfBg').hidden = false; setTimeout(function () { fx($('vfId')); }, 30);
+  }
+  function vfClose() { $('vfBg').hidden = true; VF = { id: '', sf: null }; }
+  $('vfNo').onclick = vfClose;
+  $('vfBg').onclick = function (e) { if (e.target === this) vfClose(); };
+  $('vfId').onclick = function () { $('vfIdIn').click(); };
+  $('vfSf').onclick = function () { $('vfSfIn').click(); };
+  $('vfOk').onchange = vfCheck;
+  $('vfIdIn').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+    msg('vfMsg', '');
+    decode(f).then(function (im) {
+      var d = shrink(im, 1600, 0.85, 'image/jpeg'); if (d.length > 2900000) d = shrink(im, 1200, 0.8, 'image/jpeg');
+      VF.id = d; $('vfId').classList.add('ok'); $('vfId').innerHTML = '<img alt="Your ID" src="' + d + '"><small>Tap to change</small>'; vfCheck();
+    }).catch(function () { msg('vfMsg', 'That picture could not be opened. Please choose another.', 'err'); });
+  });
+  $('vfSfIn').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+    msg('vfMsg', '');
+    Crop.open(f).then(function (c) {
+      if (!c) return;
+      VF.sf = c; $('vfSf').classList.add('ok'); $('vfSf').innerHTML = '<img alt="Your selfie" src="' + c.thumb + '"><small>Tap to change</small>'; vfCheck();
+    }).catch(function (e) { msg('vfMsg', e.message, 'err'); });
+  });
+  $('vfGo').onclick = function () {
+    if ($('vfGo').disabled) return;
+    busy('Sending your verification request...');
+    api('mkVerSubmit', [TOKEN, VF.id, VF.sf.full, VF.sf.thumb]).then(function (r) {
+      busy('');
+      if (!r.ok) { msg('vfMsg', r.message || 'Could not send. Please try again.', 'err'); return; }
+      if (r.ver) VER = r.ver; vfClose(); verPaint(); toast(r.message || 'Sent. Verification in Progress');
+    }, function (e) { busy(''); msg('vfMsg', 'Could not send: ' + e.message, 'err'); });
+  };
   function copyLink() {
     var u = pageUrl(D.profile.slug);
     (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Link copied'); }, function () { prompt('Copy your page link:', u); });
@@ -1657,7 +1749,7 @@
     var STEPS = [], N = 1, armed = false, guard = false, pend = 0, queue = [], pendT = null, exiting = false, silent = false;
     var POPS = { exBg: function () { $('exNo').onclick(); }, crBg: function () { $('crNo').onclick(); }, baBg: function () { $('baNo').onclick(); },
       instBg: function () { $('instOk').onclick(); }, lkBg: function () { $('lkNo').onclick(); }, qrBg: function () { $('qrBg').hidden = true; },
-      rnBg: function () { rnClose(); }, edBg: function () { edClose(false); } };
+      rnBg: function () { rnClose(); }, edBg: function () { edClose(false); }, vfBg: function () { $('vfNo').onclick(); } };      // 2026-12-12: vfBg
     function push(st) {
       if (pend) { queue.push(st); return; }
       if (!guard) { history.pushState({ mk: 1 }, ''); guard = true; }

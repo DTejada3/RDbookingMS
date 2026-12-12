@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- 2026-12-12 (Booking App update 70): the public list of active Resort Marketers. Data: listMarketers (no keys, no emails);
+     photos: getMarketerPhotos(<name>, [photo id]) one card at a time, kept on the device (IndexedDB rd_mk_img, shared with the showcase). -->
+<title>All Resort Marketers List · RD Booking</title>
+<meta name="description" content="Browse active resort marketers, see who is Verified, their ratings, and the resorts they promote.">
+<link rel="canonical" href="https://rdbookingms.com/marketers-list/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RD Booking Management System">
+<meta property="og:url" content="https://rdbookingms.com/marketers-list/">
+<meta property="og:title" content="All Resort Marketers List">
+<meta property="og:description" content="Browse active resort marketers, see who is Verified, their ratings, and the resorts they promote.">
+<meta property="og:image" content="https://rdbookingms.com/marketers-list/og.jpg">
+<meta property="og:image:secure_url" content="https://rdbookingms.com/marketers-list/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="All Resort Marketers List: the directory of resort marketing leaders and hospitality growth experts">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="All Resort Marketers List">
+<meta name="twitter:description" content="Browse active resort marketers, see who is Verified, their ratings, and the resorts they promote.">
+<meta name="twitter:image" content="https://rdbookingms.com/marketers-list/og.jpg">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0F766E">
+<script>try { var dk = localStorage.getItem('rd_dark'); if (dk === '1' || (dk === null && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.className = 'dark'; } catch (e) {}</script>
+<script src="/config.js"></script>
+<script src="/analytics.js" defer></script>
+<style>
+  :root { --bg:#F8FAFC; --card:#fff; --ink:#0F172A; --muted:#475569; --line:#E2E8F0; --t:#0F766E; --tl:#CCFBF1; --tt:#115E59; --am:#B45309; --aml:#FEF3C7; --amt:#92400E; --nav:#0B2540; --sl:#F1F5F9; }
+  html.dark { --bg:#0B1220; --card:#111A2B; --ink:#E2E8F0; --muted:#94A3B8; --line:#24324A; --tl:#0D3B37; --tt:#5EEAD4; --aml:#3A2A07; --amt:#FBBF24; --am:#FBBF24; --sl:#1E293B; color-scheme:dark; }
+  * { box-sizing:border-box; min-width:0; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; overflow-x:clip; }
+  a { color:inherit; }
+  :focus-visible { outline:3px solid #2DD4BF; outline-offset:2px; }
+  .rec { position:sticky; top:0; z-index:20; background:linear-gradient(90deg, #0B2540, #0F766E); color:#fff; padding:10px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); padding-top:max(10px, env(safe-area-inset-top)); box-shadow:0 2px 10px rgba(15,23,42,.18); }
+  .rec-in { max-width:1180px; margin:0 auto; display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; }
+  .rec-t { flex:1 1 200px; font-weight:700; font-size:15.5px; color:#fff; text-decoration:none; }
+  .rec-b { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 18px; border-radius:999px; background:#fff; color:#0B2540; font-weight:800; text-decoration:none; white-space:nowrap; }
+  .rec-b:hover { background:#CCFBF1; }
+  .hero { background:var(--nav); color:#fff; }
+  .hero-in { max-width:1180px; margin:0 auto; padding:28px 16px 30px; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 420px); gap:22px; align-items:center; }
+  .hero h1 { font-size:clamp(30px, 5vw, 46px); line-height:1.05; margin:0 0 10px; font-weight:800; }
+  .hero h1 em { font-style:normal; color:#5EEAD4; }
+  .hero p { margin:0; color:#CBD5E1; max-width:56ch; }
+  .hero img { width:100%; height:auto; border-radius:14px; display:block; border:1px solid rgba(255,255,255,.12); }
+  @media (max-width:760px) { .hero-in { grid-template-columns:minmax(0, 1fr); } .hero img { display:none; } }
+  main { max-width:1180px; margin:0 auto; padding:18px 16px 30px; }
+  .tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 6px; }
+  .tools input { flex:1 1 220px; height:46px; font-size:16px; border:1px solid var(--line); border-radius:12px; padding:0 14px; background:var(--card); color:var(--ink); }
+  .pills { display:flex; gap:6px; flex-wrap:wrap; }
+  .pills button { min-height:40px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+  .pills button[aria-pressed=true] { background:var(--t); border-color:var(--t); color:#fff; }
+  .count { color:var(--muted); font-size:14px; margin:6px 0 14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:14px; }
+  .mc { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 14px 14px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; }
+  .av { width:104px; height:104px; border-radius:50%; overflow:hidden; display:grid; place-items:center; font-weight:800; font-size:34px; color:#fff; background:#0F766E; border:4px solid var(--card); box-shadow:0 0 0 3px var(--t); flex:none; }
+  .av img { width:100%; height:100%; object-fit:cover; display:block; }
+  .nm { display:flex; align-items:baseline; justify-content:center; gap:4px 8px; flex-wrap:wrap; margin-top:8px; }
+  .nm b { font-size:17px; overflow-wrap:anywhere; }
+  .st { font-size:14.5px; font-weight:800; color:var(--am); white-space:nowrap; }
+  .st small { font-weight:500; color:var(--muted); font-size:12.5px; }
+  .st.none { color:var(--muted); font-weight:500; font-size:13px; }
+  .bd { display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:700; border-radius:999px; padding:3px 10px; }
+  .bd svg { width:14px; height:14px; }
+  .bd.v { background:var(--tl); color:var(--tt); } .bd.p { background:var(--aml); color:var(--amt); } .bd.u { background:var(--sl); color:var(--muted); }
+  .meta { font-size:13px; color:var(--muted); }
+  .go { margin-top:auto; width:100%; display:inline-flex; align-items:center; justify-content:center; min-height:44px; border-radius:12px; background:var(--t); color:#fff; font-weight:700; text-decoration:none; }
+  .go:hover { background:#115E59; }
+  .sk .av { background:var(--sl); box-shadow:none; } .sk i { display:block; height:12px; border-radius:6px; background:var(--sl); width:70%; margin:6px auto; }
+  .empty { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:26px 18px; text-align:center; color:var(--muted); }
+  .empty a { color:var(--t); font-weight:700; }
+  .join { margin:26px 0 0; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; }
+  .join div { flex:1 1 260px; } .join h2 { margin:0 0 4px; font-size:20px; } .join p { margin:0; color:var(--muted); font-size:14.5px; }
+  .join a { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:0 20px; border-radius:12px; background:var(--t); color:#fff; font-weight:800; text-decoration:none; }
+  footer { text-align:center; font-size:13px; color:var(--muted); padding:8px 16px 30px; }
+  footer a { color:var(--t); font-weight:600; display:inline-block; padding:10px 6px; }
+</style>
+</head>
+<body>
+<div class="rec" role="region" aria-label="Become a resort marketer"><div class="rec-in">
+  <a class="rec-t" href="/?signup=marketer">Click here to become a resort Marketer</a>
+  <a class="rec-b" href="/?signup=marketer">Join free →</a>
+</div></div>
+<header class="hero"><div class="hero-in">
+  <div>
+    <h1>All Resort Marketers <em>List</em></h1>
+    <p>Find a resort marketer near you. Verified marketers had their identity checked by RD Booking. Open a marketer to see the resorts they promote.</p>
+  </div>
+  <img src="/marketers-list/og.jpg" alt="" width="1200" height="630">
+</div></header>
+<main>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search by name or area" aria-label="Search marketers" autocomplete="off">
+    <div class="pills" role="group" aria-label="Show">
+      <button type="button" data-f="" aria-pressed="true">All</button>
+      <button type="button" data-f="v" aria-pressed="false">Verified</button>
+      <button type="button" data-f="p" aria-pressed="false">In progress</button>
+      <button type="button" data-f="u" aria-pressed="false">Unverified</button>
+    </div>
+  </div>
+  <p class="count" id="count" aria-live="polite">Loading marketers...</p>
+  <div class="grid" id="grid"></div>
+  <section class="join" aria-labelledby="hJoin"><div><h2 id="hJoin">Promote resorts? Get your own page.</h2><p>Make a free Resort Marketer page with your resorts, photos and contacts, then get Verified.</p></div><a href="/?signup=marketer">Click here to become a resort Marketer</a></section>
+</main>
+<footer>Powered by <a href="/">RD Booking Management System</a> · <a href="/terms.html#marketers">Marketer Terms</a> · <a href="/privacy.html">Privacy</a></footer>
+<script>
+(function () {
+  'use strict';
+  var API = String(window.RD_API_URL || '').trim(), KEEP = 'rd_mkl', LIST = null, F = '', Q = '';
+  var BADGE = { v: ['v', 'Verified'], p: ['p', 'Verification in Progress'], u: ['u', 'Unverified'] };
+  var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1.5l2.6 2 3.2-.3 1 3.1 2.7 1.8-1 3.1 1 3.1-2.7 1.8-1 3.1-3.2-.3-2.6 2-2.6-2-3.2.3-1-3.1L2.5 14.3l1-3.1-1-3.1 2.7-1.8 1-3.1 3.2.3z"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var COLORS = ['#0F766E', '#7C3AED', '#DB2777', '#0E7490', '#EA580C', '#4F46E5', '#15803D', '#B45309'];
+  function $(id) { return document.getElementById(id); }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function initials(n) { return String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '?'; }
+  function color(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return COLORS[h % COLORS.length]; }
+  function api(fn, args) {
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) return Promise.reject(new Error('The server link is not set.'));
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: fn, args: args }) })
+      .then(function (r) { return r.json(); })
+      .then(function (o) { if (!o || !o.ok) throw new Error((o && o.error) || 'The server did not answer.'); return o.result; });
+  }
+  /* pictures kept on this device (the same store as the marketer pages; ids never change) */
+  var IMG = (function () {
+    var db = null, opening = null;
+    function open() {
+      if (db) return Promise.resolve(db); if (opening) return opening;
+      opening = Promise.race([new Promise(function (ok) {
+        try {
+          var rq = indexedDB.open('rd_mk_img');
+          rq.onupgradeneeded = function () { var d = rq.result; if (!d.objectStoreNames.contains('p')) d.createObjectStore('p'); if (!d.objectStoreNames.contains('m')) d.createObjectStore('m'); };
+          rq.onsuccess = function () { var d = rq.result; if (d.objectStoreNames.contains('p') && d.objectStoreNames.contains('m')) { db = d; ok(d); } else { d.close(); ok(null); } };
+          rq.onerror = rq.onblocked = function () { ok(null); };
+        } catch (e) { ok(null); }
+      }), new Promise(function (ok) { setTimeout(function () { ok(null); }, 1500); })]);
+      return opening;
+    }
+    return {
+      get: function (id) { return open().then(function (d) { if (!d) return null; return new Promise(function (ok) { try { var r = d.transaction('p').objectStore('p').get(id); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; } catch (e) { ok(null); } }); }); },
+      put: function (id, data) { if (!data || data.length > 700000) return; open().then(function (d) { if (!d) return; try { var t = d.transaction(['p', 'm'], 'readwrite'); t.objectStore('p').put(data, id); t.objectStore('m').put(Date.now(), id); } catch (e) {} }); }
+    };
+  })();
+  var queue = [], running = 0;
+  function pump() {
+    while (running < 3 && queue.length) {
+      (function (job) {
+        running++;
+        IMG.get(job.id).then(function (hit) {
+          if (hit) return hit;
+          return api('getMarketerPhotos', [job.s, [job.id]]).then(function (r) { var d = r && r.pics && r.pics[job.id]; if (d) IMG.put(job.id, d); return d || null; }, function () { return null; });
+        }).then(function (d) { if (d) job.el.innerHTML = '<img alt="" src="' + d + '">'; }).then(function () { running--; pump(); }, function () { running--; pump(); });
+      })(queue.shift());
+    }
+  }
+  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (!e.isIntersecting) return; io.unobserve(e.target); queue.push({ el: e.target, s: e.target.getAttribute('data-s'), id: e.target.getAttribute('data-ph') }); pump(); });
+  }, { rootMargin: '300px' }) : null;
+  function card(m) {
+    var b = BADGE[m.v] || BADGE.u, url = '/' + encodeURIComponent(m.s) + '/resorts';
+    return '<article class="mc"><span class="av" style="background:' + color(m.s) + '"' + (m.ph ? ' data-s="' + esc(m.s) + '" data-ph="' + esc(m.ph) + '"' : '') + ' aria-hidden="true">' + esc(initials(m.n)) + '</span>' +
+      '<div class="nm"><b>' + esc(m.n) + '</b>' + (m.k ? '<span class="st" title="' + m.k + ' rating' + (m.k === 1 ? '' : 's') + '">★ ' + Number(m.r).toFixed(1) + ' <small>(' + m.k + ')</small></span>' : '<span class="st none">No ratings yet</span>') + '</div>' +
+      '<span class="bd ' + b[0] + '">' + (m.v === 'v' ? CHECK : '') + b[1] + '</span>' +
+      '<span class="meta">' + [m.a ? esc(m.a) : '', m.c ? m.c + ' resort' + (m.c === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') + '</span>' +
+      '<a class="go" href="' + url + '" aria-label="View the resorts of ' + esc(m.n) + '">View My Resorts</a></article>';
+  }
+  function paint() {
+    var g = $('grid'); if (!LIST) return;
+    var q = Q.toLowerCase(), list = LIST.filter(function (m) { return (!F || m.v === F) && (!q || (m.n + ' ' + m.a + ' ' + m.s).toLowerCase().indexOf(q) >= 0); });
+    $('count').textContent = LIST.length ? (list.length === LIST.length ? LIST.length + ' active marketer' + (LIST.length === 1 ? '' : 's') : list.length + ' of ' + LIST.length + ' marketers') : '';
+    if (!LIST.length) { g.innerHTML = '<div class="empty">No marketers are listed yet. <a href="/?signup=marketer">Be the first resort Marketer</a>.</div>'; return; }
+    if (!list.length) { g.innerHTML = '<div class="empty">No marketer matches that. Try another name or area.</div>'; return; }
+    g.innerHTML = list.map(card).join('');
+    Array.prototype.forEach.call(g.querySelectorAll('.av[data-ph]'), function (el) { if (io) io.observe(el); else { queue.push({ el: el, s: el.getAttribute('data-s'), id: el.getAttribute('data-ph') }); pump(); } });
+  }
+  function show(list) { LIST = (list || []).filter(function (m) { return m && m.s && m.n; }); paint(); }
+  $('q').addEventListener('input', function () { Q = this.value.trim(); paint(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.pills [data-f]'), function (b) {
+    b.addEventListener('click', function () { F = b.getAttribute('data-f'); Array.prototype.forEach.call(document.querySelectorAll('.pills [data-f]'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); paint(); });
+  });
+  var kept = null; try { kept = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch (e) {}
+  if (kept && kept.list && Date.now() - kept.at < 864e5) show(kept.list);
+  else $('grid').innerHTML = new Array(7).join('<div class="mc sk"><span class="av"></span><i></i><i style="width:45%"></i></div>');
+  function fetchList(n) {
+    api('listMarketers', []).then(function (r) {
+      if (!r || r.ok === false) throw new Error((r && r.message) || 'The list could not load.');
+      try { localStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), list: r.list || [] })); } catch (e) {}
+      if (!kept || JSON.stringify(kept.list) !== JSON.stringify(r.list || [])) show(r.list || []);
+    }).catch(function (e) {
+      if (n < 1) { setTimeout(function () { fetchList(n + 1); }, 2500); return; }
+      if (!LIST) { $('grid').innerHTML = '<div class="empty">The list could not load right now. Please try again in a minute.</div>'; $('count').textContent = ''; }
+    });
+  }
+  fetchList(0);
+})();
+</script>
+</body>
+</html>

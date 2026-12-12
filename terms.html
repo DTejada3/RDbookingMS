@@ -10,16 +10,31 @@
 <script src="config.js"></script>
 <script src="gas-bridge.js"></script>
 <script src="analytics.js" defer></script>
-<style>body{margin:0;background:#fff}#msg{font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:0 auto;padding:24px 18px;color:#5b6f75}.tfoot{font-family:Arial,Helvetica,sans-serif;text-align:center;font-size:13px;color:#5b6f75;padding:8px 18px 32px}.tfoot a{color:#0b6d79;font-weight:600;display:inline-block;padding:12px 6px}</style>
+<style>body{margin:0;background:#fff}#msg{font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:0 auto;padding:24px 18px;color:#5b6f75}.tfoot{font-family:Arial,Helvetica,sans-serif;text-align:center;font-size:13px;color:#5b6f75;padding:8px 18px 32px}.tfoot a{color:#0b6d79;font-weight:600;display:inline-block;padding:12px 6px}#marketers{font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:0 auto;padding:8px 18px 8px;color:#17333a;line-height:1.55;scroll-margin-top:12px}#marketers h2{font-size:20px;margin:18px 0 8px;color:#0b6d79}#marketers li{margin:6px 0}</style>
 </head>
 <body>
 <div id="terms"><p id="msg">Loading the Terms and Conditions…</p></div>
+<!-- 2026-12-12 (Booking App update 70): Resort Marketer verification terms (the same text is in marketer/index.html) -->
+<section id="marketers" aria-label="Resort Marketer terms">
+<h2>Resort Marketer accounts: verification</h2>
+<ol>
+  <li><b>Status.</b> Every Resort Marketer account has one of three statuses, shown on its public page and in the Marketers List (rdbookingms.com/marketers-list): <b>Unverified</b> (the default for every new account), <b>Verification in Progress</b> (a request was sent and is being reviewed), or <b>Verified</b> (approved by RD Booking).</li>
+  <li><b>What to send.</b> To request verification you upload (a) a clear photo of a valid government-issued or company ID in your own name, and (b) a selfie taken by you that clearly shows your face. Pictures that are edited, belong to someone else, or don't match each other will be rejected, and the account may be suspended.</li>
+  <li><b>Review time.</b> We review each request and reply within 7 days. We may approve or reject it, and we will say why when we reject. You may send a new request after a rejection.</li>
+  <li><b>Your selfie.</b> When a request is approved, the selfie becomes your public profile picture.</li>
+  <li><b>Profile picture changes.</b> Once Verified, any new profile picture must be approved by RD Booking (License Admin) before it is shown publicly. Until then your current picture stays.</li>
+  <li><b>Your ID.</b> ID pictures are used only to confirm who you are. They are kept privately, never shown on any public page, and deleted 30 days after a decision. See the Privacy Policy.</li>
+  <li><b>What Verified means.</b> Verified confirms only that we checked the identity of the account holder. It is not an endorsement of any resort, price or offer. Guests deal with Marketers and resorts directly.</li>
+  <li><b>Removal.</b> We may remove the Verified status, or hide an account from the Marketers List, if the account breaks these Terms or we receive credible reports about it.</li>
+</ol>
+</section>
 <p class="tfoot"><a href="privacy.html">Privacy Policy</a> &middot; <a href="./">Open the booking app</a></p>
 <script>
   google.script.run
     .withSuccessHandler(function (html) {
       document.getElementById('terms').innerHTML = html || '<p id="msg">The Terms and Conditions are not available right now.</p>';
       var h = document.querySelector('#terms h1'); if (h) document.title = h.textContent;
+      if (location.hash === '#marketers') { var mk = document.getElementById('marketers'); if (mk) mk.scrollIntoView(); }
     })
     .withFailureHandler(function (e) {
       document.getElementById('msg').textContent = 'Could not load the Terms and Conditions: ' + (e && e.message ? e.message : e);

@@ -5314,23 +5314,29 @@
     $('regReferralBanner').hidden = $('regReferralBox').hidden = !enabled;
     $('regReferralText').textContent = enabled ? (rf.banner || 'Have an invitation? Add the referral code below and reward the person who invited you.') : '';
     $('regPromoBox').hidden = !(SIGNUP && SIGNUP.promo && SIGNUP.promo.on) && !$('regPromo').value;     // shown while the provider has an active promo code
-    $('regRole').hidden = !(SIGNUP && SIGNUP.marketer && SIGNUP.marketer.on);      // update 69: offered by the provider
-    if ($('regRole').hidden) { var o0 = document.querySelector('input[name=regRole][value=Owner]'); if (o0) o0.checked = true; }
-    else if (SIGNUP_MK) { var m0 = document.querySelector('input[name=regRole][value=Marketer]'); if (m0) m0.checked = true; SIGNUP_MK = false; }      // update 72: chosen once
+    // update 79: no Owner / Marketer choice on the form: the link that opened it decides (REG_MK)
+    $('regRole').hidden = true;
+    var mk0 = document.querySelector('input[name=regRole][value=' + (REG_MK ? 'Marketer' : 'Owner') + ']'); if (mk0) mk0.checked = true;
     regRoleSync_();
   }
   // update 69: Resort Owner (the booking app) or Resort Marketer (profile + photo showcase at /marketer)
-  function regRole_() { var r = document.querySelector('input[name=regRole]:checked'); return !$('regRole').hidden && r && r.value === 'Marketer' ? 'Marketer' : 'Owner'; }
+  function regRole_() { return REG_MK ? 'Marketer' : 'Owner'; }      // update 79: from the link (/marketer, /marketers-list = Marketer; anything else = Owner)
+  function regMkClosed_() { return REG_MK && !!SIGNUP && !(SIGNUP.marketer && SIGNUP.marketer.on); }
   function regRoleSync_() {
     var mk = regRole_() === 'Marketer';
     $('regNameLbl').textContent = mk ? 'Marketer name' : 'Business name';
     $('regName').setAttribute('autocomplete', mk ? 'name' : 'organization');
     $('regRoleNote').hidden = !mk;
-    if (licMode === 'reg' && !$('regRole').hidden) { $('licTitle').textContent = mk ? 'Start your free Resort Marketer demo' : 'Start your free 7-day demo';      // update 72
+    if (licMode === 'reg') { $('licTitle').textContent = mk ? 'Start your free Resort Marketer demo' : 'Start your free 7-day demo';      // update 72 (79: always)
       if (!(LIC && LIC.hosted === false)) $('licText').textContent = mk ? 'Tell us who you are and your Marketer page opens straight away. Your license key is also emailed to you for safekeeping. One demo per email address.' : 'Tell us who you are and the app opens straight away. Your license key is also emailed to you for safekeeping. One demo per email address.'; }
     // update 71: the referral program is for Resort Owners only, so a Marketer sign-up has no referral code
     var rfOn = !!(SIGNUP && SIGNUP.referral && SIGNUP.referral.on);
     $('regReferralBanner').hidden = $('regReferralBox').hidden = mk || !rfOn;
+    var tl = $('regTermsLink'), tu = SIGNUP && SIGNUP.terms && SIGNUP.terms.url;      // update 79: Marketers open the Marketer section of the Terms
+    if (tl && tu) tl.href = mk && /terms\.html/.test(tu) ? tu.replace(/#.*$/, '') + '#marketers' : tu;
+    if (tl) tl.textContent = mk ? 'Terms and Conditions (including the Resort Marketer terms)' : 'Terms and Conditions';
+    $('btnLicReg').textContent = mk ? 'Start my free Marketer demo' : 'Start my free 7-day demo';
+    if (regMkClosed_()) licMsg('Resort Marketer sign-ups are closed right now. Please try again later.');
   }
   function mkPortal_() { return '/marketer/'; }      // update 73: opened with target=_blank, so it never loads inside the installed RD Booking window
   // promo code on the registration form: checked when "Apply" is pressed (and again by the server on submit)
@@ -5360,16 +5366,18 @@
   var regOpenedAt = 0;      // update 47: when the demo form was opened (robots send it at once)
   // update 72: "Start a free demo" on /marketer opens rdbookingms.com/?signup=marketer: the sign-up form at once, Resort Marketer chosen
   var SIGNUP_MK = /[?&]signup=marketer(&|$)/.test(location.search);
+  var REG_MK = false;      // update 79: this sign-up is for a Resort Marketer (opened from /marketer or /marketers-list)
   function signupMkOpen_() {
     if (!SIGNUP_MK || TOKEN || PROVIDER) return false;
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}      // a reload or Back to sign-in acts normally
-    regOpenedAt = Date.now(); licMode = 'reg'; licMsg(''); $('licRenew').innerHTML = '';
+    regOpenedAt = Date.now(); licMode = 'reg'; REG_MK = true; licMsg(''); $('licRenew').innerHTML = '';
     $('licScreen').style.display = 'flex'; licGate(activateState_()); loadSignupInfo();      // over the PIN screen the page shows at start
     return true;
   }
   function doRegister() {
     var n = $('regName').value.trim(), em = $('regEmail').value.trim();
     var role = regRole_();      // update 69
+    if (regMkClosed_()) { licMsg('Resort Marketer sign-ups are closed right now. Please try again later.'); return; }      // update 79
     if (!n) { licMsg(role === 'Marketer' ? 'Please enter your marketer name.' : 'Please enter your business name.'); return; }
     if (!em) { licMsg('Please enter your email address.'); return; }
     if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(em)) { licMsg('Please enter a valid email address, like name@example.com.'); $('regEmail').focus(); return; }   // update 47
@@ -6142,7 +6150,8 @@
       supported: supported
     };
   })();
-  $('lnkLicDemo').addEventListener('click', function(){ regOpenedAt = Date.now(); licMode = 'reg'; licMsg(''); $('licRenew').innerHTML = ''; licGate(activateState_()); loadSignupInfo(); $('regName').focus(); });
+  $('lnkLicDemo').addEventListener('click', function(){ regOpenedAt = Date.now(); licMode = 'reg'; REG_MK = false;      // update 79: "No account yet?" = Resort Owner
+    licMsg(''); $('licRenew').innerHTML = ''; licGate(activateState_()); loadSignupInfo(); $('regName').focus(); });
   $('lnkLicHaveKey').addEventListener('click', function(){ licMode = ''; licMsg(''); $('licRenew').innerHTML = ''; licGate(activateState_()); $('licKey').focus(); });
   $('btnLicRetry').addEventListener('click', function(){ bootLicense(true); });
   $('lnkLicKey').addEventListener('click', function(){ licMode = 'key'; licMsg(''); $('licKeyBox').style.display = ''; this.style.display = 'none'; $('licKey').focus(); });
