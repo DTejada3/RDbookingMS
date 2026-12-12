@@ -408,7 +408,18 @@
     busy('Loading resort portfolio...');
     return api('mkGet', [TOKEN]).then(function (r) { busy(''); lastPut(r); shown(r); mark('open'); }, function (e) { busy(''); if (TOKEN) msg('siMsg', 'Could not open your page: ' + e.message, 'err'); });
   }
+
+  /* announcement from the provider (Code 71): {t, to: all|owners|marketers, end, id}; closed ones stay closed on this device */
+  function annShow_(a) {
+    var bar = document.getElementById('annBar'); if (!bar) return;
+    var x = ''; try { x = localStorage.getItem('rd_mk_ann_x') || ''; } catch (e) {}
+    var ok = a && a.t && a.id && (a.to === 'all' || a.to === 'marketers') && x !== a.id;
+    bar.hidden = !ok; if (!ok) return;
+    document.getElementById('annT').textContent = a.t;
+    document.getElementById('annX').onclick = function () { try { localStorage.setItem('rd_mk_ann_x', a.id); } catch (e) {} bar.hidden = true; };
+  }
   function shown(r, again) {
+    if (r && 'ann' in r) annShow_(r.ann);      // 2026-12-12 (Code 71): announcement
     (function () {
       D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM; INFO = r;
       langSync(r);      // 2026-12-12: English / Filipino follows the account

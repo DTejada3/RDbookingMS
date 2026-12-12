@@ -1469,6 +1469,13 @@
   html.dark .off-btns button:not(.go):not(.red), html.dark .oq-b button, html.dark .off-conf .oc-b button, html.dark #offHome .off-tile.wait { background:#1e293b !important; color:#e2e8f0 !important; border-color:#334155 !important; }
   html.dark .oq-it { border-color:#334155 !important; }
   html.dark .off-conf li { background:#fff !important; color:#1e293b !important; }
+
+  /* UPDATE 80: announcement from the provider (both looks) */
+  .ann-bar { position:sticky; top:0; z-index:9990; display:flex; align-items:flex-start; gap:10px; background:#0F766E; color:#fff; padding:10px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); font:600 14px/1.45 Inter, Arial, sans-serif; }
+  .ann-bar[hidden] { display:none; }
+  .ann-bar .ann-t { flex:1; white-space:pre-line; overflow-wrap:anywhere; }
+  .ann-bar .ann-x { flex:none; width:32px; height:32px; margin:-5px -6px -5px 0; border:0; border-radius:8px; background:rgba(255,255,255,.14); color:#fff; font-size:18px; line-height:1; cursor:pointer; }
+  .ann-bar .ann-x:focus-visible { outline:2px solid #fff; outline-offset:1px; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

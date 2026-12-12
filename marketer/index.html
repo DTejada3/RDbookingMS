@@ -440,9 +440,17 @@
   .sw { min-height:40px; }
   @media (max-width:420px) { .linkbox code { flex:1 1 calc(100% - 34px); } .linkbox .btn { flex:1 1 calc(50% - 8px); min-width:0; white-space:nowrap; } }
   @media (max-width:480px) { .rt .rguests { grid-column:1 / 3; } .rt .rday, .rt .rprice { grid-column:1 / -1; } .lm-sel { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); } .lm-sel button { padding:6px 4px; } }
+
+  /* UPDATE 80: announcement from the provider (both looks) */
+  .ann-bar { position:sticky; top:0; z-index:9990; display:flex; align-items:flex-start; gap:10px; background:#0F766E; color:#fff; padding:10px max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)); font:600 14px/1.45 Inter, Arial, sans-serif; }
+  .ann-bar[hidden] { display:none; }
+  .ann-bar .ann-t { flex:1; white-space:pre-line; overflow-wrap:anywhere; }
+  .ann-bar .ann-x { flex:none; width:32px; height:32px; margin:-5px -6px -5px 0; border:0; border-radius:8px; background:rgba(255,255,255,.14); color:#fff; font-size:18px; line-height:1; cursor:pointer; }
+  .ann-bar .ann-x:focus-visible { outline:2px solid #fff; outline-offset:1px; }
 </style>
 </head>
 <body>
+<div class="ann-bar" id="annBar" role="status" hidden><span class="ann-t" id="annT"></span><button class="ann-x" id="annX" type="button" aria-label="Close the announcement">&times;</button></div>
 <!-- sign in -->
 <div class="si" id="siScreen">
   <div class="lang-top"><span aria-hidden="true">Language</span><div class="lang" role="radiogroup" aria-label="Wika / Language" id="siLang"><button type="button" role="radio" data-lang="en" lang="en" translate="no">English</button><button type="button" role="radio" data-lang="fil" lang="fil" translate="no">Filipino</button></div></div>
@@ -768,6 +776,6 @@
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="/marketer/i18n.js?v=11a969a548"></script>
-<script src="/marketer/portal.js?v=ac91c18863"></script>
+<script src="/marketer/portal.js?v=8de4ce22fb"></script>
 </body>
 </html>

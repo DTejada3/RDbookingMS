@@ -67,6 +67,9 @@
   .st.none { color:var(--muted); font-weight:500; font-size:13px; }
   .bd { display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:700; border-radius:999px; padding:3px 10px; }
   .bd svg { width:14px; height:14px; }
+  .ft { display:inline-flex; align-items:center; gap:4px; font-size:11.5px; font-weight:800; border-radius:999px; padding:2px 9px; background:#F59E0B; color:#111; }      /* 2026-12-12 (update 71): Featured */
+  .mc.feat { box-shadow:0 0 0 2px #F59E0B inset; }
+  html.rec-off .rec { display:none; }
   .bd.v { background:var(--tl); color:var(--tt); } .bd.p { background:var(--aml); color:var(--amt); } .bd.u { background:var(--sl); color:var(--muted); }
   .meta { font-size:13px; color:var(--muted); }
   .go { margin-top:auto; width:100%; display:inline-flex; align-items:center; justify-content:center; min-height:44px; border-radius:12px; background:var(--t); color:#fff; font-weight:700; text-decoration:none; }
@@ -162,7 +165,7 @@
   }, { rootMargin: '300px' }) : null;
   function card(m) {
     var b = BADGE[m.v] || BADGE.u, url = '/' + encodeURIComponent(m.s) + '/resorts';
-    return '<article class="mc"><span class="av" style="background:' + color(m.s) + '"' + (m.ph ? ' data-s="' + esc(m.s) + '" data-ph="' + esc(m.ph) + '"' : '') + ' aria-hidden="true">' + esc(initials(m.n)) + '</span>' +
+    return '<article class="mc' + (m.f ? ' feat' : '') + '">' + (m.f ? '<span class="ft">★ Featured</span>' : '') + '<span class="av" style="background:' + color(m.s) + '"' + (m.ph ? ' data-s="' + esc(m.s) + '" data-ph="' + esc(m.ph) + '"' : '') + ' aria-hidden="true">' + esc(initials(m.n)) + '</span>' +
       '<div class="nm"><b>' + esc(m.n) + '</b>' + (m.k ? '<span class="st" title="' + m.k + ' rating' + (m.k === 1 ? '' : 's') + '">★ ' + Number(m.r).toFixed(1) + ' <small>(' + m.k + ')</small></span>' : '<span class="st none">No ratings yet</span>') + '</div>' +
       '<span class="bd ' + b[0] + '">' + (m.v === 'v' ? CHECK : '') + b[1] + '</span>' +
       '<span class="meta">' + [m.a ? esc(m.a) : '', m.c ? m.c + ' resort' + (m.c === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') + '</span>' +
@@ -177,19 +180,25 @@
     g.innerHTML = list.map(card).join('');
     Array.prototype.forEach.call(g.querySelectorAll('.av[data-ph]'), function (el) { if (io) io.observe(el); else { queue.push({ el: el, s: el.getAttribute('data-s'), id: el.getAttribute('data-ph') }); pump(); } });
   }
-  function show(list) { LIST = (list || []).filter(function (m) { return m && m.s && m.n; }); paint(); }
+  var OFF = false;      // update 71: the provider can switch the list off, and the banner
+  function show(list, r) {
+    if (r) { OFF = r.off === true; document.documentElement.classList.toggle('rec-off', r.ban === false); }
+    LIST = (list || []).filter(function (m) { return m && m.s && m.n; });
+    if (OFF) { $('grid').innerHTML = '<div class="empty">The Marketers List is not available right now. Please come back later.</div>'; $('count').textContent = ''; return; }
+    paint();
+  }
   $('q').addEventListener('input', function () { Q = this.value.trim(); paint(); });
   Array.prototype.forEach.call(document.querySelectorAll('.pills [data-f]'), function (b) {
     b.addEventListener('click', function () { F = b.getAttribute('data-f'); Array.prototype.forEach.call(document.querySelectorAll('.pills [data-f]'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); paint(); });
   });
   var kept = null; try { kept = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch (e) {}
-  if (kept && kept.list && Date.now() - kept.at < 864e5) show(kept.list);
+  if (kept && kept.list && Date.now() - kept.at < 864e5) show(kept.list, kept);
   else $('grid').innerHTML = new Array(7).join('<div class="mc sk"><span class="av"></span><i></i><i style="width:45%"></i></div>');
   function fetchList(n) {
     api('listMarketers', []).then(function (r) {
       if (!r || r.ok === false) throw new Error((r && r.message) || 'The list could not load.');
-      try { localStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), list: r.list || [] })); } catch (e) {}
-      if (!kept || JSON.stringify(kept.list) !== JSON.stringify(r.list || [])) show(r.list || []);
+      try { localStorage.setItem(KEEP, JSON.stringify({ at: Date.now(), list: r.list || [], off: r.off === true, ban: r.ban !== false })); } catch (e) {}
+      if (!kept || JSON.stringify(kept.list) !== JSON.stringify(r.list || []) || !!kept.off !== (r.off === true) || (kept.ban !== false) !== (r.ban !== false)) show(r.list || [], r);
     }).catch(function (e) {
       if (n < 1) { setTimeout(function () { fetchList(n + 1); }, 2500); return; }
       if (!LIST) { $('grid').innerHTML = '<div class="empty">The list could not load right now. Please try again in a minute.</div>'; $('count').textContent = ''; }

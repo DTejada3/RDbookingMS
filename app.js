@@ -5230,8 +5230,19 @@
     $('btnLicRetry').style.display = retry ? '' : 'none'; $('btnLicRetry').textContent = retry || 'Check again';
     $('lnkLicKey').style.display = (other && licMode !== 'key') ? 'inline-block' : 'none';
   }
+
+  /* announcement from the provider (Code 71): {t, to: all|owners|marketers, end, id}; closed ones stay closed on this device */
+  function annShow_(a) {
+    var bar = document.getElementById('annBar'); if (!bar) return;
+    var x = ''; try { x = localStorage.getItem('rd_ann_x') || ''; } catch (e) {}
+    var ok = a && a.t && a.id && (a.to === 'all' || a.to === 'owners') && x !== a.id;
+    bar.hidden = !ok; if (!ok) return;
+    document.getElementById('annT').textContent = a.t;
+    document.getElementById('annX').onclick = function () { try { localStorage.setItem('rd_ann_x', a.id); } catch (e) {} bar.hidden = true; };
+  }
   function applyLicense(l) {
     LIC = l || {enabled: false, allowed: true};
+    if (l && 'ann' in l) annShow_(l.ann);      // update 80
     clearTimeout(licTimer); licTimer = null;
     licRemember_(LIC);                                                  // update 63
     if (!LIC.allowed) { $('licScreen').style.display = 'flex'; licGate(LIC); return; }
@@ -6282,6 +6293,7 @@
   }
   function applyLicenseFresh_(l) {
     LIC_SHELL = false;
+    if (l && 'ann' in l) annShow_(l.ann);      // update 80
     if (!l || !l.allowed || (l.role === 'Marketer' && !l.adminView && !PROVIDER)) { if (TOKEN) lockApp('', true); applyLicense(l); return; }      // update 69: a Marketer key
     LIC = l; licRemember_(l); clearTimeout(licTimer); licTimer = null; renderSub(LIC);
     if (isShown_($('pinScreen')) && !TOKEN) loadPinCalendar();
