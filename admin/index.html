@@ -103,6 +103,10 @@
   /* Admin 17: grid items may shrink below their widest chip row, so the page never grows wider than the screen */
   .grid2 > *, .grid3 > *, .grid5 > *, .morebox, .morebox > * { min-width:0; }
   .morebox .msf-in .msf-row { flex-wrap:wrap; overflow:visible; }
+  /* Admin 19: More filters footer (Clear + Remember switch) */
+  .mf-foot { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; margin-top:10px; }
+  .mf-keep { display:inline-flex; align-items:center; gap:8px; margin:0; font-size:14px; cursor:pointer; min-height:44px; }
+  .mf-keep input { flex:none; margin:0; }
   .cc { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:8px; box-shadow:var(--shadow); overflow:hidden; }
   .cc.open { border-color:var(--teal); }
   .ch { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; gap:10px; padding:12px 14px; width:100%; }
@@ -674,8 +678,9 @@
         <div><label for="fTier">Plan</label><select id="fTier"><option value="">All tiers</option></select></div>
         <div><label for="fUsage">Usage (direct sign-ins)</label><select id="fUsage"><option value="">All usage levels</option><option value="active">Actively using</option><option value="less">Less active</option><option value="rare">Rarely using</option><option value="risk">Possible non-renewal</option><option value="never">No direct login recorded</option></select></div>
       </div>
-      <div style="margin-top:10px"><button class="btn sm" id="btnMoreClear" type="button">Clear these filters</button></div>
+      <div class="mf-foot"><button class="btn sm" id="btnMoreClear" type="button">Clear these filters</button><label class="mf-keep"><input type="checkbox" id="mfKeep" checked> Remember these filters on this device</label></div>
     </div>
+    <script>/* Admin 19: open More filters as it was last left, before the first paint */(function () { try { if (localStorage.getItem('rdms_admin_more_filters_open') === 'true') { document.getElementById('moreBox').hidden = false; document.getElementById('btnMore').setAttribute('aria-expanded', 'true'); } if (localStorage.getItem('rdms_admin_more_filters_keep') === '0') document.getElementById('mfKeep').checked = false; } catch (e) {} })();</script>
     <div id="list"></div>
     <!-- update 11: Marketer verification (Booking App update 70, License Admin update 18) -->
     <details class="fold" id="f_mkver" data-fold="f_mkver" style="margin-top:14px">
@@ -2352,6 +2357,7 @@
     var ft = $('fTier'), cur = ft.value;
     ft.innerHTML = '<option value="">All tiers</option>' + S.tiers.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
     ft.value = cur;
+    if (MF_TIER_PEND) { var mfp = MF_TIER_PEND; MF_TIER_PEND = null; MSF.set('fTier', mfp); }      // Admin 19: a remembered Plan choice, now that the tiers are listed
   }
   function saveConfig(msgId, okText, then, scope) {
     $(msgId).textContent = '';
@@ -3084,6 +3090,7 @@
   $('btnRefreshAll').addEventListener('click', function () { call('adminRefreshAll', [], function (v) { toast(v.message || 'Refreshed.'); }); });
 
   /* ---------- update 6: header, dark mode, pills, More filters, folding sections ---------- */
+  var MF_TIER_PEND = null;      // Admin 19
   function topH() { return window.innerWidth < 960 ? $('topBar').offsetHeight : 0; }
   function topSize() { try { document.documentElement.style.setProperty('--top-h', ($('topBar').offsetHeight || 0) + 'px'); } catch (e) {} }
   window.addEventListener('resize', topSize);
@@ -3102,7 +3109,7 @@
     try { localStorage.setItem('rdla_pill', JSON.stringify(PILL)); } catch (x) {}
     if (!isAccView(VIEW)) showTab('own:acc'); render();
   });
-  $('btnMore').addEventListener('click', function () { var box = $('moreBox'); box.hidden = !box.hidden; this.setAttribute('aria-expanded', !box.hidden); });
+  $('btnMore').addEventListener('click', function () { var box = $('moreBox'); box.hidden = !box.hidden; this.setAttribute('aria-expanded', !box.hidden); try { localStorage.setItem('rdms_admin_more_filters_open', box.hidden ? 'false' : 'true'); } catch (e) {} });      // Admin 19: remembered
   $('btnMoreClear').addEventListener('click', function () { ['fAccess', 'fStatus', 'fTier', 'fUsage'].forEach(function (id) { MSF.set(id, [], true); }); render(); });
   // folding sections remember whether they were open (this device)
   var FOLDS = {}; try { FOLDS = JSON.parse(localStorage.getItem('rdla_folds') || '{}') || {}; } catch (e) { FOLDS = {}; }
@@ -3200,7 +3207,19 @@
   });
   $('xq').addEventListener('input', renderExpenses); $('xKind').addEventListener('change', renderExpenses);
   /* Admin 16: multi-select filter chips */
-  MSF.make('fAccess'); MSF.make('fStatus'); MSF.make('fTier'); MSF.make('fUsage'); MSF.make('xKind');
+  /* Admin 19: More filters choices are kept per device (localStorage rdms_admin_mf_<id>) while "Remember these filters" is on */
+  var MF_IDS = ['fAccess', 'fStatus', 'fTier', 'fUsage'], MF_KEEP = $('mfKeep').checked;
+  try { MF_TIER_PEND = MF_KEEP ? JSON.parse(localStorage.getItem('rdms_admin_mf_fTier') || 'null') : null; if (!Array.isArray(MF_TIER_PEND) || !MF_TIER_PEND.length) MF_TIER_PEND = null; } catch (e) { MF_TIER_PEND = null; }
+  MF_IDS.forEach(function (id) { MSF.make(id, MF_KEEP ? { key: 'rdms_admin_mf_' + id } : {}); }); MSF.make('xKind');
+  $('mfKeep').addEventListener('change', function () {
+    var on = this.checked; MF_TIER_PEND = null;
+    try { localStorage.setItem('rdms_admin_more_filters_keep', on ? '1' : '0'); } catch (e) {}
+    MF_IDS.forEach(function (id) { var m = MSF.get(id); if (!m) return; var k = 'rdms_admin_mf_' + id;
+      if (on) { m.cfg.key = k; try { localStorage.setItem(k, JSON.stringify(m.on)); } catch (e) {} }
+      else { delete m.cfg.key; try { localStorage.removeItem(k); } catch (e) {} } });
+    toast(on ? 'These filters will be remembered on this device.' : 'Filters reset each time the page opens.');
+  });
+
   MSF.make('mvFilter', { init: ['Pending'], noValue: true }); MSF.make('rpFilter', { init: ['Open'], noValue: true });
   $('btnExpNew').addEventListener('click', function () { openExp(null); });
   $('xlist').addEventListener('click', function (e) {
