@@ -11,6 +11,11 @@
   'use strict';
   var KEY = 'rd_mk_lang';
   var FIL = {
+    /* 2026-12-13: sign-up details */
+    'Saved from your sign-up': 'Naka-save mula sa sign-up mo',
+    'These fill your Profile & Link page. You can change them anytime.': 'Ilalagay ang mga ito sa Profile & Link page mo. Puwede mo itong palitan kahit kailan.',
+    'Filled in from your sign-up. Press Save profile to keep it.': 'Galing sa sign-up mo. Pindutin ang I-save ang Profile para ma-save.',
+    'Your link is saved. Your name, mobile number and email from sign-up are filled in. Next: add your profile photo, then press Save profile.': 'Na-save na ang link mo. Nakalagay na ang pangalan, mobile number at email mo mula sa sign-up. Next: ilagay ang profile photo mo, tapos pindutin ang I-save ang Profile.',
     /* sign-in */
     'Marketer page - RD Booking Management System': 'Marketer page - RD Booking Management System',
     'Sign in to manage your profile and the resorts you promote.': 'Mag-sign in para ma-manage ang profile mo at ang mga resort na pino-promote mo.',

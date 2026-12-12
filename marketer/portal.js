@@ -97,7 +97,7 @@
   })();
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function initials(n) { return String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '?'; }
-  function slugify(v) { return String(v || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
+  function slugify(v) { return String(v || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
   function msg(id, t, cls) { var e = $(id); e.textContent = t || ''; e.className = 'msg' + (cls ? ' ' + cls : ''); }
   /* ---------- 2026-12-11 (loader): full-screen resort loader with an interaction lock ----------
    * busy(text[, part 0..1]) shows it with that label, busy('') ends that step. Every server call also holds it (api, LD.hold),
@@ -642,12 +642,25 @@
     var P = D.profile; PHOTO = P.photo || null;
     $('pName').value = P.name || ''; $('pSlug').value = P.slug || ''; $('pBio').value = P.bio || ''; $('pArea').value = P.area || ''; $('pFb').value = P.fb || '';
     $('pPhone').value = P.phone || ''; $('pEmail').value = P.email || ''; $('pOn').checked = P.on !== false;
+    suFill(P);      // 2026-12-13: empty phone / email boxes take the sign-up details once
     $('pTpl').value = P.dpTpl || TPL_DEF; $('pDpOn').checked = P.dpOn !== false; tplCount();      // 2026-12-11
     xphFill(P.xph || []); cardFill();      // update 73
     $('tName').textContent = P.name || 'Your marketer name';
     avatar($('tAv'), PHOTO, P.name); avatar($('pPhoto'), PHOTO, P.name);
     $('pPhotoX').hidden = !PHOTO;
     linkSync(P.slug); slugLock(); pendPaint();
+  }
+  /* 2026-12-13: an account saved before Code 76 may have no phone or email in its profile: fill the empty boxes from the
+   * sign-up details once per account and device (rd_mk_su_<key>), with a note; they are kept when Save profile is pressed. */
+  function suFill(P) {
+    var su = SU(), done = '', k = 'rd_mk_su_' + (KEY || '').slice(-12), any = false;
+    try { done = localStorage.getItem(k) || ''; } catch (e) {}
+    if (P.slug && !done) {
+      if (!P.phone && su.ph && !$('pPhone').value) { $('pPhone').value = su.ph; any = true; }
+      if (!P.email && su.em && !$('pEmail').value) { $('pEmail').value = su.em; any = true; }
+      if (any) { try { localStorage.setItem(k, '1'); } catch (e2) {} }
+    }
+    $('pSuNote').hidden = !any;
   }
   /* 2026-12-11 (Booking App update 58): find an existing public link: the server's publicSlug / hasPublicLink, then
    * profile.slug, then older fields (marketerSlug, publicSlug, publicLink, url, link) or a stored .../<name>/resorts address. */
@@ -668,11 +681,22 @@
    * (the card shakes), and nothing behind it can be used. Save asks for a final confirmation (the name is locked once
    * saved), then saves the profile with that name and opens Profile & Link. */
   var flBg = $('flBg'), FL_PIN = false, flT = null, flN = 0, FL_OK = '';
+  /* 2026-12-13 (Code 76): the details typed at sign-up {n, ph, em}: the server's answer, else the copy the sign-up page kept for this visit. */
+  function SU() {
+    var s = (INFO && INFO.signup) || {}, r = null;
+    try { r = JSON.parse(sessionStorage.getItem('rd_mk_reg') || 'null'); } catch (e) { r = null; }
+    if (!r || typeof r !== 'object' || (r.k && KEY && r.k !== KEY) || Date.now() - (Number(r.at) || 0) > 86400000) r = {};
+    return { n: String(s.n || r.n || '').trim(), ph: String(s.ph || r.ph || '').trim(), em: String(s.em || r.em || '').trim() };
+  }
+  function flLockN() { return !!(VER && VER.s === 'v' && D.profile.name); }      // a Verified name stays locked
+  var FL_OWN = false;      // the link name was typed by the marketer: the name no longer changes it
   function flOpen() {
-    var P = D.profile, nm = P.name || (INFO && INFO.business) || '';
-    $('flNameW').hidden = !!P.name; if (!P.name) $('flName').value = nm;
+    var P = D.profile, su = SU(), nm = P.name || su.n || (INFO && INFO.business) || '';
+    $('flNameW').hidden = flLockN(); $('flName').value = nm;      // 2026-12-13: always shown, filled from the sign-up and editable
+    var ph = P.phone || su.ph, em = P.email || su.em;
+    $('flSu').hidden = !(ph || em); $('flSuV').textContent = [ph, em].filter(Boolean).join(' \u00b7 ');
     $('flMain').hidden = false; $('flConf').hidden = true; msg('flMsg', '');
-    if (!$('flSlug').value) $('flSlug').value = slugify(nm);
+    if (!$('flSlug').value) { $('flSlug').value = slugify(nm); FL_OWN = false; }
     flBg.hidden = false; document.body.style.overflow = 'hidden'; noKb(); flCheck();
   }
   function flCheck() {
@@ -689,11 +713,12 @@
       }, function () { if (n === flN) { st.className = 'slugst err'; st.textContent = 'Could not check the name. Try again.'; } });
     }, 400);
   }
-  $('flSlug').addEventListener('input', flCheck);
+  $('flSlug').addEventListener('input', function () { FL_OWN = true; flCheck(); });
+  $('flName').addEventListener('input', function () { if (!FL_OWN) { $('flSlug').value = slugify(this.value); flCheck(); } });      // 2026-12-13: the suggestion follows the name until edited
   $('flSlug').addEventListener('blur', function () { if (this.value) this.value = slugify(this.value); });
   $('flSlug').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!$('flGo').disabled) $('flGo').onclick(); } });
   $('flGo').onclick = function () {
-    var nm = $('flNameW').hidden ? D.profile.name : $('flName').value.trim();
+    var nm = flLockN() ? D.profile.name : $('flName').value.trim();
     if (!nm) { msg('flMsg', 'Please enter your marketer name.', 'err'); fx($('flName')); return; }
     if (!FL_OK || FL_OK !== slugify($('flSlug').value)) { flCheck(); return; }
     $('flUrl').textContent = pageUrl(FL_OK).replace(/^https:\/\//, '');
@@ -701,8 +726,8 @@
   };
   $('flNo').onclick = function () { $('flConf').hidden = true; $('flMain').hidden = false; fx($('flSlug')); };
   $('flYes').onclick = function () {
-    var P = D.profile, nm = $('flNameW').hidden ? P.name : $('flName').value.trim(), slug = FL_OK;
-    var p = { name: nm, slug: slug, bio: P.bio || '', area: P.area || '', fb: P.fb || '', phone: P.phone || '', email: P.email || '', on: P.on !== false };      // photo, numbers and template left out = kept
+    var P = D.profile, su = SU(), nm = flLockN() ? P.name : $('flName').value.trim(), slug = FL_OK;
+    var p = { name: nm, slug: slug, bio: P.bio || '', area: P.area || '', fb: P.fb || '', phone: P.phone || su.ph, email: P.email || su.em, on: P.on !== false };      // 2026-12-13: sign-up phone and email saved with the link      // photo, numbers and template left out = kept
     $('flYes').disabled = true; busy('Saving your link...'); p.kl = 1;
     api('mkSaveProfile', [TOKEN, p]).then(function (r) {
       busy(''); $('flYes').disabled = false; if (r.kick === 'later') kickNow();
@@ -711,9 +736,10 @@
         if (r.field === 'name') { $('flNameW').hidden = false; fx($('flName')); } else { flCheck(); fx($('flSlug')); }
         return;
       }
-      D = r.data; flBg.hidden = true; document.body.style.overflow = ''; $('flSlug').value = '';
+      D = r.data; flBg.hidden = true; document.body.style.overflow = ''; $('flSlug').value = ''; FL_OWN = false;
+      try { sessionStorage.removeItem('rd_mk_reg'); } catch (x) {}
       fillProfile(); renderResorts(); meSave(); tab('prof');
-      msg('pMsg', 'Your link is saved. Next: add your profile photo and contact details, then press Save profile.', 'ok');
+      msg('pMsg', (p.phone || p.email) ? 'Your link is saved. Your name, mobile number and email from sign-up are filled in. Next: add your profile photo, then press Save profile.' : 'Your link is saved. Next: add your profile photo and contact details, then press Save profile.', 'ok');
       toast('Link saved: ' + pageUrl(slug).replace(/^https:\/\//, ''));
       Bio.afterLoad(FL_PIN); FL_PIN = false; Install.later();
     }, function (e) { busy(''); $('flYes').disabled = false; $('flConf').hidden = true; $('flMain').hidden = false; msg('flMsg', 'Could not save: ' + e.message, 'err'); });

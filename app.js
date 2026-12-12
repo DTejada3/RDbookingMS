@@ -5570,6 +5570,8 @@
           $('regName').value = ''; $('regPhone').value = ''; $('regPin1').value = ''; $('regPin2').value = ''; $('regTerms').checked = false; $('regPromo').value = ''; promoOk = ''; promoMsg('');
           if (res.role === 'Marketer' && res.token && res.key) {      // update 75: straight into the Marketer page, already signed in
             try { localStorage.setItem('rd_mk_key', res.key); sessionStorage.setItem('rd_mk_tok', res.token); } catch (x) {}
+            var su = res.signup || {};      // update 84: the sign-up details travel with the Marketer page (fills the link step and Profile & Link)
+            try { sessionStorage.setItem('rd_mk_reg', JSON.stringify({ k: res.key, n: su.n || n, ph: su.ph || '', em: su.em || em, at: Date.now() })); } catch (x2) {}
             $('regEmail').value = ''; licGate({reason: 'loading'}); location.href = mkPortal_();
             return;
           }

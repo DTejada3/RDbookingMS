@@ -105,6 +105,10 @@
   .fl-slug span { padding:0 0 0 10px; color:var(--muted); font:13px ui-monospace,Consolas,monospace; white-space:nowrap; }
   .fl-slug .sfx { padding:0 10px 0 0; }
   .fl-slug input { flex:1; min-width:0; border:0 !important; box-shadow:none !important; outline:none; padding:12px 4px 12px 2px !important; font:600 15px ui-monospace,Consolas,monospace; background:transparent; color:inherit; }
+  .fl-su { margin-top:10px; padding:9px 11px; border-radius:10px; background:var(--pl); border:1px solid #99F6E4; font-size:13px; }      /* 2026-12-13: sign-up details */
+  .fl-su b { display:block; font-size:12.5px; } .fl-su span { display:block; font-weight:600; overflow-wrap:anywhere; } .fl-su small { display:block; color:var(--muted); font-size:12px; margin-top:2px; }
+  html.dark .fl-su { border-color:#0F766E; }
+  .su-note { font-size:12.5px; color:#0F766E; background:var(--pl); border-radius:8px; padding:6px 9px; margin:6px 0 0; } html.dark .su-note { color:#5EEAD4; }
   .fl-lock { font-size:12.5px; color:#92400E; background:#FFFBEB; border:1px solid #FDE68A; border-radius:10px; padding:8px 10px; margin-top:10px; }
   .fl-go { display:block; width:100%; margin-top:12px; padding:13px; font-size:15.5px; }
   .fl-conf { text-align:center; } .fl-ic { font-size:40px; line-height:1; }
@@ -559,6 +563,7 @@
       <p class="hint" style="margin-top:4px">Up to 4 numbers. When guests tap Call or Text on your page, they choose which one.</p>
       <label for="pEmail">Email</label><input type="email" id="pEmail" maxlength="120" autocomplete="email">
       <p class="hint">Contacts you leave empty are hidden on your page.</p>
+      <p class="su-note" id="pSuNote" hidden>Filled in from your sign-up. Press Save profile to keep it.</p>
       <!-- 2026-12-11: guest details template, copied by guests from the down-payment bar on the public page -->
       <label for="pTpl">Guest Details Template (After Down Payment)</label>
       <p class="hint" style="margin-top:0">Guests copy this from your public page and send it back filled in. Use one line per detail. A <b>Resort:</b> line is filled in with the resort the guest has open.</p>
@@ -733,6 +738,7 @@
     <label for="flSlug">Your link name</label>
     <div class="fl-slug"><span>rdbookingms.com/</span><input type="text" id="flSlug" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-name"><span class="sfx">/resorts</span></div>
     <div class="slugst" id="flSt" aria-live="polite"></div>
+    <div class="fl-su" id="flSu" hidden><b>Saved from your sign-up</b><span id="flSuV" translate="no"></span><small>These fill your Profile &amp; Link page. You can change them anytime.</small></div>
     <div class="fl-lock">🔒 You choose this once. After saving, only RD Booking support can change it.</div>
     <div class="msg" id="flMsg" role="status" aria-live="polite"></div>
     <div class="fl-foot"><button class="btn pri fl-go" type="button" id="flGo">Save my link</button>
@@ -807,8 +813,8 @@
 <div class="ex-bg" id="exBg" hidden role="dialog" aria-modal="true" aria-labelledby="exT"><div class="ex-card"><div class="ex-ic" aria-hidden="true">&#127965;&#65039;</div><h2 id="exT">Exit RD Marketer?</h2><p>Are you sure you want to leave the app?</p><div class="ex-btns"><button class="btn ex-cancel" type="button" id="exNo">Cancel</button><button class="btn ex-go" type="button" id="exGo">Exit</button></div></div></div>
 <div class="toast" id="toast" hidden role="status"></div>
 
-<script src="/marketer/i18n.js?v=11a969a548"></script>
-<script src="/marketer/portal.js?v=f7f74d3485"></script>
+<script src="/marketer/i18n.js?v=d56d593ad3"></script>
+<script src="/marketer/portal.js?v=ab079721bf"></script>
 <script>
 /* 2026-12-12 (switches): aria-checked follows each switch, also when the page sets .checked itself. */
 (function () {
