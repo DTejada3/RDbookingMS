@@ -458,7 +458,7 @@
     }
     SH.querySelector('#mkShT').textContent = title; SH.querySelector('#mkShP').textContent = sub || ''; SH.querySelector('#mkShP').hidden = !sub;
     SH.querySelector('#mkShL').className = ''; SH.querySelector('#mkShL').innerHTML = body;
-    noKb(); SH.hidden = false; document.body.style.overflow = 'hidden'; SH.querySelector('.mk-sh-x').focus();
+    noKb(); SH.hidden = false; document.body.style.overflow = 'hidden'; SH.querySelector('.mk-sh-x').focus(); shPush();
     return SH.querySelector('#mkShL');
   }
   function seeRates() {
@@ -500,7 +500,13 @@
     var l = sheet('Inquire about ' + CUR.name, 'Tap a link to contact ' + D.name + ', or copy it. Calls, texts and emails mention this resort.', inqHtml(CUR.name));
     l.className = 'mk-inqs'; eager(l);
   }
-  function shClose() { if (SH && !SH.hidden) { SH.hidden = true; document.body.style.overflow = ''; } }
+  /* 2026-12-12 (phone audit): an open sheet (See Rates, Inquire, numbers, Rate, Report) adds one history step,
+   * so the phone's Back button closes only the sheet and the resort stays; closing it any other way takes the step back. */
+  var SH_PUSHED = false;
+  function shPush() { if (SH_PUSHED) return; try { history.pushState({ mkSh: 1 }, '', location.href); SH_PUSHED = true; } catch (e) {} }
+  function shPop(noHist) { if (!SH_PUSHED) return; SH_PUSHED = false; if (noHist !== true) { try { history.back(); } catch (e) {} } }
+  function shOpen() { return !!((SH && !SH.hidden) || (RVM && !RVM.hidden)); }
+  function shClose(noHist) { if (SH && !SH.hidden) { SH.hidden = true; document.body.style.overflow = ''; if (!shOpen()) shPop(noHist); } }
   function jump(si) {
     var main = root.querySelector('.mk-main');
     Array.prototype.forEach.call(main.querySelectorAll('[data-jump]'), function (b) { var on = +b.getAttribute('data-jump') === si; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
@@ -587,7 +593,7 @@
     var gp = t.closest('[data-gi]'); if (gp && CUR) lbOpen({ n: CUR.name, p: allPhotos(CUR) }, +gp.getAttribute('data-gi'));      // update 63
   });
   root.addEventListener('input', function (e) { if (e.target && e.target.id === 'mkQ') { Q = e.target.value.trim(); list(); } });
-  window.addEventListener('hashchange', function () { if (D) { lbClose(true); shClose(); rvClose(); route(); } });      // update 66: true = no history step back
+  window.addEventListener('hashchange', function () { if (D) { lbClose(true); shClose(true); rvClose(true); route(); } });      // update 66: true = no history step back
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && LB.hidden) { shClose(); rvClose(); } });
 
   /* ---------- full-screen photo with pinch-to-zoom ---------- */
@@ -636,7 +642,12 @@
     LB.hidden = true; document.body.style.overflow = ''; SEC = null; SLIDING = false;
     if (LB_PUSHED) { LB_PUSHED = false; if (noHist !== true) { try { history.back(); } catch (e) {} } }
   }
-  window.addEventListener('popstate', function () { if (!LB.hidden) lbClose(true); else LB_PUSHED = false; });
+  window.addEventListener('popstate', function () {
+    if (!LB.hidden) { lbClose(true); return; }
+    LB_PUSHED = false;
+    if (SH_PUSHED && shOpen()) { shClose(true); rvClose(true); }      // 2026-12-12: Back closes only the sheet
+    SH_PUSHED = false;
+  });
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', wrapT = 0;
   function step(d) {      // update 63: past the last photo is the first one, before the first is the last
     var L = SEC.p.length, j = IDX + d, note = j >= L ? 'Back to the first photo' : j < 0 ? 'Jumped to the last photo' : '';
@@ -840,10 +851,10 @@
         }
       });
     }
-    RVM.hidden = false; document.body.style.overflow = 'hidden';
+    RVM.hidden = false; document.body.style.overflow = 'hidden'; shPush();
     rvBody('');
   }
-  function rvClose() { if (RVM && !RVM.hidden) { RVM.hidden = true; document.body.style.overflow = ''; } }
+  function rvClose(noHist) { if (RVM && !RVM.hidden) { RVM.hidden = true; document.body.style.overflow = ''; if (!shOpen()) shPop(noHist); } }
   function rvTitle(t) { document.getElementById('mkRvT').textContent = t; }
   function rvMsg(t, bad) { var m = document.getElementById('mkRvM'); if (m) { m.textContent = t || ''; m.className = 'mk-rv-msg' + (bad ? ' bad' : ''); } }
   function rvBody(note) {

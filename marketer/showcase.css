@@ -472,3 +472,9 @@ html.dark .mk-rrbtn { color:#042F2E; }
   .mk-share { width:46px; }
   .mk-dp .t { font-size:11.5px; }
 }
+/* 2026-12-12 (phone audit): resort logo lined up with the name; the rating chip jump clears the pinned header */
+@media (max-width:760px) {
+  .mk-rcard { align-items:flex-start; }
+  .mk-rcard .mk-rlogo { margin-top:4px; }
+  #mkRevs, #mkRrv { scroll-margin-top:136px; }
+}

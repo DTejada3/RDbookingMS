@@ -5137,7 +5137,7 @@
     if (r === 'loading') { icon = PZ_HTML; T = 'Checking your subscription...'; P = 'One moment please.'; }
     else if (r === 'activate') {
       icon = '&#128273;'; demo = true;
-      if (licMode === 'reg') { T = 'Start your free 7-day demo'; P = l.hosted === false ? 'Tell us who you are and the app opens straight away. One demo per email address.' : 'Tell us who you are. Your license key is emailed to you - enter it here and the app opens. One demo per email address.'; }
+      if (licMode === 'reg') { T = 'Start your free 7-day demo'; P = l.hosted === false ? 'Tell us who you are and the app opens straight away. One demo per email address.' : 'Tell us who you are and the app opens straight away. Your license key is also emailed to you for safekeeping. One demo per email address.'; }
       else if (l.hosted !== false && licMode !== 'key') { T = 'Sign in on this device'; P = 'Use the email you registered with and your 6-digit PIN.'; em = true; }      // update 75
       else { T = 'Activate this app'; P = l.hosted === false ? 'Enter the license key you received. You only need to do this once.' : 'Enter the license key you received by email. This device remembers it, so you only do this once per device.'; key = true; }
     }
@@ -5286,7 +5286,7 @@
     $('regName').setAttribute('autocomplete', mk ? 'name' : 'organization');
     $('regRoleNote').hidden = !mk;
     if (licMode === 'reg' && !$('regRole').hidden) { $('licTitle').textContent = mk ? 'Start your free Resort Marketer demo' : 'Start your free 7-day demo';      // update 72
-      if (!(LIC && LIC.hosted === false)) $('licText').textContent = mk ? 'Tell us who you are. Your license key is emailed to you - sign in with it at rdbookingms.com/marketer. One demo per email address.' : 'Tell us who you are. Your license key is emailed to you - enter it here and the app opens. One demo per email address.'; }
+      if (!(LIC && LIC.hosted === false)) $('licText').textContent = mk ? 'Tell us who you are and your Marketer page opens straight away. Your license key is also emailed to you for safekeeping. One demo per email address.' : 'Tell us who you are and the app opens straight away. Your license key is also emailed to you for safekeeping. One demo per email address.'; }
     // update 71: the referral program is for Resort Owners only, so a Marketer sign-up has no referral code
     var rfOn = !!(SIGNUP && SIGNUP.referral && SIGNUP.referral.on);
     $('regReferralBanner').hidden = $('regReferralBox').hidden = mk || !rfOn;

@@ -1036,7 +1036,7 @@
     $('rList').innerHTML = L.map(function (r, i) {
       var cv = r.sec && r.sec[0] && r.sec[0].p[0] ? r.sec[0].p[0].t : r.logo ? r.logo.t : '', n = count(r), ns = (r.sec || []).length;
       return '<div class="row-r"><div class="rthumb">' + (cv ? img(cv) : esc(initials(r.name))) + '</div>' +
-        '<div class="rinfo"><b>' + esc(r.name) + '</b><span>' + (r.loc ? esc(r.loc) + ' · ' : '') + n + ' photo' + (n === 1 ? '' : 's') + ' · ' + ns + ' section' + (ns === 1 ? '' : 's') + '</span></div>' +
+        '<div class="rinfo"><b>' + esc(r.name) + '</b><span>' + (r.loc ? esc(r.loc) + ' · ' : '') + n + ' photo' + (n === 1 ? '' : 's') + '</span></div>' +
         '<div class="racts"><button class="btn sm" type="button" data-up="' + i + '" aria-label="Move ' + esc(r.name) + ' up"' + (i ? '' : ' disabled') + '>&uarr;</button>' +
         '<button class="btn sm" type="button" data-dn="' + i + '" aria-label="Move ' + esc(r.name) + ' down"' + (i < L.length - 1 ? '' : ' disabled') + '>&darr;</button>' +
         '<button class="btn sm" type="button" data-ed="' + i + '">Edit</button><button class="btn sm bad" type="button" data-del="' + i + '">Delete</button></div></div>';

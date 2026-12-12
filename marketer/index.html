@@ -395,6 +395,18 @@
   .lg-opt.on { border-color:var(--p); background:var(--pl); } .lg-opt.on i { border:6px solid var(--p); }
   .lg-opt b { display:block; font-size:15px; } .lg-opt small { display:block; color:var(--muted); font-size:12.5px; margin-top:1px; }
   .lg-opt:focus-visible { outline:3px solid #99F6E4; outline-offset:2px; }
+  /* 2026-12-12 (phone audit) */
+  .si { flex-direction:column; min-height:100dvh; }
+  .si > .si-card { flex:0 0 auto; }
+  .lang-top { justify-content:center; margin:0 auto 12px; }
+  .fl-foot { position:sticky; bottom:-20px; z-index:2; margin:12px -20px -20px; padding:10px 20px 16px; background:var(--card); border-top:1px solid var(--line); }
+  .fl-foot .fl-go { margin-top:0; }
+  @media (max-width:640px) { .fl-foot { bottom:calc(-20px - env(safe-area-inset-bottom)); margin-bottom:calc(-20px - env(safe-area-inset-bottom)); padding-bottom:calc(12px + env(safe-area-inset-bottom)); } }
+  .who > span { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; } #tPlan { white-space:nowrap; }
+  #pTplReset { min-height:40px; padding:0 4px; }
+  .sw { min-height:40px; }
+  @media (max-width:420px) { .linkbox code { flex:1 1 calc(100% - 34px); } .linkbox .btn { flex:1 1 calc(50% - 8px); min-width:0; white-space:nowrap; } }
+  @media (max-width:480px) { .rt .rguests { grid-column:1 / 3; } .rt .rday, .rt .rprice { grid-column:1 / -1; } .lm-sel { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); } .lm-sel button { padding:6px 4px; } }
 </style>
 </head>
 <body>
@@ -616,8 +628,8 @@
     <div class="slugst" id="flSt" aria-live="polite"></div>
     <div class="fl-lock">🔒 You choose this once. After saving, only RD Booking support can change it.</div>
     <div class="msg" id="flMsg" role="status" aria-live="polite"></div>
-    <button class="btn pri fl-go" type="button" id="flGo">Save my link</button>
-    <div style="text-align:center"><button class="lnk" type="button" id="flOut">Sign out</button></div>
+    <div class="fl-foot"><button class="btn pri fl-go" type="button" id="flGo">Save my link</button>
+    <div style="text-align:center"><button class="lnk" type="button" id="flOut">Sign out</button></div></div>
   </div>
   <div class="fl-card fl-conf" id="flConf" hidden role="alertdialog" aria-modal="true" aria-labelledby="flCT">
     <div class="fl-ic" aria-hidden="true">⚠️</div>
@@ -672,6 +684,6 @@
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="/marketer/i18n.js?v=11a969a548"></script>
-<script src="/marketer/portal.js?v=61f7ac45b4"></script>
+<script src="/marketer/portal.js?v=2920c8d102"></script>
 </body>
 </html>
