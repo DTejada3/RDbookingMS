@@ -1587,13 +1587,13 @@
 
   /* ---------- update 14: legal name from the ID ("First M." is shown publicly) ---------- */
   function mvTitle(t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/(^|[\s'\-])([a-z\u00C0-\u024F])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
-  function mvPub(f, m) { f = mvTitle(f); m = mvTitle(m); return f ? (m ? f + ' ' + m.charAt(0).toUpperCase() + '.' : f) : ''; }
+  function mvPub(f, l) { f = mvTitle(f); l = mvTitle(l); return f && l ? f + ' ' + l.charAt(0).toUpperCase() + '.' : f; }      // update 15: "First L." (last-name initial)
   var MV_NAME_RE = /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'\-]{0,39}$/;
   function mvLegalHtml(p, id, was) {
-    return '<div class="mv-legal" data-lg="' + p + '|' + id + '"><b>Legal name from the ID</b><span class="em">Needed to approve. Only the first name and middle initial are shown publicly.</span>' +
+    return '<div class="mv-legal" data-lg="' + p + '|' + id + '"><b>Legal name from the ID</b><span class="em">Needed to approve. Only the first name and the first letter of the last name are shown publicly.</span>' +
       '<div class="mv-l3"><label>First name <i>*</i><input type="text" id="' + p + 'f_' + id + '" maxlength="40" autocomplete="off"></label>' +
-      '<label>Middle name<input type="text" id="' + p + 'm_' + id + '" maxlength="40" autocomplete="off"><small>Optional. Only the initial is used.</small></label>' +
-      '<label>Last name <i>*</i><input type="text" id="' + p + 'l_' + id + '" maxlength="40" autocomplete="off"><small>Kept in the verification record only.</small></label></div>' +
+      '<label>Middle name<input type="text" id="' + p + 'm_' + id + '" maxlength="40" autocomplete="off"><small>Optional. Kept in the verification record only.</small></label>' +
+      '<label>Last name <i>*</i><input type="text" id="' + p + 'l_' + id + '" maxlength="40" autocomplete="off"><small>Only its first letter is shown publicly.</small></label></div>' +
       '<div class="mv-pub" aria-live="polite">Public name: <b id="' + p + 'p_' + id + '">&mdash;</b>' + (was ? ' <span class="em">was "' + esc(was) + '"</span>' : '') + '</div></div>';
   }
   function mvLegalOf(p, id) {
@@ -1601,7 +1601,7 @@
     return { f: g('f'), m: g('m'), l: g('l') };
   }
   function mvLegalPaint(p, id) {
-    var L = mvLegalOf(p, id), o = document.getElementById(p + 'p_' + id); if (o) o.textContent = mvPub(L.f, L.m) || '\u2014';
+    var L = mvLegalOf(p, id), o = document.getElementById(p + 'p_' + id); if (o) o.textContent = mvPub(L.f, L.l) || '\u2014';
   }
   function mvLegalAll() { Array.prototype.forEach.call(document.querySelectorAll('[data-lg]'), function (b) { var a = b.getAttribute('data-lg').split('|'); mvLegalPaint(a[0], a[1]); }); }
   function mvLegalCheck(p, id) {
@@ -1616,9 +1616,9 @@
     var a = b.getAttribute('data-lg').split('|'); mvLegalPaint(a[0], a[1]);
   });
   function mvNameSave(key) {
-    var c = byKey(key); if (!c) return;
+    var c = byKey(key); if (!c) { toast('Reload the client list and try again.', true); return; }
     var L = mvLegalCheck('mx', key); if (!L) return;
-    var pub = mvPub(L.f, L.m);
+    var pub = mvPub(L.f, L.l);
     if (!confirm('Set the legal name of ' + (c.name || 'this marketer') + '?\n\nShown publicly as "' + pub + '". Their name is locked.')) return;
     call('adminMkVerName', [key, L], function (r) { MV = r.list || MV; mvPaint(); toast(r.message || 'Saved.'); var w = document.getElementById('mxw_' + key); if (w) w.hidden = true; });
   }
@@ -1633,7 +1633,7 @@
     } else {
       var L = null;
       if (mvKind(x) === 'ver') { L = mvLegalCheck('mv', id); if (!L) return; }
-      if (!confirm(mvKind(x) === 'ver' ? 'Approve ' + x.name + '?\n\nThey get the Verified badge, the selfie becomes their profile picture, and their name becomes "' + mvPub(L.f, L.m) + '" (locked).' : 'Approve the new profile photo of ' + x.name + '?')) return;
+      if (!confirm(mvKind(x) === 'ver' ? 'Approve ' + x.name + '?\n\nThey get the Verified badge, the selfie becomes their profile picture, and their name becomes "' + mvPub(L.f, L.l) + '" (locked).' : 'Approve the new profile photo of ' + x.name + '?')) return;
     }
     call('adminMkVerDecide', ok && L ? [id, ok, why, L] : [id, ok, why], function (r) { MV = r.list || []; delete MVPIC[id]; mvPaint(); toast(r.message || 'Saved.'); });
   }
