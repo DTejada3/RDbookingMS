@@ -1411,7 +1411,7 @@
   html.dark .lic-pick, html.dark .lic-pick button { background:#0F172A !important; color:#E2E8F0 !important; border-color:#334155 !important; }
   html.dark .lic-pick b { background:#1E293B !important; color:#E2E8F0 !important; }
   /* UPDATE 77: owner sign-up straight into setup; the license key as a small fallback line */
-  .lic-keyline { margin:22px 0 0; padding-top:14px; border-top:1px solid var(--line, #E2E8F0); text-align:center; font-size:13px; color:var(--muted, #64748B); }
+  .pin-card p.lic-keyline, .lic-keyline { margin:18px 0 0; padding-top:12px; border-top:1px solid var(--line, #E2E8F0); text-align:center; font-size:13px; color:var(--muted, #64748B); }
   .lic-keyline a { display:inline; cursor:pointer; margin:0; }
   .wiz-wel { margin:10px 0 2px; padding:10px 12px; border-radius:12px; background:#F0FDFA; border:1px solid #99F6E4; color:#115E59; font-size:13.5px; line-height:1.5; }
   .wiz-wel b { display:block; color:#0F172A; font-size:14.5px; }
