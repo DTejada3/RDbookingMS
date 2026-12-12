@@ -1476,6 +1476,8 @@
   .ann-bar .ann-t { flex:1; white-space:pre-line; overflow-wrap:anywhere; }
   .ann-bar .ann-x { flex:none; width:32px; height:32px; margin:-5px -6px -5px 0; border:0; border-radius:8px; background:rgba(255,255,255,.14); color:#fff; font-size:18px; line-height:1; cursor:pointer; }
   .ann-bar .ann-x:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+  /* UPDATE 81: a Marketer sign-up never shows the Owner-only referral parts, even for a moment */
+  html.reg-mk #regReferralBanner, html.reg-mk #regReferralBox { display:none !important; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

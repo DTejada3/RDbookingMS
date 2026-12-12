@@ -199,6 +199,40 @@ function removePage(p) {
   if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
 }
 
+
+// 2026-12-12 (License Admin update 20): the /marketers-list link preview picture chosen in the Admin panel. The License
+// Admin's public action 'mlog' gives the picture when it is newer than r/mklist.json; it is written as marketers-list/og.jpg and
+// every /marketers-list/og.jpg link in marketers-list/index.html gets ?v=<save time>, with og:updated_time.
+async function marketersListOg() {
+  const pageF = path.join(ROOT, 'marketers-list', 'index.html'), sf = path.join(ROOT, 'r', 'mklist.json');
+  if (!fs.existsSync(pageF)) return 0;
+  let la = ''; try { la = (/RD_API_URL\s*=\s*'([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'license-config.js'), 'utf8')) || [])[1] || ''; } catch (e) {}
+  let st = {}; try { st = JSON.parse(fs.readFileSync(sf, 'utf8')) || {}; } catch (e) {}
+  let changed = 0;
+  if (la) {
+    try {
+      const r = await fetch(la, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'mlog', v: String(st.v || '') }), redirect: 'follow' });
+      const o = await r.json();
+      if (o && o.ok && Number(o.v) > 0 && o.data && Number(o.v) !== Number(st.v)) {
+        const buf = Buffer.from(String(o.data), 'base64');
+        if (buf.length > 2000 && buf[0] === 0xFF && buf[1] === 0xD8) {
+          if (writeIfChanged(path.join(ROOT, 'marketers-list', 'og.jpg'), buf)) changed++;
+          st = { v: Number(o.v), at: String(o.at || new Date(Number(o.v)).toISOString()) };
+          console.log('marketers-list link preview', st.v);
+        }
+      }
+    } catch (e) { console.log('marketers-list link preview not checked', e.message); }
+  }
+  if (st.v) {
+    const h = fs.readFileSync(pageF, 'utf8');
+    const n = h.replace(/(\/marketers-list\/og\.jpg)(\?v=[0-9]+)?/g, '$1?v=' + st.v)
+               .replace(/<meta property="og:updated_time" content="[^"]*">/, '<meta property="og:updated_time" content="' + esc(st.at) + '">');
+    if (writeIfChanged(pageF, n)) changed++;
+    writeIfChanged(sf, JSON.stringify(st) + '\n');
+  }
+  return changed;
+}
+
 (async () => {
   const state = readState(), now = Date.now();
   const list = await call('listPublicPages', []);
@@ -241,6 +275,7 @@ function removePage(p) {
   }
   state.tpl = TPL_HASH;
   const mk = await marketerPages(now); changed += mk.changed;
+  changed += await marketersListOg();      // 2026-12-12: the /marketers-list link preview
 
   // sitemap: the site's own lines, then one line per resort page and per marketer page
   const smFile = path.join(ROOT, 'sitemap.xml');

@@ -394,6 +394,13 @@
   .vbd.v { background:var(--tl); color:var(--teal-d); } .vbd.p { background:var(--warn-bg); color:var(--warn); } .vbd.u { background:var(--sl); color:var(--muted); } .vbd.x { background:var(--bad-bg); color:var(--bad); }
   @media (max-width:760px) { .drow { grid-template-columns:minmax(0,1fr) auto; } .drow > .nmw { grid-column:1 / -1; } }
   .annpv { border-radius:10px; background:#0F766E; color:#fff; padding:10px 14px; font-weight:600; font-size:14px; margin:10px 0; }
+  /* update 13: link preview card */
+  .lpw { display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); gap:16px; align-items:start; }
+  @media (max-width:700px) { .lpw { grid-template-columns:minmax(0, 1fr); } }
+  .lpfb { border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--sl); }
+  .lpim { aspect-ratio:1200/630; display:grid; place-items:center; background:var(--sl); color:var(--muted); }
+  .lpim img { width:100%; height:100%; object-fit:cover; display:block; }
+  .lptx { padding:10px 12px; font-size:13px; } .lptx small { color:var(--muted); display:block; font-size:11.5px; } .lptx b { display:block; font-size:15px; }
   .lgbio { margin-top:10px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; }
   .lgbio svg { width:20px; height:20px; }
   .bioic { width:64px; height:64px; border-radius:50%; background:var(--tl); color:var(--teal-d); display:flex; align-items:center; justify-content:center; margin:4px auto 10px; }
@@ -519,6 +526,26 @@
       <div class="srow"><div class="tx"><b>"Become a resort Marketer" banner</b><span>The sticky banner at the top of the page.</span></div><input id="dcBan" type="checkbox" aria-label="Show the banner"></div>
       <div class="msg" id="dcMsg"></div>
       <div style="margin-top:8px"><button class="btn pri" id="dcSave" type="button">Save directory settings</button></div>
+    </div>
+
+    <div class="card" id="b_mlog">      <!-- update 13 -->
+      <h2>Marketers List Link Preview Image</h2>
+      <p class="sub">The picture shown when rdbookingms.com/marketers-list is shared on Facebook, Messenger, Viber and others. It is cropped to 1200 &times; 630.</p>
+      <div class="lpw">
+        <div class="lpfb" aria-label="How the shared link looks">
+          <div class="lpim" id="lpIm"><span class="em" id="lpEm">Loading...</span><img id="lpImg" alt="Marketers List link preview picture" hidden></div>
+          <div class="lptx"><small>rdbookingms.com</small><b>Community of Resort Owners and Marketers</b>Find a resort marketer near you.</div>
+        </div>
+        <div>
+          <label class="btn" for="lpFile" style="display:inline-flex;align-items:center;min-height:44px;cursor:pointer">Choose picture</label>
+          <input type="file" id="lpFile" accept="image/jpeg,image/png,image/webp" style="position:absolute;width:1px;height:1px;opacity:0">
+          <p class="hint" id="lpName">JPEG, PNG or WebP. Wide pictures work best.</p>
+          <button class="btn pri" id="lpSave" type="button" disabled style="width:100%;margin-top:6px">Save Link Preview</button>
+          <div class="msg" id="lpMsg"></div>
+          <p class="hint" id="lpCur"></p>
+          <p class="hint"><a id="lpFb" href="https://developers.facebook.com/tools/debug/?q=https%3A%2F%2Frdbookingms.com%2Fmarketers-list%2F" target="_blank" rel="noopener noreferrer">Re-check on Facebook</a> (Scrape Again) after the update is on the site, for posts already shared.</p>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -2121,7 +2148,7 @@
     'mk:rep': { t: 'Reports & reviews', b: ['f_mkreports'] },
     'mk:slug': { t: 'Public link overrides', b: ['b_slug'] },
     'dir:list': { t: 'Marketers List', b: ['b_dir'] },
-    'dir:set': { t: 'Directory settings', b: ['b_dircfg'] },
+    'dir:set': { t: 'Directory settings', b: ['b_dircfg', 'b_mlog'] },      // update 13: link preview picture
     'acc:all': { t: 'Search results: all accounts', b: ['acc'], role: '' }
   };
   var OLD_TABS = { clients: 'own:acc', billing: 'ov:money', system: 'ov:sys', tools: 'ov:tools', money: 'ov:money', expenses: 'ov:money', referrals: 'ov:ref',
@@ -2201,6 +2228,7 @@
     if (name === 'ov:ann') annFill();
     if (name === 'mk:slug') slugPaint();
     if (name === 'dir:list' || name === 'dir:set') dirLoad(false);
+    if (name === 'dir:set' && TOKEN) lpLoad();      // update 13
     topSize();
     if (V.b.indexOf('f_holidays') >= 0 && $('f_holidays').open) loadHolidays(false);
     try { window.scrollTo(0, 0); } catch (e) {}
@@ -3203,6 +3231,43 @@
     navPaint();
     if (VIEW === HOME) ovPaint(); else if (VIEW === 'ov:ann') annFill(); else if (VIEW === 'mk:slug') slugPaint();
   }
+
+
+  /* ---------- update 13: /marketers-list link preview picture ---------- */
+  var LP = { data: '', loaded: false };
+  function lpShow(src) { $('lpImg').src = src; $('lpImg').hidden = !src; $('lpEm').hidden = !!src; if (!src) $('lpEm').textContent = 'The current picture of the page (og.jpg)'; }
+  function lpLoad() {
+    if (LP.loaded) return; LP.loaded = true;
+    quiet('adminMkListOgGet', [], function (v) {
+      if (v.data) lpShow(v.data); else lpShow('');
+      $('lpCur').textContent = v.v ? 'Saved ' + nice(String(v.at || '').slice(0, 10)) + ': ' + v.url : 'Not changed here yet: the page uses its own og.jpg.';
+    }, function (m) { LP.loaded = false; lpShow(''); $('lpCur').textContent = m; });
+  }
+  $('lpFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    $('lpMsg').textContent = '';
+    var im = new Image(), u = URL.createObjectURL(f);
+    im.onload = function () {
+      var W = 1200, H = 630, c = document.createElement('canvas'); c.width = W; c.height = H;
+      var g = c.getContext('2d'), k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+      URL.revokeObjectURL(u);
+      var q = 0.88, d = c.toDataURL('image/jpeg', q);
+      while (d.length > 1900000 && q > 0.5) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+      LP.data = d; lpShow(d); $('lpName').textContent = f.name + ' (cropped to 1200 x 630)'; $('lpSave').disabled = false;
+    };
+    im.onerror = function () { URL.revokeObjectURL(u); $('lpMsg').textContent = 'That picture could not be opened. Please choose a JPEG or PNG.'; };
+    im.src = u;
+  });
+  $('lpSave').addEventListener('click', function () {
+    if (!LP.data) return;
+    $('lpMsg').textContent = '';
+    call('adminMkListOg', [LP.data], function (v) {
+      LP.data = ''; $('lpSave').disabled = true;
+      $('lpCur').textContent = 'Saved now: ' + v.url;
+      toast(v.message || 'Saved.');
+    }, 'lpMsg');
+  });
 
   /* ---------- update 12: start on the page used last (Overview the first time) ---------- */
   (function () { var v0 = ''; try { v0 = localStorage.getItem('rdla_view') || ''; } catch (e) {} showTab(VIEWS[v0] && v0 !== 'acc:all' ? v0 : HOME, true); })();

@@ -5,22 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- 2026-12-12 (Booking App update 70): the public list of active Resort Marketers. Data: listMarketers (no keys, no emails);
      photos: getMarketerPhotos(<name>, [photo id]) one card at a time, kept on the device (IndexedDB rd_mk_img, shared with the showcase). -->
-<title>All Resort Marketers List · RD Booking</title>
+<title>Community of Resort Owners and Marketers · RD Booking</title>
 <meta name="description" content="Browse active resort marketers, see who is Verified, their ratings, and the resorts they promote.">
 <link rel="canonical" href="https://rdbookingms.com/marketers-list/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="RD Booking Management System">
 <meta property="og:url" content="https://rdbookingms.com/marketers-list/">
-<meta property="og:title" content="All Resort Marketers List">
+<meta property="og:title" content="Community of Resort Owners and Marketers">
+<meta property="og:updated_time" content="2026-12-12T00:00:00Z">
 <meta property="og:description" content="Browse active resort marketers, see who is Verified, their ratings, and the resorts they promote.">
 <meta property="og:image" content="https://rdbookingms.com/marketers-list/og.jpg?v=2">
 <meta property="og:image:secure_url" content="https://rdbookingms.com/marketers-list/og.jpg?v=2">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="All Resort Marketers List: the directory of resort marketing leaders and hospitality growth experts">
+<meta property="og:image:alt" content="Community of Resort Owners and Marketers: find a resort marketer near you">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="All Resort Marketers List">
+<meta name="twitter:title" content="Community of Resort Owners and Marketers">
 <meta name="twitter:description" content="Browse active resort marketers, see who is Verified, their ratings, and the resorts they promote.">
 <meta name="twitter:image" content="https://rdbookingms.com/marketers-list/og.jpg?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -82,6 +83,22 @@
   .join a { display:inline-flex; align-items:center; justify-content:center; min-height:46px; padding:0 20px; border-radius:12px; background:var(--t); color:#fff; font-weight:800; text-decoration:none; }
   footer { text-align:center; font-size:13px; color:var(--muted); padding:8px 16px 30px; }
   footer a { color:var(--t); font-weight:600; display:inline-block; padding:10px 6px; }
+
+  /* 2026-12-12 (second): community greeting and the caution before an unverified marketer */
+  .hero h1 span { display:block; } .hero h1 .l2 { color:#5EEAD4; }
+  .mc.tap { cursor:pointer; }
+  .cbg { position:fixed; inset:0; z-index:60; background:rgba(2,6,23,.6); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .cm { background:var(--card); color:var(--ink); width:100%; max-width:440px; border-radius:18px; padding:22px 20px 18px; border:1px solid var(--line); max-height:100dvh; overflow:auto; }
+  .cm .ic { width:52px; height:52px; border-radius:50%; background:var(--aml); color:var(--am); display:grid; place-items:center; margin:0 auto 10px; }
+  .cm .ic svg { width:28px; height:28px; }
+  .cm h2 { margin:0 0 6px; font-size:20px; text-align:center; }
+  .cm .who { text-align:center; margin:0 0 12px; overflow-wrap:anywhere; }
+  .cm ul { margin:0 0 16px; padding-left:20px; color:var(--muted); font-size:14.5px; } .cm li { margin:4px 0; }
+  .cm .row { display:flex; gap:10px; }
+  .cm .row > * { flex:1; min-height:46px; border-radius:12px; font:inherit; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+  .cm .b2 { background:var(--card); color:var(--ink); border:1px solid var(--line); } .cm .b1 { background:var(--t); color:#fff; border:0; }
+  html.cm-on { overflow:hidden; }
+  @media (max-width:560px) { .cbg { align-items:flex-end; padding:0; } .cm { border-radius:18px 18px 0 0; padding-bottom:max(18px, env(safe-area-inset-bottom)); } }
 </style>
 </head>
 <body>
@@ -91,7 +108,7 @@
 </div></div>
 <header class="hero"><div class="hero-in">
   <div>
-    <h1>All Resort Marketers <em>List</em></h1>
+    <h1><span>Hi 👋</span><span class="l2">Welcome to our community! 😉</span></h1>
     <p>Find a resort marketer near you. Verified marketers had their identity checked by RD Booking. Open a marketer to see the resorts they promote.</p>
   </div>
   <img src="/marketers-list/og.jpg" alt="" width="1200" height="630">
@@ -110,6 +127,19 @@
   <div class="grid" id="grid"></div>
   <section class="join" aria-labelledby="hJoin"><div><h2 id="hJoin">Promote resorts? Get your own page.</h2><p>Make a free Resort Marketer page with your resorts, photos and contacts, then get Verified.</p></div><a href="/?signup=marketer">Click here to become a resort Marketer</a></section>
 </main>
+<div class="cbg" id="cbg" hidden>
+  <div class="cm" role="alertdialog" aria-modal="true" aria-labelledby="cmT" aria-describedby="cmD">
+    <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></div>
+    <h2 id="cmT">Please be careful</h2>
+    <p class="who"><b id="cmN"></b> &middot; <span id="cmB" class="bd"></span></p>
+    <div id="cmD"><ul>
+      <li id="cmWhy"></li>
+      <li>Exercise caution when transacting or sending payments.</li>
+      <li>Confirm the resort and the booking details before you pay, and keep your receipts.</li>
+    </ul></div>
+    <div class="row"><button class="b2" id="cmNo" type="button">Cancel</button><a class="b1" id="cmGo" href="#">Continue</a></div>
+  </div>
+</div>
 <footer>Powered by <a href="/">RD Booking Management System</a> · <a href="/terms.html#marketers">Marketer Terms</a> · <a href="/privacy.html">Privacy</a></footer>
 <script>
 (function () {
@@ -165,7 +195,7 @@
   }, { rootMargin: '300px' }) : null;
   function card(m) {
     var b = BADGE[m.v] || BADGE.u, url = '/' + encodeURIComponent(m.s) + '/resorts';
-    return '<article class="mc' + (m.f ? ' feat' : '') + '">' + (m.f ? '<span class="ft">★ Featured</span>' : '') + '<span class="av" style="background:' + color(m.s) + '"' + (m.ph ? ' data-s="' + esc(m.s) + '" data-ph="' + esc(m.ph) + '"' : '') + ' aria-hidden="true">' + esc(initials(m.n)) + '</span>' +
+    return '<article class="mc tap' + (m.f ? ' feat' : '') + '" data-s="' + esc(m.s) + '">' + (m.f ? '<span class="ft">★ Featured</span>' : '') + '<span class="av" style="background:' + color(m.s) + '"' + (m.ph ? ' data-s="' + esc(m.s) + '" data-ph="' + esc(m.ph) + '"' : '') + ' aria-hidden="true">' + esc(initials(m.n)) + '</span>' +
       '<div class="nm"><b>' + esc(m.n) + '</b>' + (m.k ? '<span class="st" title="' + m.k + ' rating' + (m.k === 1 ? '' : 's') + '">★ ' + Number(m.r).toFixed(1) + ' <small>(' + m.k + ')</small></span>' : '<span class="st none">No ratings yet</span>') + '</div>' +
       '<span class="bd ' + b[0] + '">' + (m.v === 'v' ? CHECK : '') + b[1] + '</span>' +
       '<span class="meta">' + [m.a ? esc(m.a) : '', m.c ? m.c + ' resort' + (m.c === 1 ? '' : 's') : ''].filter(Boolean).join(' · ') + '</span>' +
@@ -204,6 +234,36 @@
       if (!LIST) { $('grid').innerHTML = '<div class="empty">The list could not load right now. Please try again in a minute.</div>'; $('count').textContent = ''; }
     });
   }
+
+  /* 2026-12-12 (second): a guest opening an Unverified or Verification in Progress marketer sees a caution first */
+  var CM = null, CM_BACK = null;
+  function cmOpen(m, back) {
+    CM = m; CM_BACK = back || null;
+    $('cmN').textContent = m.n; var b = BADGE[m.v] || BADGE.u; $('cmB').textContent = b[1]; $('cmB').className = 'bd ' + b[0];
+    $('cmWhy').textContent = m.v === 'p' ? 'This marketer has sent their ID, but RD Booking has not finished checking it yet (Verification in Progress).' : 'This marketer has not completed identity verification with RD Booking yet (Unverified).';
+    $('cmGo').href = '/' + encodeURIComponent(m.s) + '/resorts';
+    $('cbg').hidden = false; document.documentElement.classList.add('cm-on'); $('cmNo').focus();
+  }
+  function cmClose() { $('cbg').hidden = true; document.documentElement.classList.remove('cm-on'); CM = null; if (CM_BACK && CM_BACK.focus) CM_BACK.focus(); }
+  function bySlug(s) { var f = null; (LIST || []).forEach(function (m) { if (m.s === s) f = m; }); return f; }
+  $('grid').addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var card = e.target.closest ? e.target.closest('.mc[data-s]') : null; if (!card) return;
+    var m = bySlug(card.getAttribute('data-s')); if (!m) return;
+    var url = '/' + encodeURIComponent(m.s) + '/resorts';
+    e.preventDefault();
+    if (m.v === 'v') { location.href = url; return; }
+    cmOpen(m, card.querySelector('.go'));
+  });
+  $('cmNo').addEventListener('click', cmClose);
+  $('cmGo').addEventListener('click', function () { $('cbg').hidden = true; document.documentElement.classList.remove('cm-on'); });
+  $('cbg').addEventListener('click', function (e) { if (e.target === $('cbg')) cmClose(); });
+  document.addEventListener('keydown', function (e) {
+    if ($('cbg').hidden) return;
+    if (e.key === 'Escape') { e.preventDefault(); cmClose(); }
+    else if (e.key === 'Tab') { var a = $('cmNo'), z = $('cmGo'); if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
+  });
+  window.addEventListener('pageshow', function () { if (!$('cbg').hidden && !CM) cmClose(); });
   fetchList(0);
 })();
 </script>

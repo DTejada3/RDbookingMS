@@ -5212,6 +5212,7 @@
     $('licSetupBox').style.display = setup ? '' : 'none'; if (setup) $('btnLicSetup').textContent = setup;
     $('lnkLicNew').style.display = (fresh && licMode !== 'new') ? 'block' : 'none';
     $('licIcon').innerHTML = icon; $('licTitle').textContent = T; $('licText').textContent = P;
+    if (licMode === 'reg' && r === 'activate') regRoleSync_();      // update 81: the Marketer wording from the first frame (no wait for the sign-up info)
     $('licAcct').textContent = l.signedInAs ? 'Signed in as ' + l.signedInAs : '';
     $('licRenew').innerHTML = renew ? renewHtml(l.renewal, l.pricing, l) : r === 'marketer' ? '<a class="mk-go" href="' + mkPortal_() + '" target="_blank" rel="noopener">Open my Marketer page</a>' : '';
     $('licKeyBox').style.display = (key || licMode === 'key') ? '' : 'none';
@@ -5377,7 +5378,7 @@
   var regOpenedAt = 0;      // update 47: when the demo form was opened (robots send it at once)
   // update 72: "Start a free demo" on /marketer opens rdbookingms.com/?signup=marketer: the sign-up form at once, Resort Marketer chosen
   var SIGNUP_MK = /[?&]signup=marketer(&|$)/.test(location.search);
-  var REG_MK = false;      // update 79: this sign-up is for a Resort Marketer (opened from /marketer or /marketers-list)
+  var REG_MK = SIGNUP_MK;      // update 81: set before anything is drawn (signupMkOpen_ sets it again)      // update 79: this sign-up is for a Resort Marketer (opened from /marketer or /marketers-list)
   function signupMkOpen_() {
     if (!SIGNUP_MK || TOKEN || PROVIDER) return false;
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}      // a reload or Back to sign-in acts normally
