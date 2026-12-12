@@ -73,10 +73,14 @@
       if (name === 'withSuccessHandler') return function(fn){ return makeRun({ok: fn, fail: h.fail}); };
       if (name === 'withFailureHandler') return function(fn){ return makeRun({ok: h.ok, fail: fn}); };
       return function() {
+        if (TOKEN === 'offline' && arguments[0] === 'offline') {      // update 78: signed in offline; nothing is sent with this stand-in
+          var ne = new Error('Offline: this needs a strong internet connection.'); ne.name = 'NetworkError';
+          setTimeout(function(){ if (h.fail) h.fail(ne); }, 0); return;
+        }
         var initiatingToken = TOKEN, sessionScoped = !!initiatingToken && arguments[0] === initiatingToken;
         var id = ['checkInvoice', 'getNextInvoiceNo', 'getPublicCalendar', 'getImages', 'getProofImage', 'checkPageName'].indexOf(name) < 0 && !(name === 'getCalendarBookings' && calDocked_) ? busyStart(name) : null, r = google.script.run
-          .withSuccessHandler(function(v){ busyDone(id); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.ok) h.ok(v); })
-          .withFailureHandler(function(e){ busyDone(id); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.fail) h.fail(e); else if (window.console) console.error(e); });
+          .withSuccessHandler(function(v){ busyDone(id); if (typeof OFF !== 'undefined') OFF.up(); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.ok) h.ok(v); })
+          .withFailureHandler(function(e){ busyDone(id); if (typeof OFF !== 'undefined' && OFF.isNet(e)) OFF.down(e); if (sessionScoped && TOKEN !== initiatingToken) return; if (h.fail) h.fail(e); else if (window.console) console.error(e); });
         return r[name].apply(r, arguments);
       };
     }});
@@ -1257,7 +1261,7 @@
    * screenshot is sent with the save as before. */
   var proofUp = null;
   function startProofUpload_(data) {
-    if (!TOKEN || !data) return;
+    if (!TOKEN || !data || OFF.isOn() || TOKEN === 'offline') return;      // update 78: offline, the screenshot goes with the sync
     var prev = proofUp, job = { state: 'up', data: data, id: '', waiters: [] }, session = TOKEN;
     proofUp = job;
     var done = function(id){ job.state = 'done'; job.id = id || ''; var w = job.waiters; job.waiters = []; w.forEach(function(f){ try { f(); } catch (e) {} }); };
@@ -1477,6 +1481,7 @@
       .withFailureHandler(function(e){ if (!authFail(e)) showInvNotice('Could not get an invoice number: ' + e.message); }).getNextInvoiceNo(TOKEN, resort);
   }
   function verifyInvoice() {
+    if (OFF.isOn()) return;      // update 78
     var v = $('invoiceNo').value.trim(), resort = $('resort').value;
     if (!(window.google && google.script) || editing || v === savedInvoice) return;
     if (!v) return;
@@ -1491,6 +1496,7 @@
 
   /* ---------- new booking ---------- */
   function newBooking() {
+    OFF.formReset();      // update 78
     if (editing && editing.closed && !editing.done) { editing.done = true; releaseReopen_(editing.invoiceNo); }
     FIELDS.forEach(function(f){ $(f).value = ''; });
     $('stayDate').value = ''; $('bookType').value = ''; applyBookType(false);
@@ -1937,6 +1943,7 @@
     if (!on) $('calPick').hidden = true;
   }
   function dashCalShow_() {
+    if (OFF.isOn()) return;      // update 78
     if (curScreen_ !== 'menu' || !TOKEN || !CFG_READY || sessionLoading || $('calBg').style.display === 'flex') return;
     if (!$('calResort').options.length) return;
     calDock_(true);
@@ -2152,7 +2159,7 @@
         }).join('') + '</span>';
       }
       var fU = fillCss_(c.U), fL = fillCss_(c.L), nh = c.numHalo;
-      html += '<div class="cal-cell' + (isToday ? ' today' : '') + (holTxt ? ' hol' : '') + '" role="button" tabindex="0" data-ds="' + c.ds + '"' + (holTxt ? ' title="' + esc('Holiday: ' + holTxt) + '"' : '') + ' aria-label="' + esc(label + '. Tap for details.') + '">' +
+      html += '<div class="cal-cell' + (isToday ? ' today' : '') + (holTxt ? ' hol' : '') + (OFF.confDay(c.ds, model.resort) ? ' offc' : '') + '" role="button" tabindex="0" data-ds="' + c.ds + '"' + (holTxt ? ' title="' + esc('Holiday: ' + holTxt) + '"' : '') + ' aria-label="' + esc(label + '. Tap for details.') + '">' +
         '<div class="tri tri-day"></div><div class="tri tri-night"></div>' + svg +
         (fU ? '<div class="tri tri-day tri-fill" style="background:' + fU + '"></div>' : '') +
         (fL ? '<div class="tri tri-night tri-fill" style="background:' + fL + '"></div>' : '') +
@@ -2425,6 +2432,7 @@
     if (missing.length) { setStatus('Please fill in: ' + missing.join(', '), 'err'); return; }
     checkConflict();
     if (conflictBlocks_()) { markMissing(['checkIn', 'checkOut']); setStatus(CONFLICT_MSG, 'err'); return; }
+    if (OFF.isOn() || OFF.editing()) { OFF.saveOffline(withReceipt); return; }      // update 78: kept on this phone until it syncs
 
     saving = true; $('btnDownload').disabled = true; $('btnSaveRecord').disabled = true; setStatus('Saving to sheet...');
     var tSave = tnow_(), session = TOKEN, data = collectData($('invoiceNo').value.trim() === savedInvoice && savedInvoice !== '');
@@ -2455,6 +2463,7 @@
       .withFailureHandler(function(e){
         if (TOKEN !== session || authFail(e)) return;
         if (/overlap/i.test(e.message)) { markMissing(['checkIn', 'checkOut']); loadUpcoming(); }     // someone else booked these dates first
+        if (OFF.isNet(e) && OFF.canOff()) { done('No internet: the booking was not saved. Choose "Yes, Start Offline Booking" to save it on this phone, then save again.', 'err'); return; }      // update 78
         done('Could not save: ' + e.message, 'err');
       })
       .saveBooking(TOKEN, data, false);
@@ -2664,8 +2673,8 @@
   /* ---------- interface choice (update 41): Modern or Classic on this device (UiTheme in <head> swaps the styles) ----------
    * Classic puts the menu back in its old order and wording; the screens stay the same. */
   var UI_DASH_ORDER = {
-    modern: ['.menu-top', '#menuSub', '#subBanner', '#menuReferral', '#guestBanner', '#dashMsg', '#upcomingSummary', '#dashCal'],
-    classic: ['#subBanner', '#upcomingSummary', '#guestBanner', '#dashMsg', '.menu-top', '#menuReferral', '#menuSub', '#dashCal']
+    modern: ['.menu-top', '#menuSub', '#offHome', '#subBanner', '#menuReferral', '#guestBanner', '#dashMsg', '#upcomingSummary', '#dashCal'],
+    classic: ['#subBanner', '#upcomingSummary', '#guestBanner', '#dashMsg', '.menu-top', '#offHome', '#menuReferral', '#menuSub', '#dashCal']
   };
   function uiLayout_() {
     var classic = UiTheme.classic(), wrap = document.querySelector('#menuScreen .menu-wrap'), before = wrap.querySelector('.menu-h');
@@ -3095,6 +3104,8 @@
   }
   function applyBookingRefresh(refresh) {
     if (Array.isArray(refresh.upcoming)) { upcoming = refresh.upcoming; checkConflict(); }
+    if (Array.isArray(refresh.offConf)) OFF.setConf(refresh.offConf);      // update 78
+    OFF.keep();
     if (Array.isArray(refresh.marketers)) applyMarketers(refresh.marketers);
     if (refresh.dashboard) { dashReq++; applyDashboardData(refresh.dashboard); }
   }
@@ -3105,6 +3116,7 @@
     fees = bundle.fees || []; renderFeeList(currentFees(),detailOf(domRows())); update(); fitPreview();
     CAL_PRE = bundle.calendar ? { at: Date.now(), c: bundle.calendar } : null;      // update 63
     applyBookingRefresh(bundle); sessionLoading = false; renderBanner(); menuNote('');
+    OFF.slowDone(); OFF.keep(bundle); OFF.fresh(); setTimeout(function(){ OFF.prep(); OFF.sync(); }, 1500);      // update 78
     if (TM_.unlockAt) { tmark_('@unlock:dashboard', tnow_() - TM_.unlockAt); TM_.unlockAt = 0; TM_.dash = true; }      // update 49
     else if (!TM_.dash) { TM_.dash = true; tmark_('@open:dashboard', tnow_()); }
     if (CFG && CFG.setupWizard === true && !PROVIDER) openWizard();      // first sign-in of a new business
@@ -3113,6 +3125,7 @@
     dashCalShow_();                                                      // update 62
   }
   function refreshDash() {
+    if (OFF.isOn()) return;      // update 78: the figures need the server
     renderUpcomingSummary(); renderBanner(); renderBell();
     if (!sessionLoading && (!dashLoadedAt || Date.now() - dashLoadedAt >= 30000)) loadDashboard(!!DASH.now);
   }
@@ -4605,6 +4618,7 @@
     $('app').style.display = 'none'; $('menuScreen').style.display = 'none'; $('reportScreen').style.display = 'none'; $('expenseScreen').style.display = 'none'; $('adminScreen').style.display = 'none'; $('closedScreen').style.display = 'none'; $('pinScreen').style.display = 'flex';
     document.documentElement.classList.remove('has-nav'); curScreen_ = '';
     pinState('enter'); if (msg) pinMsg(msg, 'err');
+    $('pinOffNote').hidden = !OFF.isOn();      // update 78
     $('bioScreen').hidden = true; pcShown_ = false;                       // update 59
     Bio.pinShow();                                                      // update 62
     loadPinCalendar();
@@ -4661,7 +4675,8 @@
       // Update 46: the Dashboard shows at once with placeholder cards while the data loads in the background (no
       // full-screen loader); buttons that need the settings wait for them (needCfg). When reopening the app, the data
       // was already asked for together with the subscription check (EARLY_BOOT), so it is usually here already.
-      var failed = function(e){ ldFree_('boot'); ldFree_('wiz'); NEW_SIGNUP = null; if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
+      OFF.slow('boot');      // update 78: no answer within 8 seconds asks about an offline booking
+      var failed = function(e){ OFF.slowDone(); if (OFF.isNet(e)) setTimeout(function(){ OFF.down(e); }, 0); ldFree_('boot'); ldFree_('wiz'); NEW_SIGNUP = null; if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
       var fetchNow = function(){
         google.script.run.withSuccessHandler(function(bundle){ if (TOKEN !== token) return; try { applySessionBootstrap(bundle); } catch (x) { failed(x); } })
           .withFailureHandler(failed).getSessionBootstrap(token, bootOpts_());
@@ -4690,20 +4705,23 @@
     if (TOKEN || pinChecking || $('btnUnlock').disabled || $('pinScreen').style.display === 'none' || $('pin_enter').style.display === 'none') return;
     var pin = $('pinEnter').value;
     if (!/^\d{6}$/.test(pin)) { pinMsg('Enter your 6-digit PIN.', 'err'); return; }
+    if (OFF.pinMode()) { OFF.pinUnlock(pin); return; }      // update 78: offline, the PIN is checked on this phone
+    OFF.notePin(pin); OFF.slow('pin');
     pinChecking = true; syncPinEntry(); TM_.unlockAt = tnow_();
     var attempt = ++pinAttemptSeq, key = LKEY;
     setBusy($('btnUnlock'), true, 'Checking...');
     ldHold_('auth', 'Signing in...', 2);                                  // update 59
     RUN
       .withSuccessHandler(function(res){
-        ldFree_('auth');
+        ldFree_('auth'); OFF.slowDone(); OFF.notePin('');
         if (attempt !== pinAttemptSeq || key !== LKEY) return;
         setBusy($('btnUnlock'), false);
         pinChecking = false; syncPinEntry();
+        if (res.ok) OFF.pinSet(pin);      // update 78: the PIN check value for an offline sign-in
         if (res.ok) { Bio.fromPin(); unlock(res.token, res.bootstrap); }
         else { pinMsg(res.message, 'err'); $('pinEnter').value = ''; $('pinEnter').focus(); }
       })
-      .withFailureHandler(function(e){ ldFree_('auth'); if (attempt !== pinAttemptSeq || key !== LKEY) return; setBusy($('btnUnlock'), false); pinChecking = false; syncPinEntry(); pinMsg('Could not check the PIN: ' + e.message, 'err'); })
+      .withFailureHandler(function(e){ ldFree_('auth'); OFF.slowDone(); if (attempt !== pinAttemptSeq || key !== LKEY) return; setBusy($('btnUnlock'), false); pinChecking = false; syncPinEntry(); pinMsg('Could not check the PIN: ' + e.message, 'err'); if (!OFF.isNet(e)) OFF.notePin(''); })
       .verifyPin(pin, LKEY, true, bootOpts_());
   }
   function doChange() {
@@ -4716,7 +4734,7 @@
     RUN
       .withSuccessHandler(function(res){
         setBusy($('btnChange'), false);
-        if (res.ok) { pinState('enter'); pinMsg('PIN changed. Use your new PIN from now on.', 'ok'); }
+        if (res.ok) { OFF.pinSet(n1); pinState('enter'); pinMsg('PIN changed. Use your new PIN from now on.', 'ok'); }
         else { pinMsg(res.message, 'err'); }
       })
       .withFailureHandler(function(e){ setBusy($('btnChange'), false); pinMsg('Could not change the PIN: ' + e.message, 'err'); })
@@ -4745,7 +4763,7 @@
     RUN
       .withSuccessHandler(function(res){
         setBusy($('btnReset'), false);
-        if (res.ok) { resetToken = ''; pinState('enter'); pinMsg('New PIN saved. Enter it to continue.', 'ok'); }
+        if (res.ok) { resetToken = ''; OFF.pinForget(); pinState('enter'); pinMsg('New PIN saved. Enter it to continue.', 'ok'); }
         else if (res.expired) { pinState('forgot'); pinMsg(res.message, 'err'); }
         else { pinMsg(res.message, 'err'); }
       })
@@ -5102,6 +5120,7 @@
   function setKey(k) {
     LKEY = String(k || '');
     try { if (LKEY) localStorage.setItem('bk_license_key', LKEY); else localStorage.removeItem('bk_license_key'); } catch (e) {}
+    if (typeof OFF !== 'undefined') OFF.load();      // update 78
   }
   var PROVIDER = false;      // true when the provider opened this client's dashboard from the License Admin (no PIN)
   /* Update 52: a device that signs in for the first time uses the provider's defaults once (License Admin >
@@ -5229,7 +5248,7 @@
     var req = ++licReq, pcA = TOKEN ? null : pcArgs_();              // update 63: the PIN calendar month comes in the same answer
     google.script.run
       .withSuccessHandler(function(l){ if (req === licReq) { ldFree_('lic'); pcTake_(l, pcA); applyLicense(l); } })
-      .withFailureHandler(function(e){ if (req !== licReq) return; ldFree_('lic'); licGate({reason: 'unreachable'}); licMsg(e && e.message ? e.message : String(e)); })
+      .withFailureHandler(function(e){ if (req !== licReq) return; ldFree_('lic'); licGate({reason: 'unreachable'}); licMsg(e && e.message ? e.message : String(e)); OFF.down(e); })
       .getLicenseStatus(!!force, LKEY, pcA);
   }
   function doActivate() {
@@ -5250,6 +5269,7 @@
   /* update 75: email + PIN sign-in (emailSignIn). One match signs in straight to the Dashboard; several accounts on the
    * same email (with the same PIN) get a "Which one?" list; an ended plan saves the key and shows the renewal screen. */
   function licEmIn_(res) {
+    if (res && res.ok && res.token && /^\d{6}$/.test($('licPin').value)) setTimeout(function(){ OFF.pinSet($('licPin').value); }, 0);      // update 78 (after the key is set)
     if (!res || !res.ok) { licMsg((res && res.message) || 'That email and PIN do not match.'); if (res && res.field === 'email') $('licEmail').focus(); else { $('licPin').value = ''; $('licPin').focus(); } return; }
     if (res.pick) {
       var box = $('licPick');
@@ -6248,7 +6268,7 @@
     if (!a) PC_WAIT = false;
     google.script.run
       .withSuccessHandler(function(l){ if (req !== licReq) return; PC_WAIT = false; pcTake_(l, a); applyLicenseFresh_(l); })
-      .withFailureHandler(function(){ if (req !== licReq) return; PC_WAIT = false; LIC_SHELL = false; if (isShown_($('pinScreen')) && !TOKEN) loadPinCalendar(); })
+      .withFailureHandler(function(e){ if (req !== licReq) return; PC_WAIT = false; LIC_SHELL = false; if (isShown_($('pinScreen')) && !TOKEN) loadPinCalendar(); OFF.down(e); })
       .getLicenseStatus(false, LKEY, a);
   }
   function applyLicenseFresh_(l) {
@@ -6432,7 +6452,7 @@
   var SESSION_STORE_KEY = 'bk_session', SESSION_KEEP_DAYS = 7, SESSION_SERVER_HOURS = 6;
   function saveSession_() {
     setTimeout(function () {
-      try { if (TOKEN && TOKEN !== 'dev' && !PROVIDER && LKEY) localStorage.setItem(SESSION_STORE_KEY, JSON.stringify({ t: TOKEN, k: LKEY, at: Date.now() })); } catch (e) {}
+      try { if (TOKEN && TOKEN !== 'dev' && TOKEN !== 'offline' && !PROVIDER && LKEY) localStorage.setItem(SESSION_STORE_KEY, JSON.stringify({ t: TOKEN, k: LKEY, at: Date.now() })); } catch (e) {}
     }, 0);
   }
   function clearSession_() { try { localStorage.removeItem(SESSION_STORE_KEY); } catch (e) {} }
@@ -6685,10 +6705,410 @@
     return { open: open, close: close };
   })();
 
+  /* ---------- OFFLINE BOOKINGS (update 78; server: Code update 69) ----------
+   * With no internet, or when the server takes longer than SLOW_MS, the owner is asked whether to start an offline
+   * booking (#offAskBg). In offline mode (html.offmode) only a new booking with its receipt and the Waiting to sync list
+   * work; any other button opens the online-only page (#offBlkBg), which opens that feature by itself once the
+   * connection is strong again.
+   * Kept on this phone: the last app data (IndexedDB rd_offline, store 'snap', one per license key: settings, booking
+   * types, fees, the upcoming list, agents), the queued bookings (store 'pendingOfflineBookings'), a PIN check value
+   * (PBKDF2 with a random salt; never the PIN), this phone's id and its set-aside invoice numbers (offlinePrep).
+   * A queued booking keeps a one-time id (cid), so a retry never saves it twice. It is sent with syncOfflineBookings
+   * when the connection is back; overlaps are saved and shown as a Double-Booking Conflict on every phone. */
+  var OFF = (function(){
+    var SLOW_MS = 8000, DBN = 'rd_offline', QS = 'pendingOfflineBookings', SS = 'snap', PIN_KEY = 'rd_off_pin', INV_KEY = 'rd_off_inv', DEV_KEY = 'rd_off_dev';
+    var on = false, asked = false, fromSnap = false, snap = null, queue = [], conf = [], pinMem = '', lastPin = '';
+    var syncing = false, slowT = null, probeT = null, blkEl = null, editCid = '', dbp = null, keepId = '';
+    var NAMES = { mnCal: 'The calendar', mnUp: 'Upcoming bookings', mnClosed: 'Closed bookings', mnQuick: 'Quick date check', mnExp: 'Expenses',
+                  mnRep: 'Reports', mnAdmin: 'Admin Settings', btnSub: 'Your subscription', btnBell: 'Notifications', cal: 'The calendar', up: 'Upcoming bookings',
+                  rep: 'Reports', closed: 'Closed bookings', quick: 'Quick date check', exp: 'Expenses', admin: 'Admin Settings', rvForm: 'Payment receipts' };
+    function realTok_() { return !!TOKEN && TOKEN !== 'offline' && TOKEN !== 'dev'; }
+    function isNet(e) { var m = String(e && (e.message || e) || ''); return !!e && (e.name === 'NetworkError' || /NetworkError|Failed to fetch|Load failed|network connection|timed? ?out/i.test(m)); }
+    function dev() {
+      try { var d = localStorage.getItem(DEV_KEY); if (d && /^[a-z0-9]{8,40}$/i.test(d)) return d;
+        d = ''; var a = new Uint8Array(12); crypto.getRandomValues(a); for (var i = 0; i < a.length; i++) d += ('0' + a[i].toString(16)).slice(-2);
+        localStorage.setItem(DEV_KEY, d); return d; } catch (e) { return ''; }
+    }
+    /* ---- storage ---- */
+    function idb() {
+      if (dbp) return dbp;
+      dbp = new Promise(function(res, rej){
+        if (!window.indexedDB) { rej(new Error('No storage')); return; }
+        var r = indexedDB.open(DBN, 1);
+        r.onupgradeneeded = function(){ var d = r.result; if (!d.objectStoreNames.contains(SS)) d.createObjectStore(SS); if (!d.objectStoreNames.contains(QS)) d.createObjectStore(QS, { keyPath: 'cid' }); };
+        r.onsuccess = function(){ res(r.result); }; r.onerror = function(){ rej(r.error); };
+      });
+      dbp.catch(function(){ dbp = null; });
+      return dbp;
+    }
+    function tx(store, mode, fn) {
+      return idb().then(function(d){ return new Promise(function(res, rej){
+        var t = d.transaction(store, mode), out, r = fn(t.objectStore(store));
+        if (r) r.onsuccess = function(){ out = r.result; };
+        t.oncomplete = function(){ res(out); }; t.onerror = t.onabort = function(){ rej(t.error); };
+      }); });
+    }
+    var tried = false, readyP = null;
+    function load() {
+      if (!LKEY) { tried = true; return Promise.resolve(); }
+      var k = LKEY;
+      return Promise.all([tx(SS, 'readonly', function(s){ return s.get(k); }), tx(QS, 'readonly', function(s){ return s.getAll(); })]).then(function(v){
+        if (k !== LKEY) return;
+        snap = v[0] || null; queue = (v[1] || []).filter(function(x){ return x && x.k === k; }).sort(function(a, b){ return a.at - b.at; });
+        paint();
+      }).catch(function(){}).then(function(){ tried = true; });
+    }
+    var keepT = null;
+    function keep(bundle) {                                  // the app data as it was last seen online
+      if (!LKEY || PROVIDER || !realTok_()) return;
+      if (bundle) snap = { k: LKEY, at: Date.now(), cfg: bundle.config, types: bundle.types || {}, fees: bundle.fees || [], up: [], mk: [] };
+      if (!snap) return;
+      snap.up = (upcoming || []).filter(function(b){ return !b.off; }); snap.mk = marketers || []; snap.at = Date.now();
+      clearTimeout(keepT); keepT = setTimeout(function(){ var s = snap; tx(SS, 'readwrite', function(st){ return st.put(s, s.k); }).catch(function(){}); }, 400);
+    }
+    /* ---- PIN check value ---- */
+    function hex(b) { return [].map.call(new Uint8Array(b), function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
+    function pbk(pin, salt) {
+      var enc = new TextEncoder(), sb = new Uint8Array(salt.match(/../g).map(function(h){ return parseInt(h, 16); }));
+      return crypto.subtle.importKey('raw', enc.encode(String(pin)), 'PBKDF2', false, ['deriveBits'])
+        .then(function(k){ return crypto.subtle.deriveBits({ name: 'PBKDF2', salt: sb, iterations: 120000, hash: 'SHA-256' }, k, 256); }).then(hex);
+    }
+    function pinSet(pin) {
+      if (!LKEY || PROVIDER || !/^\d{6}$/.test(String(pin)) || !(window.crypto && crypto.subtle)) return;
+      var a = new Uint8Array(16), k = LKEY; crypto.getRandomValues(a); var salt = hex(a);
+      pbk(pin, salt).then(function(h){ try { localStorage.setItem(PIN_KEY, JSON.stringify({ k: k, s: salt, h: h, n: 0 })); } catch (e) {} }).catch(function(){});
+    }
+    function pinRec() { try { var p = JSON.parse(localStorage.getItem(PIN_KEY) || 'null'); return p && p.k === LKEY && p.h ? p : null; } catch (e) { return null; } }
+    function pinForget() { try { localStorage.removeItem(PIN_KEY); } catch (e) {} }
+    /* ---- set-aside invoice numbers ---- */
+    function invRec() { try { var r = JSON.parse(localStorage.getItem(INV_KEY) || 'null'); return r && r.k === LKEY ? r : null; } catch (e) { return null; } }
+    function invUsed() { var u = {}; queue.forEach(function(q){ if (q.inv) u[q.inv] = 1; }); return u; }
+    function invLeft(resort) { var r = invRec(), u = invUsed(); return ((r && r.inv && r.inv[resort]) || []).filter(function(x){ return !u[x]; }); }
+    function prep(force) {
+      if (!realTok_() || PROVIDER || on || !(window.google && google.script)) return;
+      var r = invRec(), stale = !r || Date.now() - (r.at || 0) > 6 * 3600000 || force;
+      if (!stale && CFG && CFG.resorts) stale = CFG.resorts.some(function(x){ return x.active !== false && x.invoiceMode !== 'Manual' && invLeft(x.name).length < 10; });
+      if (!stale) return;
+      var k = LKEY, tok = TOKEN, d = dev(); if (!d) return;
+      google.script.run.withSuccessHandler(function(res){
+        if (k !== LKEY || tok !== TOKEN || !res || !res.ok) return;
+        try { localStorage.setItem(INV_KEY, JSON.stringify({ k: k, at: Date.now(), inv: res.inv || {} })); } catch (e) {}
+        if (Array.isArray(res.conf)) setConf(res.conf);
+      }).withFailureHandler(function(){}).offlinePrep(tok, d);
+    }
+    /* ---- the prompt ---- */
+    function canOff() { return !PROVIDER && !!snap && snap.k === LKEY && !!snap.cfg && (realTok_() || TOKEN === 'offline' || !!pinRec()); }
+    function ask(why) {
+      if (!tried && readyP) { readyP.then(function(){ ask(why); }); return true; }
+      if (on || asked || !canOff()) return false;
+      if (isShown_($('offAskBg'))) return true;
+      asked = true; $('offAskSt').textContent = why === 'slow' ? 'The server is taking longer than usual.' : 'This phone is not connected to the internet.';
+      $('offAskBg').style.display = 'flex'; setTimeout(function(){ $('btnOffYes').focus(); }, 50);
+      return true;
+    }
+    function askClose() { $('offAskBg').style.display = 'none'; }
+    function down(e, why) { if (e && !isNet(e)) return false; return ask(why || 'offline'); }
+    function slow(what) { clearTimeout(slowT); slowT = setTimeout(function(){ slowT = null; if (!on) ask('slow'); }, SLOW_MS); }
+    function slowDone() { clearTimeout(slowT); slowT = null; }
+    function retry() {                                       // Keep Waiting / Retry Sync
+      askClose();
+      if (realTok_() && !sessionLoading && CFG_READY) { ping(); return; }
+      if (realTok_() && !sessionLoading && !CFG_READY) { startApp(); return; }
+      slow('retry');                                         // still waiting for the server: ask again after SLOW_MS
+    }
+    /* ---- offline mode ---- */
+    function applySnap() {
+      BOOK_TYPES_ALL = snap.types || {};
+      applyConfig(snap.cfg);
+      fees = snap.fees || []; renderFeeList(currentFees(), detailOf(domRows())); update(); fitPreview();
+      applyMarketers(snap.mk || []);
+      sessionLoading = false; renderBanner(); menuNote(''); fromSnap = true;
+    }
+    function localList() {
+      var base = (snap && snap.up ? snap.up : upcoming.filter(function(b){ return !b.off; })).slice();
+      queue.forEach(function(q){ base.push({ off: 1, invoiceNo: q.inv || ('offline-' + q.cid), name: q.name, checkIn: q.d.checkIn.replace('T', ' '), checkOut: q.d.checkOut.replace('T', ' '), resort: q.resort, status: '' }); });
+      return base;
+    }
+    function enter() {
+      askClose(); slowDone();
+      if (!canOff()) return;
+      on = true; document.documentElement.classList.add('offmode');
+      ['boot', 'auth', 'lic', 'wiz', 'pc'].forEach(function(h){ ldFree_(h); });
+      if (NEW_SIGNUP) NEW_SIGNUP = null;
+      if (!TOKEN) {                                          // PIN screen (or the subscription check never answered)
+        pinAttemptSeq++; pinChecking = false; setBusy($('btnUnlock'), false); syncPinEntry();
+        if (!isShown_($('pinScreen'))) { $('licScreen').style.display = 'none'; showPin(''); }
+        $('pinOffNote').hidden = false; $('pinEnter').disabled = false; $('btnUnlock').disabled = false;
+        if (/^\d{6}$/.test(lastPin)) pinUnlock(lastPin); else pinMsg('No internet: enter your PIN to make an offline booking.', '');
+      } else {
+        if (!CFG_READY || sessionLoading) applySnap();
+        upcoming = localList(); showScreen(curScreen_ === 'form' ? 'form' : 'menu');
+      }
+      paint(); probeStart();
+    }
+    function pinMode() { return on && !TOKEN; }
+    function pinUnlock(pin) {
+      var p = pinRec();
+      if (!p) { pinMsg('Sign in once with the internet on this phone before using it offline.', 'err'); return; }
+      if (!(window.crypto && crypto.subtle)) { pinMsg('This browser cannot check the PIN offline.', 'err'); return; }
+      pbk(pin, p.s).then(function(h){
+        lastPin = '';
+        if (h !== p.h) {
+          p.n = (p.n || 0) + 1;
+          if (p.n >= 5) { pinForget(); pinMsg('Too many wrong PINs. Connect to the internet to sign in.', 'err'); }
+          else { try { localStorage.setItem(PIN_KEY, JSON.stringify(p)); } catch (e) {} pinMsg('Wrong PIN. ' + (5 - p.n) + ' tries left offline.', 'err'); }
+          $('pinEnter').value = ''; return;
+        }
+        if (p.n) { p.n = 0; try { localStorage.setItem(PIN_KEY, JSON.stringify(p)); } catch (e) {} }
+        pinMem = pin; $('pinEnter').value = ''; pinMsg(''); $('pinOffNote').hidden = true;
+        TOKEN = 'offline'; $('pinScreen').style.display = 'none';
+        applySnap(); upcoming = localList(); showScreen('menu'); paint();
+      }).catch(function(){ pinMsg('Could not check the PIN on this phone.', 'err'); });
+    }
+    function exit() {
+      if (!on) return;
+      on = false; asked = false; document.documentElement.classList.remove('offmode'); clearInterval(probeT); probeT = null;
+      $('pinOffNote').hidden = true; askClose();
+      var reopen = isShown_($('offBlkBg')) ? blkEl : null; $('offBlkBg').style.display = 'none'; blkEl = null;
+      notify('Connected. You are back online.');
+      if (realTok_()) {
+        if (fromSnap) { fromSnap = false; startApp(); }      // the data shown came from this phone: load it fresh
+        else refreshLists_();
+      }
+      paint();
+      if (reopen) setTimeout(function(){ try { reopen.click(); } catch (e) {} }, 400);
+    }
+    function refreshLists_() {
+      if (!realTok_()) return;
+      var t = TOKEN;
+      google.script.run.withSuccessHandler(function(r){ if (t === TOKEN && r) { applyBookingRefresh(r); dashLoadedAt = 0; if (curScreen_ === 'menu') { refreshDash(); dashCalShow_(); } } })
+        .withFailureHandler(function(){}).getBookingRefresh(t);
+    }
+    function probeStart() { clearInterval(probeT); probeT = setInterval(ping, 15000); }
+    function ping() {                                         // is the server reachable again?
+      if (navigator.onLine === false || !(window.google && google.script)) return;
+      if (TOKEN === 'offline') {
+        if (!pinMem) return;
+        google.script.run.withSuccessHandler(function(res){
+          if (TOKEN !== 'offline') return;
+          if (res && res.ok) { pinSet(pinMem); pinMem = ''; TOKEN = res.token; saveSession_(); fromSnap = false; on = true; exitWith_(res.bootstrap); }
+          else { pinMem = ''; on = true; exit(); lockApp('Your PIN was changed on another device. Sign in to send your offline bookings.'); }
+        }).withFailureHandler(function(){}).verifyPin(pinMem, LKEY, true, bootOpts_());
+        return;
+      }
+      if (realTok_()) { google.script.run.withSuccessHandler(function(r){ up(); if (r && Array.isArray(r.conflicts)) setConf(r.conflicts); }).withFailureHandler(function(e){ if (!isNet(e)) up(); }).getOfflineConflicts(TOKEN); return; }
+      google.script.run.withSuccessHandler(function(){ up(); }).withFailureHandler(function(){}).getLicenseStatus(false, LKEY);
+    }
+    function exitWith_(bootstrap) {                         // signed in again after an offline PIN unlock
+      on = false; asked = false; document.documentElement.classList.remove('offmode'); clearInterval(probeT); probeT = null; askClose();
+      notify('Connected. You are back online.');
+      startApp(bootstrap); paint();
+    }
+    function up() {                                          // a server call worked
+      slowDone();
+      if (isShown_($('offAskBg'))) { askClose(); notify('Connected.'); }
+      asked = false;
+      if (on && TOKEN !== 'offline') exit();
+      if (queue.length && realTok_()) setTimeout(sync, 300);
+    }
+    /* ---- the online-only page ---- */
+    function nameOf(el) {
+      if (NAMES[el.id]) return NAMES[el.id];
+      var g = el.getAttribute && el.getAttribute('data-go'); if (g && NAMES[g]) return NAMES[g];
+      var t = (el.getAttribute && (el.getAttribute('aria-label') || el.title)) || el.textContent || '';
+      t = t.replace(/\s+/g, ' ').trim(); return t && t.length < 42 ? '“' + t + '”' : 'This feature';
+    }
+    function blockedEl(t) {
+      if (!t || !t.closest) return null;
+      var need = t.closest('[data-off-need]'); if (need) return need;
+      if (t.closest('#offHome, #offAskBg, #offBlkBg, #offQBg, #offKeepBg, #dlToast, #shareBg, [data-off-ok]')) return null;
+      var nv = t.closest('#appNav [data-go]');
+      if (nv) { var g = nv.getAttribute('data-go'); return (g === 'new' || g === 'menu' || g === 'lock') ? null : nv; }
+      var m = t.closest('#menuScreen button, #menuScreen a, #menuScreen [role="button"], #menuScreen select, #rvForm, .rv-badge');
+      if (m && m.id !== 'btnTheme' && m.id !== 'mnNew') return m;
+      return null;
+    }
+    document.addEventListener('click', function(e){
+      if (!on) return;
+      var el = blockedEl(e.target); if (!el) return;
+      e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      block(el);
+    }, true);
+    function block(el) {
+      blkEl = el; $('offBlkName').textContent = nameOf(el);
+      $('offBlkBg').style.display = 'flex'; setTimeout(function(){ $('btnOffBlkNew').focus(); }, 50);
+    }
+    function blkClose() { $('offBlkBg').style.display = 'none'; blkEl = null; }
+    /* ---- the queue ---- */
+    function newCid() { var a = new Uint8Array(6); crypto.getRandomValues(a); return 'o' + Date.now().toString(36) + '-' + hex(a); }
+    function saveOffline(withReceipt) {
+      var old = editCid ? queue.filter(function(q){ return q.cid === editCid; })[0] : null, resort = $('resort').value, manual = RC().invoiceMode === 'Manual';
+      var inv = old ? old.inv : manual ? $('invoiceNo').value.trim() : (invLeft(resort)[0] || '');      // the next number set aside for this phone
+      if (!inv && !manual) showInvNotice('No invoice numbers are set aside on this phone. The receipt says Provisional; the booking gets its number when it syncs.');
+      $('invoiceNo').value = inv || 'Provisional'; update();
+      var data = collectData(false), prov = !inv;
+      if (!data.proof && proofData) data.proof = proofData;
+      if (old && !data.proof && old.d.proof) data.proof = old.d.proof;
+      if (prov) data.invoiceNo = '';
+      var item = { cid: old ? old.cid : newCid(), k: LKEY, at: old ? old.at : Date.now(), d: data, inv: prov ? '' : inv, resort: data.resort, name: data.name, st: 'wait', msg: '' };
+      saving = true; $('btnDownload').disabled = true; $('btnSaveRecord').disabled = true; setStatus('Saving on this phone...');
+      tx(QS, 'readwrite', function(s){ return s.put(item); }).then(function(){
+        queue = queue.filter(function(q){ return q.cid !== item.cid; }); queue.push(item);
+        upcoming = localList(); paint();
+        var n = queue.length, msg = (withReceipt ? 'Receipt saved. ' : 'Booking saved on this phone. ') + n + (n === 1 ? ' booking' : ' bookings') + ' waiting to sync.';
+        var finish = function(m, cls){ saving = false; $('btnDownload').disabled = false; $('btnSaveRecord').disabled = false; editCid = ''; newBooking(); setStatus(m, cls || 'ok'); notify(m); };
+        if (!withReceipt) { finish(msg); return; }
+        setStatus('Saved on this phone. Creating receipt...');
+        downloadImage().then(function(){ finish(msg); }).catch(function(e){ finish('Saved on this phone, but the receipt failed: ' + e.message + ' Open Waiting to sync to make it again.', 'err'); });
+      }).catch(function(e){ saving = false; $('btnDownload').disabled = false; $('btnSaveRecord').disabled = false; syncSaveLock_(); setStatus('Could not save on this phone: ' + (e && e.message || e), 'err'); });
+    }
+    function del(cid) { return tx(QS, 'readwrite', function(s){ return s.delete(cid); }).then(function(){ queue = queue.filter(function(q){ return q.cid !== cid; }); if (on) upcoming = localList(); paint(); }); }
+    function qReceipt(q, btn) {
+      var d = {}; for (var k in q.d) d[k] = q.d[k];
+      d.invoiceNo = q.inv || 'Provisional';
+      var root = document.createElement('div'); root.className = 'receipt';
+      mountReceipt(root, d.resort || DEFAULT_RESORT); fillReceipt(root, d);
+      btn.disabled = true;
+      downloadImage(root, d.invoiceNo, d.name).then(function(){ btn.disabled = false; notify('Receipt for ' + d.invoiceNo + ' was downloaded.'); })
+        .catch(function(e){ btn.disabled = false; notify('Could not create the receipt: ' + e.message, 'err'); });
+    }
+    function qEdit(q) {
+      $('offQBg').style.display = 'none';
+      newBooking();
+      $('resort').value = q.resort || DEFAULT_RESORT; applyResortUI(); mountReceipt($('receipt'), $('resort').value);
+      if (q.d.mode && ![].some.call($('mode').options, function(o){ return o.value === q.d.mode; })) $('mode').insertAdjacentHTML('beforeend', '<option>' + esc(q.d.mode) + '</option>');
+      FIELDS.forEach(function(f){ if (q.d[f] !== undefined && $(f)) $(f).value = q.d[f]; });
+      $('invoiceNo').value = q.inv || 'Provisional'; $('invoiceNo').readOnly = true;
+      renderFeeList(feesFor(q.resort), parseDetail(q.d.feesDetail));
+      setReferred(q.d.referred === 'Yes' ? 'Yes' : 'No'); if (q.d.agentPct !== '' && q.d.agentPct !== undefined) setPct(q.d.agentPct);
+      var inf = inferType($('checkIn').value, $('checkOut').value);
+      if (inf && inf.type) { $('bookType').value = inf.type; if ($('stayDate')) $('stayDate').value = String($('checkIn').value).slice(0, 10); }
+      applyBookType(true);
+      editCid = q.cid; showScreen('form'); update(); fitPreview(); checkConflict();
+      setStatus('Editing an offline booking. Save it again to keep the changes.', '');
+    }
+    function formReset() { editCid = ''; }
+    function sync() {
+      if (syncing || on || !realTok_() || PROVIDER || navigator.onLine === false || !(window.google && google.script)) return;
+      var wait = queue.filter(function(q){ return q.k === LKEY && q.st !== 'bad'; }); if (!wait.length) return;
+      var batch = wait[0].d.proof ? [wait[0]] : wait.filter(function(q){ return !q.d.proof; }).slice(0, 10);
+      var tok = TOKEN, d = dev(); if (!d) return;
+      syncing = true; paint();
+      google.script.run.withSuccessHandler(function(r){
+        if (tok !== TOKEN || !r) { syncing = false; return; }
+        var jobs = [];
+        (r.results || []).forEach(function(x){
+          var q = queue.filter(function(z){ return z.cid === x.cid; })[0]; if (!q) return;
+          if (x.ok) { SYNC_N.ok++; if (x.conflict) SYNC_N.conf++; jobs.push(del(q.cid)); }
+          else { SYNC_N.bad++; q.st = 'bad'; q.msg = x.message || 'Could not save this booking.'; jobs.push(tx(QS, 'readwrite', function(s){ return s.put(q); }).catch(function(){})); }
+        });
+        if (Array.isArray(r.conflicts)) setConf(r.conflicts);
+        Promise.all(jobs).then(function(){
+          syncing = false; paint();
+          if (queue.some(function(q){ return q.st !== 'bad'; })) { setTimeout(sync, 300); return; }
+          var n = SYNC_N; SYNC_N = { ok: 0, conf: 0, bad: 0 };
+          if (n.ok || n.bad) {
+            var look = n.conf + n.bad;
+            notify('Back online. ' + n.ok + (n.ok === 1 ? ' offline booking' : ' offline bookings') + ' synced' + (look ? ', ' + look + (look === 1 ? ' needs' : ' need') + ' a look.' : '.'), look ? 'err' : '');
+            refreshLists_(); prep(true);
+          }
+        });
+      }).withFailureHandler(function(e){ syncing = false; paint(); if (tok === TOKEN && !isNet(e)) authFail(e); }).syncOfflineBookings(tok, d, batch.map(function(q){ return { cid: q.cid, at: q.at, d: q.d }; }));
+    }
+    var SYNC_N = { ok: 0, conf: 0, bad: 0 };
+    setInterval(function(){ if (queue.length) sync(); }, 60000);
+    window.addEventListener('online', function(){ setTimeout(on ? ping : sync, 800); });
+    window.addEventListener('offline', function(){ if (TOKEN || isShown_($('pinScreen'))) ask('offline'); });
+    /* ---- the Double-Booking Conflict alerts ---- */
+    function setConf(list) { conf = Array.isArray(list) ? list : []; paint(); if (calModel && curScreen_) { try { renderCalendar(calList_ || []); } catch (e) {} } }
+    function confDay(ds, resort) {
+      return conf.some(function(c){ var a = String(c.cin).slice(0, 10), z = String(c.cout).slice(0, 10); return c.resort === resort && (ds === a || (ds > a && ds < z)); });
+    }
+    function dt(s) { s = String(s || ''); return s ? fmtDateTime(s.replace(' ', 'T')) : ''; }
+    function openInv(inv) {
+      if (!realTok_() || !inv) return;
+      RUN.withSuccessHandler(function(d){ loadEditForm_(d, false); })
+        .withFailureHandler(function(e){ if (!authFail(e)) notify('Could not open the booking: ' + e.message, 'err'); }).getBooking(TOKEN, inv);
+    }
+    /* ---- painting ---- */
+    function paint() {
+      var box = $('offHome'); if (!box) return;
+      var mine = queue.filter(function(q){ return q.k === LKEY; }), bad = mine.filter(function(q){ return q.st === 'bad'; }).length;
+      $('offPill').hidden = !on;
+      $('offNew').hidden = !on;
+      $('offWait').hidden = !mine.length;
+      $('offWaitT').textContent = syncing ? 'Syncing ' + mine.length + '…' : (on ? 'Waiting to sync (' + mine.length + ')' : '⟳ ' + mine.length + ' waiting to sync') + (bad ? ' · ' + bad + ' needs a look' : '');
+      $('offConf').innerHTML = conf.map(function(c){
+        var w = (c.w || []).map(function(x){ return '<li><b>' + esc(x.name || 'Guest') + '</b> · ' + esc(x.inv) + '<br><span>' + esc(dt(x.cin)) + ' to ' + esc(dt(x.cout)) + '</span></li>'; }).join('');
+        return '<div class="off-conf" role="alert"><div class="oc-h">⚠️ Double-Booking Conflict</div>' +
+          '<p><b>' + esc(c.name || 'Guest') + '</b> · ' + esc(c.inv) + ' (' + esc(c.resort) + ') was made offline and overlaps:</p>' +
+          '<ul><li class="oc-me"><b>' + esc(c.name || 'Guest') + '</b> · ' + esc(c.inv) + ' <i>offline</i><br><span>' + esc(dt(c.cin)) + ' to ' + esc(dt(c.cout)) + '</span></li>' + w + '</ul>' +
+          '<div class="oc-b"><button type="button" data-off-need="1" data-oc-edit="' + attr(c.inv) + '">Change dates</button>' +
+          ((c.w && c.w[0]) ? '<button type="button" data-off-need="1" data-oc-edit="' + attr(c.w[0].inv) + '">Open other booking</button>' : '') +
+          '<button type="button" class="oc-keep" data-off-need="1" data-oc-keep="' + attr(c.id) + '">Keep both</button></div></div>';
+      }).join('');
+      box.hidden = !(on || mine.length || conf.length);
+      if (isShown_($('offQBg'))) qPaint();
+      var strip = $('offStrip'); if (strip) strip.hidden = !on;
+    }
+    function qPaint() {
+      var mine = queue.filter(function(q){ return q.k === LKEY; });
+      $('offQSync').hidden = on || !mine.length || !realTok_();
+      $('offQList').innerHTML = mine.length ? mine.map(function(q){
+        return '<div class="oq-it' + (q.st === 'bad' ? ' bad' : '') + '"><div><b>' + esc(q.name || 'Guest') + '</b> · ' + esc(q.inv || 'Provisional') + '<br><span>' + esc(q.resort || '') + ' · ' + esc(dt(q.d.checkIn)) + ' to ' + esc(dt(q.d.checkOut)) + '</span>' +
+          '<div class="oq-st">' + (q.st === 'bad' ? 'Needs a look: ' + esc(q.msg) : 'Waiting to sync') + '</div></div>' +
+          '<div class="oq-b"><button type="button" data-oq-r="' + attr(q.cid) + '">Receipt</button><button type="button" data-oq-e="' + attr(q.cid) + '">Edit</button><button type="button" class="oq-del" data-oq-d="' + attr(q.cid) + '">Remove</button></div></div>';
+      }).join('') : '<p class="oq-none">Nothing is waiting to sync.</p>';
+    }
+    function qOpen() { qPaint(); $('offQBg').style.display = 'flex'; }
+    document.addEventListener('click', function(e){
+      var t = e.target && e.target.closest ? e.target : null; if (!t) return;
+      var b;
+      if ((b = t.closest('[data-oq-r]'))) { var q1 = queue.filter(function(q){ return q.cid === b.getAttribute('data-oq-r'); })[0]; if (q1) qReceipt(q1, b); }
+      else if ((b = t.closest('[data-oq-e]'))) { var q2 = queue.filter(function(q){ return q.cid === b.getAttribute('data-oq-e'); })[0]; if (q2) qEdit(q2); }
+      else if ((b = t.closest('[data-oq-d]'))) {
+        var cid = b.getAttribute('data-oq-d');
+        if (confirm('Remove this offline booking from this phone? It was never sent, so it will be gone for good.')) del(cid).then(function(){ notify('Offline booking removed.'); });
+      }
+      else if ((b = t.closest('[data-oc-edit]')) && !on) openInv(b.getAttribute('data-oc-edit'));
+      else if ((b = t.closest('[data-oc-keep]')) && !on) {
+        keepId = b.getAttribute('data-oc-keep');
+        var c = conf.filter(function(x){ return x.id === keepId; })[0]; if (!c) return;
+        $('offKeepTxt').textContent = 'Both bookings stay on ' + dt(c.cin) + ' to ' + dt(c.cout) + ' at ' + c.resort + '. Make sure the resort can take both guests. The alert is cleared on every phone.';
+        $('offKeepBg').style.display = 'flex';
+      }
+    });
+    function keepBoth() {
+      var id = keepId; $('offKeepBg').style.display = 'none'; if (!id || !realTok_()) return;
+      RUN.withSuccessHandler(function(r){ if (r && Array.isArray(r.conflicts)) setConf(r.conflicts); notify('Alert cleared. Both bookings were kept.'); })
+        .withFailureHandler(function(e){ if (!authFail(e)) notify('Could not clear the alert: ' + e.message, 'err'); }).resolveOfflineConflict(TOKEN, id);
+    }
+    function wire() {
+      $('btnOffYes').onclick = enter;
+      $('btnOffWait').onclick = retry;
+      $('offNew').onclick = function(){ openForm(); };
+      $('offWait').onclick = qOpen;
+      $('btnOffQX').onclick = function(){ $('offQBg').style.display = 'none'; };
+      $('offQSync').onclick = function(){ queue.forEach(function(q){ if (q.st === 'bad') q.st = 'wait'; }); sync(); };
+      $('btnOffBlkNew').onclick = function(){ blkClose(); if (TOKEN) openForm(); };
+      $('btnOffBlkTry').onclick = function(){ notify('Checking the connection...'); ping(); };
+      $('btnOffBlkBack').onclick = blkClose;
+      $('btnOffKeepNo').onclick = function(){ $('offKeepBg').style.display = 'none'; };
+      $('btnOffKeepYes').onclick = keepBoth;
+      readyP = load();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+    return {
+      isOn: function(){ return on; }, isNet: isNet, canOff: canOff, ask: ask, down: down, up: up, slow: slow, slowDone: slowDone,
+      keep: keep, prep: prep, fresh: function(){ fromSnap = false; up(); }, setConf: setConf, confDay: confDay, pinSet: pinSet, pinForget: pinForget, pinMode: pinMode,
+      pinUnlock: pinUnlock, notePin: function(p){ lastPin = String(p || ''); }, saveOffline: saveOffline, formReset: formReset,
+      sync: sync, load: load, paint: paint, editing: function(){ return editCid; }
+    };
+  })();
   var BACK_CLOSERS = { rvBg: 'btnRvX', pubQrBg: 'btnPubQrX', modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
     prevBg: 'btnPrevClose', cancelBg: 'btnCancelNo', payBg: 'btnPayX', resLimBg: 'btnResLimNo', delResBg: 'btnDelResNo', exBg: 'btnExCancel',
     exPhBg: 'btnExPhClose', exDelBg: 'btnExDelNo', delBkBg: 'btnDelBkNo', alBg: 'btnAlClose', stlBg: 'btnStlNo', subBg: 'btnSubX',
-    leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX', instBg: 'btnInstShX', bioAskBg: 'btnBioNo' };
+    leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX', instBg: 'btnInstShX', bioAskBg: 'btnBioNo', offQBg: 'btnOffQX', offKeepBg: 'btnOffKeepNo', offBlkBg: 'btnOffBlkBack' };      // update 78
   function isShown_(el) { return !!el && el.style.display !== 'none' && getComputedStyle(el).display !== 'none'; }
 
   /* ---------- swipe down to close (update 45; Modern interface, phones) ----------

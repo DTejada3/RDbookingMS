@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="/app.css?v=6405998a08">
+<link rel="stylesheet" href="/app.css?v=e67a854bfb">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -460,6 +460,7 @@
     <div id="pin_enter">
       <h1>Enter PIN</h1>
       <p>Enter all 6 digits to sign in automatically.</p>
+      <div id="pinOffNote" hidden><b>Offline.</b> Your PIN is checked on this phone. You can make bookings and receipts; they sync when you're back online.</div>
       <label for="pinEnter">Booking PIN</label>
       <input class="pin-input" id="pinEnter" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="------" aria-describedby="pinLoadStatus pinMsg" disabled>
       <div id="pinLoadStatus" role="status">Loading the calendar before sign-in…</div>
@@ -547,6 +548,12 @@
     <div id="subBanner"></div>
     <div class="ref-banner" id="menuReferral" hidden></div>
     <div id="guestBanner" aria-live="polite"></div>
+    <div id="offHome" hidden>
+      <div class="off-pill" id="offPill" hidden><i aria-hidden="true"></i>Offline · only new bookings and receipts work</div>
+      <button type="button" class="off-tile" id="offNew" hidden>＋ New booking &amp; receipt</button>
+      <button type="button" class="off-tile wait" id="offWait" hidden><span id="offWaitT"></span></button>
+      <div id="offConf"></div>
+    </div>
     <div id="dashMsg"></div>
     <div id="upcomingSummary" aria-live="polite" hidden></div>
     <section class="dash-cal" id="dashCal" aria-label="Booking calendar"></section>
@@ -809,6 +816,7 @@
     <button class="lock-btn" id="btnMenu" type="button" title="Back to the main menu" style="float:left;margin-right:8px">&lsaquo; Menu</button>
     <h1>Booking Form</h1>
     <p class="sub">Fill in the details. The confirmation updates live on the right.</p>
+    <div id="offStrip" role="note" hidden><b>Offline booking.</b> Dates are checked only against bookings saved on this phone. It will sync when you're back online.</div>
 
     <h2>Resort</h2>
     <label>Select resort to book *</label>
@@ -982,6 +990,40 @@
       <button class="dl-opt ghost" id="btnDlOnce" type="button"><b>Just this once</b><small>Download normally and ask again next time</small></button>
       <div class="adm-msg" id="dlMsg"></div>
     </div>
+  </div>
+</div>
+<!-- update 78: offline bookings -->
+<div class="off-bg" id="offAskBg" role="dialog" aria-modal="true" aria-labelledby="offAskH">
+  <div class="off-card">
+    <h2 id="offAskH">No or Slow Internet Connection Detected</h2>
+    <div class="off-st" id="offAskSt"></div>
+    <p>Would you like to start a booking now to generate a receipt?</p>
+    <div class="off-warn" role="note">⚠️ Warning: Because live availability cannot be synced right now, creating an offline booking may cause a possible double booking once your device reconnects and syncs with the server. Please verify any overlapping dates after syncing.</div>
+    <div class="off-btns"><button type="button" class="go" id="btnOffYes">Yes, Start Offline Booking</button><button type="button" id="btnOffWait">Keep Waiting / Retry Sync</button></div>
+  </div>
+</div>
+<div class="off-bg" id="offBlkBg" role="dialog" aria-modal="true" aria-labelledby="offBlkH">
+  <div class="off-card">
+    <div class="off-ic" aria-hidden="true">📶</div>
+    <h2 id="offBlkH">This needs a strong internet connection</h2>
+    <p><b id="offBlkName">This feature</b> needs a strong internet connection. Offline, you can only make a new booking and its receipt (and see the bookings waiting to sync).</p>
+    <p class="off-st">It opens by itself as soon as the connection is strong again.</p>
+    <div class="off-btns"><button type="button" class="go" id="btnOffBlkNew">Start a new booking</button><button type="button" id="btnOffBlkTry">Try again</button><button type="button" id="btnOffBlkBack">Go back</button></div>
+  </div>
+</div>
+<div class="off-bg" id="offQBg" role="dialog" aria-modal="true" aria-labelledby="offQH">
+  <div class="off-card">
+    <h2 id="offQH">Waiting to sync</h2>
+    <p class="off-st">These bookings are saved on this phone only. They are sent by themselves when the internet is back. You can make a receipt again, fix them, or remove one before it is sent.</p>
+    <div id="offQList"></div>
+    <div class="off-btns"><button type="button" class="go" id="offQSync" hidden>Sync now</button><button type="button" id="btnOffQX">Close</button></div>
+  </div>
+</div>
+<div class="off-bg" id="offKeepBg" role="dialog" aria-modal="true" aria-labelledby="offKeepH">
+  <div class="off-card">
+    <h2 id="offKeepH">Keep both bookings?</h2>
+    <p id="offKeepTxt"></p>
+    <div class="off-btns"><button type="button" class="red" id="btnOffKeepYes">Keep both</button><button type="button" id="btnOffKeepNo">Cancel</button></div>
   </div>
 </div>
 <div class="dl-toast" id="dlToast" role="status" aria-live="polite"></div>
@@ -1540,7 +1582,7 @@
   </div>
 </div>
 
-<script src="/app.js?v=1bf732bb35"></script>
+<script src="/app.js?v=3b1fb397cc"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

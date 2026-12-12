@@ -9,15 +9,20 @@
  *  - Pages in sub-folders (the partner page, the Admin panel, RD Marketer) are left alone: always loaded fresh.
  *  - 2026-12-11: /app/ is the same page for the installed RD Booking app (manifest scope /app/, so the app no longer
  *    covers /marketer/ or /admin/). It is served and kept like the page at /.
+ *  - 2026-12-12 (Index 78, offline bookings): the receipt maker (html2canvas) is saved at install, so an offline
+ *    booking can make its receipt even if the app was never used to make one before.
  */
-const BUILD = 'eadc56b029';
-const ASSETS = ["./","app.css?v=6405998a08","app.js?v=1bf732bb35","gas-bridge.js?v=0571e91bfe","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
+const BUILD = '260673e2e6';
+const ASSETS = ["./","app.css?v=e67a854bfb","app.js?v=3b1fb397cc","gas-bridge.js?v=0571e91bfe","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
 const CACHE = 'rdb-' + BUILD;
 const RUNTIME = 'rdb-runtime';
+const H2C = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';      // Index 78
 const CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))
+    .then(() => caches.open(RUNTIME)).then(c => c.match(H2C).then(hit => hit || c.add(new Request(H2C, { mode: 'cors' })).catch(() => {})))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
