@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#0F766E">
 <base target="_top">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>License Admin</title>
 <!-- License Admin page, update 8: Resort Marketer plans table: on/off, resorts included and extra resort cost per tier (License Admin Code update 15) -->
 <!-- update 7: Resort Owner / Resort Marketer accounts (badges, Owners and Marketers filter, account type, Marketer plan prices; License Admin Code update 14) -->
@@ -413,7 +413,89 @@
   .lgbio { margin-top:10px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; }
   .lgbio svg { width:20px; height:20px; }
   .bioic { width:64px; height:64px; border-radius:50%; background:var(--tl); color:var(--teal-d); display:flex; align-items:center; justify-content:center; margin:4px auto 10px; }
-  .bioic svg { width:34px; height:34px; }
+  .bioic svg { width:34px; height:34px; }  /* ===== 2026-12-12 sweep: multi-select filter chips (MSF) ===== */
+  select.msf-src { display:none !important; }
+  .msf { position:relative; min-width:0; max-width:100%; }
+  .msf-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .msf-in .msf-row { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding:2px 1px 4px; -webkit-overflow-scrolling:touch; }
+  .msf-in .msf-row::-webkit-scrollbar { display:none; }
+  .msf-c, .msf-x, .msf-btn, .msf-done, .msf-reset { font:inherit; font-size:13px; line-height:1.2; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .msf-c { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 12px; border-radius:999px; border:1px solid #CBD5E1; background:#fff; color:#334155; font-weight:600; white-space:nowrap; transition:background .15s, border-color .15s, color .15s; }
+  .msf-c:hover { border-color:#0F766E; }
+  .msf-c i { font-style:normal; font-size:11px; font-weight:700; min-width:18px; text-align:center; padding:1px 6px; border-radius:999px; background:#F1F5F9; color:#475569; }
+  .msf-c .msf-ck { display:none; width:14px; height:14px; border-radius:50%; background:#fff; flex:none; position:relative; }
+  .msf-c .msf-ck::after { content:''; position:absolute; left:4px; top:2px; width:4px; height:7px; border:solid #0F766E; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .msf-c.on { background:#0F766E; border-color:#0F766E; color:#fff; }
+  .msf-c.on:not(.msf-all) .msf-ck { display:inline-block; }
+  .msf-c.on i { background:rgba(255,255,255,.22); color:#fff; }
+  .msf-c:focus-visible, .msf-x:focus-visible, .msf-btn:focus-visible, .msf-done:focus-visible, .msf-reset:focus-visible { outline:2px solid #0F766E; outline-offset:2px; }
+  .msf-x { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 10px; border:0; background:none; color:#0F766E; font-weight:700; text-decoration:underline; text-underline-offset:3px; white-space:nowrap; }
+  .msf-x b, .msf-reset b, .msf-n { display:inline-block; min-width:18px; padding:1px 6px; border-radius:999px; background:#0F766E; color:#fff; font-size:11px; font-weight:800; text-align:center; text-decoration:none; }
+  .msf-btn { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; padding:8px 12px; border:1px solid #CBD5E1; border-radius:10px; background:#fff; color:#1E293B; font-weight:600; text-align:left; }
+  .msf-btn .msf-v { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .msf-btn svg { flex:none; transition:transform .15s; } .msf-dd.open .msf-btn svg { transform:rotate(180deg); }
+  .msf-btn.on { border-color:#0F766E; box-shadow:inset 0 0 0 1px #0F766E; }
+  .msf-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:80; width:max-content; min-width:240px; max-width:min(380px, calc(100vw - 16px)); max-height:min(60vh, 420px); max-height:min(60dvh, 420px); overflow:auto; overscroll-behavior:contain;
+    background:#fff; border:1px solid #E2E8F0; border-radius:14px; box-shadow:0 14px 36px rgba(15,23,42,.18); padding:10px; box-sizing:border-box; }
+  .msf-pop .msf-row { flex-wrap:wrap; }
+  .msf-ft { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; padding-top:8px; border-top:1px solid #E2E8F0; position:sticky; bottom:-10px; background:#fff; padding-bottom:2px; }
+  .msf-done { min-height:40px; padding:8px 16px; border:0; border-radius:10px; background:#0F766E; color:#fff; font-weight:700; }
+  .msf-reset { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 12px; margin-top:6px; border:1px dashed #0F766E; border-radius:999px; background:#F0FDFA; color:#0F766E; font-weight:700; }
+  .msf-reset[hidden] { display:none; }
+  @media (pointer:coarse) { .msf-c, .msf-x, .msf-reset { min-height:44px; } .msf-done { min-height:44px; } }
+  @media (prefers-reduced-motion:reduce) { .msf-c, .msf-btn svg { transition:none; } }
+  html.dark .msf-c.msf-c { background:#0F172A !important; border-color:#334155 !important; color:#E2E8F0 !important; }
+  html.dark .msf-c.msf-c i { background:#1E293B !important; color:#CBD5E1 !important; }
+  html.dark .msf-c.msf-c.on { background:#14B8A6 !important; border-color:#14B8A6 !important; color:#042F2E !important; }
+  html.dark .msf-c.msf-c.on i { background:rgba(4,47,46,.2) !important; color:#042F2E !important; }
+  html.dark .msf-c.msf-c .msf-ck { background:#042F2E !important; } html.dark .msf-c.msf-c .msf-ck::after { border-color:#5EEAD4 !important; }
+  html.dark .msf-btn.msf-btn { background:#0F172A !important; border-color:#334155 !important; color:#E2E8F0 !important; }
+  html.dark .msf-btn.msf-btn.on { border-color:#14B8A6 !important; box-shadow:inset 0 0 0 1px #14B8A6 !important; }
+  html.dark .msf-pop.msf-pop, html.dark .msf-pop .msf-ft.msf-ft { background:#0F172A !important; border-color:#334155 !important; }
+  html.dark .msf-x.msf-x, html.dark .msf-reset.msf-reset { color:#5EEAD4 !important; }
+  html.dark .msf-reset.msf-reset { background:#042F2E !important; border-color:#14B8A6 !important; }
+  html.dark .msf-x b, html.dark .msf-reset b, html.dark .msf-n.msf-n, html.dark .msf-done.msf-done { background:#14B8A6 !important; color:#042F2E !important; }
+
+  /* ===== Admin 16 (2026-12-12 sweep): switches 44x24, phone viewport hardening ===== */
+  input.swi.swi { width:44px; min-width:44px; height:24px; border-radius:12px; background-color:#CBD5E1;
+    background-image:radial-gradient(circle at center, #fff 0, #fff 8.5px, rgba(255,255,255,0) 9.5px); background-size:24px 24px; background-repeat:no-repeat; background-position:0 0;
+    box-shadow:inset 0 0 0 1px rgba(15,23,42,.08); transition:background-color .18s ease, background-position .2s cubic-bezier(.2,.8,.2,1); }
+  input.swi.swi::before { display:none; }
+  input.swi.swi:checked { background-color:#0F766E; background-position:20px 0; }
+  input.swi.swi:disabled { background-color:#CBD5E1; opacity:.45; cursor:not-allowed; }
+  label.chk input.swi.swi, .offer input.swi.swi { width:44px; height:24px; }
+  html.dark input.swi.swi { background-color:#475569; box-shadow:none; } html.dark input.swi.swi:checked { background-color:#14B8A6; }
+  label.chk:has(input.swi) { min-height:44px; }
+  .pill-clr { border-style:dashed; border-color:var(--teal); color:var(--teal-d); }
+  .pill .pk { display:none; width:12px; height:12px; position:relative; } .pill.on:not([data-pill=all]) .pk { display:inline-block; }
+  .pill .pk::after { content:''; position:absolute; left:3px; top:0; width:4px; height:8px; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .bar > .msf { flex:1 1 100%; }
+  html { padding-left:env(safe-area-inset-left, 0px); padding-right:env(safe-area-inset-right, 0px); }
+  body { min-height:100vh; min-height:100dvh; }
+  .top { padding-top:max(12px, env(safe-area-inset-top, 0px)); }
+  #toast { bottom:calc(22px + env(safe-area-inset-bottom, 0px)); }
+  .bg { padding-top:max(24px, env(safe-area-inset-top, 0px)); padding-bottom:max(24px, env(safe-area-inset-bottom, 0px)); overscroll-behavior:contain; }
+  #lgBg, .mv-zoom { padding-top:max(20px, env(safe-area-inset-top, 0px)); padding-bottom:max(20px, env(safe-area-inset-bottom, 0px)); }
+  @media (max-width:540px) {
+    .bg { padding:env(safe-area-inset-top, 0px) 0 0; }
+    .dlg { max-height:92vh; max-height:calc(100dvh - 8px - env(safe-area-inset-top, 0px)); padding-bottom:calc(20px + env(safe-area-inset-bottom, 0px)); overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+    .dlg .foot { position:sticky; bottom:calc(-20px - env(safe-area-inset-bottom, 0px)); background:var(--card); padding:10px 0 calc(4px + env(safe-area-inset-bottom, 0px)); margin-bottom:calc(-4px - env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (max-width:860px) {
+    input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea { font-size:16px; }
+    td:empty { display:none; }
+    td .btn.btn { min-height:44px; }
+  }
+  @media (pointer:coarse) {
+    input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea { font-size:16px; }
+    .btn.btn, .pill.pill, .sheet-link.sheet-link, .seg button, .mv-tabs button, .gnav button, .gsub button, .pend.pend { min-height:44px; }
+  }
+  @media (min-width:861px) {
+    .tblx { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; border-radius:12px; }
+    .tblx > table { min-width:640px; }
+    .tblx > table td:last-child:not(.num), .tblx > table th:last-child:not(.num) { position:sticky; right:0; background:var(--card); box-shadow:-8px 0 8px -8px rgba(15,23,42,.2); }
+    .tblx > table th:last-child:not(.num) { background:var(--head); }
+  }
 </style>
 </head>
 <body>
@@ -586,7 +668,7 @@
           <button type="button" role="tab" data-mvt="rep" aria-selected="false">Marketer Reports</button>
         </div>
         <p class="sub" id="mvSub">Each request has a valid ID and a selfie. Approve = the Verified badge and the selfie becomes their profile picture. Please decide within 7 days.</p>
-        <div class="bar"><select id="mvFilter" aria-label="Show requests"><option value="Pending">Waiting</option><option value="">All</option></select><button class="btn sm" id="mvReload" type="button">Reload</button></div>
+        <div class="bar"><select id="mvFilter" aria-label="Show requests"><option value="">All</option><option value="Pending">Waiting</option><option value="Approved">Approved</option><option value="Rejected">Rejected</option><option value="Cancelled">Cancelled</option><option value="Replaced">Replaced</option></select><button class="btn sm" id="mvReload" type="button">Reload</button></div>
         <div id="mvList"><span class="em">Open this section to load the requests.</span></div>
       </div>
     </details>
@@ -594,7 +676,7 @@
       <summary><span class="fi"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4h13l-2 4 2 4H4"/></svg></span><span>Marketer reports <span class="cnt" id="rpCount"></span></span></span><span class="ic chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
       <div class="fold-b">
         <p class="sub">Visitors of a marketer's public page (rdbookingms.com/&lt;name&gt;/resorts) can report the marketer after signing in with Google. Reports come here and by email; the marketer is never told who sent them. To hide a review, open the marketer's card &gt; Reviews.</p>
-        <div class="bar"><select id="rpFilter" aria-label="Show reports"><option value="Open">Open</option><option value="">All</option></select><button class="btn sm" id="rpReload" type="button">Reload</button></div>
+        <div class="bar"><select id="rpFilter" aria-label="Show reports"><option value="">All</option><option value="Open">Open</option><option value="Reviewed">Reviewed</option><option value="Action taken">Action taken</option><option value="Dismissed">Dismissed</option></select><button class="btn sm" id="rpReload" type="button">Reload</button></div>
         <div id="rpList"><span class="em">Open this section to load the reports.</span></div>
       </div>
     </details>
@@ -770,7 +852,7 @@
     </div>
     <div class="bar">
       <input class="grow" id="xq" type="search" placeholder="Search expenses: label, category, notes" aria-label="Search expenses">
-      <select id="xKind" aria-label="Filter by kind"><option value="">One-time and subscriptions</option><option value="One-time">One-time only</option><option value="Subscription">Subscriptions only</option><option value="active">Running subscriptions</option></select>
+      <select id="xKind" aria-label="Filter by kind"><option value="">All kinds</option><option value="One-time">One-time</option><option value="Subscription">Subscriptions</option><option value="active">Running subscriptions</option></select>
       <button class="btn pri" id="btnExpNew" type="button">+ Add expense</button>
     </div>
     <div id="xlist"></div>
@@ -1282,6 +1364,154 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
+  /* ===== 2026-12-12 sweep: multi-select filters (MSF) and switches (SWX), shared by the Booking App page and the Admin page =====
+   * MSF: a filter <select> stays in the page as the list of choices (hidden). MSF.make(id) draws pill chips (short lists)
+   * or a button that opens a chip panel (long lists). Nothing chosen = everything ("All"); several = any of them.
+   * A change fires 'change' on the select, so the old listeners run; the select's own value is the one choice or ''.
+   * SWX: every tick box looks and reads as a switch (role switch, aria-checked kept in step, also when code sets .checked). */
+  window.MSF = (function () {
+    var REG = {}, INLINE_MAX = 6;
+    function $e(id) { return typeof id === 'string' ? document.getElementById(id) : id; }
+    function h(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function opts(s) { return [].filter.call(s.options, function (o) { return o.value !== ''; }).map(function (o) { return { v: o.value, t: o.textContent }; }); }
+    function allTxt(m) { if (m.cfg.all) return m.cfg.all; var o = [].filter.call(m.s.options, function (x) { return x.value === ''; })[0]; return o ? o.textContent : 'All'; }
+    function label(m) {
+      if (m.cfg.label) return m.cfg.label;
+      var l = m.s.id && document.querySelector('label[for="' + m.s.id + '"]'); if (l) return l.textContent.trim();
+      var p = m.s.previousElementSibling; if (p && p.tagName === 'LABEL') return p.textContent.trim();
+      return m.s.getAttribute('aria-label') || 'Filter';
+    }
+    function inline(m) { var n = opts(m.s).length; return m.cfg.inline === true || (m.cfg.inline !== false && n <= (m.cfg.max || INLINE_MAX)); }
+    function chip(m, o, on) {
+      var n = m.n[o.v];
+      return '<button type="button" class="msf-c' + (on ? ' on' : '') + '" data-msv="' + h(o.v) + '" aria-pressed="' + on + '">' +
+        '<span class="msf-ck" aria-hidden="true"></span>' + h(o.t) + (n != null ? '<i>' + h(n) + '</i>' : '') + '</button>';
+    }
+    function chips(m) {
+      var list = opts(m.s);
+      return '<button type="button" class="msf-c msf-all' + (m.on.length ? '' : ' on') + '" data-msv="" aria-pressed="' + !m.on.length + '">' + h(allTxt(m)) + '</button>' +
+        list.map(function (o) { return chip(m, o, m.on.indexOf(o.v) >= 0); }).join('') +
+        (m.on.length ? '<button type="button" class="msf-x" data-msclr="1">Clear<b>' + m.on.length + '</b></button>' : '');
+    }
+    function btnText(m) {
+      if (!m.on.length) return allTxt(m);
+      if (m.on.length === 1) { var o = opts(m.s).filter(function (x) { return x.v === m.on[0]; })[0]; return o ? o.t : m.on[0]; }
+      return m.on.length + ' selected';
+    }
+    function paint(m) {
+      var foc = document.activeElement && m.w.contains(document.activeElement) ? document.activeElement.getAttribute('data-msv') : null;
+      var lab = h(label(m));
+      if (inline(m)) {
+        m.w.className = 'msf msf-in' + (m.cfg.cls ? ' ' + m.cfg.cls : '');
+        m.w.innerHTML = '<div class="msf-row" role="group" aria-label="' + lab + ' (choose one or more)">' + chips(m) + '</div>';
+      } else {
+        m.w.className = 'msf msf-dd' + (m.open ? ' open' : '') + (m.cfg.cls ? ' ' + m.cfg.cls : '');
+        m.w.innerHTML = '<button type="button" class="msf-btn' + (m.on.length ? ' on' : '') + '" aria-haspopup="true" aria-expanded="' + m.open + '" data-msbtn="1">' +
+          '<span class="msf-v">' + h(btnText(m)) + '</span>' + (m.on.length ? '<b class="msf-n" aria-label="' + m.on.length + ' chosen">' + m.on.length + '</b>' : '') +
+          '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
+          '<div class="msf-pop"' + (m.open ? '' : ' hidden') + ' role="group" aria-label="' + lab + ' (choose one or more)"><div class="msf-row">' + chips(m) + '</div>' +
+          '<div class="msf-ft"><button type="button" class="msf-x" data-msclr="1">All / Clear</button><button type="button" class="msf-done" data-msdone="1">Done</button></div></div>';
+        if (m.open) place(m);
+      }
+      if (foc !== null) { var b = m.w.querySelector('[data-msv="' + foc.replace(/["\\]/g, '\\$&') + '"]'); if (b) b.focus(); }
+      bars();
+    }
+    function place(m) {
+      var p = m.w.querySelector('.msf-pop'); if (!p) return;
+      p.style.left = '0px'; p.style.right = 'auto';
+      var r = p.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+      if (r.right > vw - 8) p.style.left = Math.min(0, vw - 8 - r.right) + 'px';
+    }
+    function prune(m) { var ok = opts(m.s).map(function (o) { return o.v; }); m.on = m.on.filter(function (v) { return ok.indexOf(v) >= 0; }); }
+    function sync(m, quiet) {
+      var s = m.s, want = m.on.length === 1 ? m.on[0] : '';
+      m.busy = true; try { s.value = want; if (s.value !== want && !m.on.length) s.selectedIndex = -1; } catch (e) {} m.busy = false;
+      if (m.cfg.key) { try { localStorage.setItem(m.cfg.key, JSON.stringify(m.on)); } catch (e2) {} }
+      paint(m);
+      if (!quiet) { try { s.dispatchEvent(new Event('change', { bubbles: true })); } catch (e3) { var ev = document.createEvent('Event'); ev.initEvent('change', true, true); s.dispatchEvent(ev); } }
+    }
+    function closeAll(except) { Object.keys(REG).forEach(function (k) { var m = REG[k]; if (m !== except && m.open) { m.open = false; paint(m); } }); }
+    function make(id, cfg) {
+      var s = $e(id); if (!s) return null; if (s._ms) return s._ms;
+      cfg = cfg || {};
+      var m = { s: s, on: [], cfg: cfg, n: {}, open: false };
+      s._ms = m; REG[s.id] = m;
+      if (cfg.key) { try { var k = JSON.parse(localStorage.getItem(cfg.key) || 'null'); if (Array.isArray(k)) m.on = k.map(String); } catch (e) {} }
+      if (!m.on.length && cfg.init) m.on = cfg.init.slice();
+      if (!m.on.length && s.value && !cfg.noValue) m.on = [s.value];
+      s.hidden = true; s.classList.add('msf-src'); s.setAttribute('aria-hidden', 'true'); s.tabIndex = -1;
+      var w = document.createElement('div'); w.setAttribute('data-ms', s.id); m.w = w;
+      s.parentNode.insertBefore(w, s.nextSibling);
+      var lab = s.id && document.querySelector('label[for="' + s.id + '"]'); if (lab) lab.removeAttribute('for');
+      prune(m); paint(m);
+      try { new MutationObserver(function () { if (m.busy) return; var before = m.on.join('\n'); prune(m); paint(m); if (m.on.join('\n') !== before) sync(m, true); }).observe(s, { childList: true, subtree: true, characterData: true }); } catch (e4) {}
+      w.addEventListener('click', function (e) {
+        var t = e.target.closest ? e.target.closest('button') : null; if (!t || !w.contains(t)) return;
+        e.preventDefault(); e.stopPropagation();
+        if (t.hasAttribute('data-msbtn')) { var o = !m.open; closeAll(m); m.open = o; paint(m); if (o) { var f = w.querySelector('.msf-pop .msf-c'); if (f) f.focus(); } return; }
+        if (t.hasAttribute('data-msdone')) { m.open = false; paint(m); var b = w.querySelector('[data-msbtn]'); if (b) b.focus(); return; }
+        if (t.hasAttribute('data-msclr')) { m.on = []; sync(m); return; }
+        if (!t.hasAttribute('data-msv')) return;
+        var v = t.getAttribute('data-msv');
+        if (v === '') m.on = [];
+        else if (m.on.indexOf(v) >= 0) m.on = m.on.filter(function (x) { return x !== v; });
+        else { if (m.cfg.single) m.on = []; m.on.push(v); }
+        sync(m);
+      });
+      w.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && m.open) { e.stopPropagation(); m.open = false; paint(m); var b = w.querySelector('[data-msbtn]'); if (b) b.focus(); }
+      });
+      return m;
+    }
+    document.addEventListener('pointerdown', function (e) { Object.keys(REG).forEach(function (k) { var m = REG[k]; if (m.open && !m.w.contains(e.target)) { m.open = false; paint(m); } }); }, true);
+    window.addEventListener('resize', function () { Object.keys(REG).forEach(function (k) { if (REG[k].open) place(REG[k]); }); });
+    function get(id) { var s = $e(id); return s && s._ms; }
+    function vals(id) { var m = get(id); if (m) return m.on.slice(); var s = $e(id); return s && s.value ? [s.value] : []; }
+    function has(id, v) { var a = vals(id); return !a.length || a.indexOf(String(v)) >= 0; }
+    function set(id, arr, quiet) { var m = get(id); if (!m) { var s = $e(id); if (s) s.value = (arr && arr[0]) || ''; return; } m.on = (arr || []).map(String); prune(m); sync(m, quiet); }
+    function counts(id, map) { var m = get(id); if (!m) return; var a = JSON.stringify(m.n), b = JSON.stringify(map || {}); if (a === b) return; m.n = map || {}; paint(m); }
+    /* MSF.bar(box, onClear): a "Clear filters (N)" button for every filter inside box; onClear runs after a clear. */
+    var BARS = [];
+    function bar(box, onClear) {
+      box = $e(box); if (!box || box._msb) return;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'msf-reset'; b.hidden = true;
+      box.appendChild(b); box._msb = { b: b, f: onClear }; BARS.push(box);
+      b.addEventListener('click', function () {
+        [].forEach.call(box.querySelectorAll('select.msf-src'), function (s) { if (s._ms && s._ms.on.length) { s._ms.on = []; sync(s._ms, true); } });
+        bars(); if (onClear) onClear();
+        [].forEach.call(box.querySelectorAll('select.msf-src'), function (s) { try { s.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {} });
+      });
+      bars();
+    }
+    function bars() {
+      BARS.forEach(function (box) {
+        var n = 0, k = 0; [].forEach.call(box.querySelectorAll('select.msf-src'), function (s) { if (s._ms && s._ms.on.length) { n += s._ms.on.length; k++; } });
+        var b = box._msb.b; b.hidden = k < 1; b.innerHTML = 'Clear filters <b>' + n + '</b>';
+        b.setAttribute('aria-label', 'Clear filters (' + n + ' chosen)');
+      });
+    }
+    return { make: make, vals: vals, has: has, set: set, counts: counts, bar: bar, get: get, close: function () { closeAll(null); } };
+  })();
+  window.SWX = (function () {
+    var D = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'checked');
+    function aria(el) { el.setAttribute('aria-checked', D.get.call(el) ? 'true' : 'false'); }
+    function one(el, cls) {
+      if (el._swx) { aria(el); return; }
+      el._swx = 1; el.setAttribute('role', 'switch'); if (cls) el.classList.add(cls); aria(el);
+      try { Object.defineProperty(el, 'checked', { configurable: true, get: function () { return D.get.call(this); }, set: function (v) { D.set.call(this, v); aria(this); } }); } catch (e) {}
+    }
+    function turn(root, cls, skip) {
+      [].forEach.call((root || document).querySelectorAll('input[type=checkbox]'), function (el) { one(el, skip && el.matches(skip) ? '' : cls); });
+    }
+    function watch(cls, skip) {
+      turn(document, cls, skip);
+      document.addEventListener('change', function (e) { var t = e.target; if (t && t.type === 'checkbox') aria(t); }, true);
+      try { new MutationObserver(function (ms) { ms.forEach(function (m) { [].forEach.call(m.addedNodes, function (n) { if (n.nodeType !== 1) return; if (n.matches && n.matches('input[type=checkbox]')) one(n, skip && n.matches(skip) ? '' : cls); else if (n.querySelector && n.querySelector('input[type=checkbox]')) turn(n, cls, skip); }); }); })
+        .observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+    }
+    return { watch: watch, turn: turn };
+  })();
+
   var TOKEN = '';
   try { TOKEN = sessionStorage.getItem('la_tok') || ''; } catch (e0) {}
   var S = { clients: [], payments: [], config: { prices: {}, offered: {} }, stats: null, tiers: [], paymentTypes: [], today: '', serverUrl: '', terms: { text: '', updated: '' } };
@@ -1413,8 +1643,14 @@
   }
   /* ---------- Clients & Plans (update 6): status pills, KPI strip, expandable client cards ---------- */
   var PILLS = [['all', 'All'], ['active', 'Active'], ['soon', 'Expiring soon'], ['demo', 'Demo'], ['expired', 'Expired'], ['owners', 'Owners'], ['marketers', 'Marketers']];      // update 7: account types
-  var PILL = 'all', OPEN = {};
-  try { var p0 = localStorage.getItem('rdla_pill'); if (PILLS.some(function (p) { return p[0] === p0; })) PILL = p0; } catch (e) {}
+  var PILL = [], OPEN = {};      // Admin 16: several pills at once (status pills: any of them; Owners / Marketers: any of them; both kinds together: both)
+  try { var p0 = localStorage.getItem('rdla_pill') || '', pa = /^\[/.test(p0) ? JSON.parse(p0) : (p0 && p0 !== 'all' ? [p0] : []);
+    PILL = (Array.isArray(pa) ? pa : []).filter(function (x) { return x !== 'all' && PILLS.some(function (p) { return p[0] === x; }); }); } catch (e) { PILL = []; }
+  function isRolePill(p) { return p === 'owners' || p === 'marketers'; }
+  function inPills(c, list) {
+    var st = list.filter(function (p) { return !isRolePill(p); }), rl = list.filter(isRolePill);
+    return (!st.length || st.some(function (p) { return inPill(c, p); })) && (!rl.length || rl.some(function (p) { return inPill(c, p); }));
+  }
   function inPill(c, p) {
     if (p === 'active') return c.status === 'active' && c.tier !== 'Demo';
     if (p === 'soon') return isSoon(c);
@@ -1426,13 +1662,10 @@
   }
   function searchText(c) { return [c.name, c.email, isMk(c) ? 'marketer' : 'owner', c.extra, c.key, c.phone, c.refCode, (c.resortNames || []).join(' ')].join(' ').toLowerCase(); }
   function inMore(c) {
-    var fs = $('fStatus').value, ft = $('fTier').value, fu = $('fUsage').value;
-    if (fu && (!c.activity || c.activity.status !== fu)) return false;
-    if (ft && c.tier !== ft) return false;
-    if (fs === 'request') return !!c.resortRequest;
-    if (fs === 'cancelled') return !!c.cancelled;
-    if (fs === 'self') return isSelf(c);
-    if (fs === 'disabled') return c.status === 'disabled';
+    var fs = MSF.vals('fStatus'), ft = MSF.vals('fTier'), fu = MSF.vals('fUsage');      // Admin 16: any of the chosen values in each list
+    if (fu.length && !(c.activity && fu.indexOf(c.activity.status) >= 0)) return false;
+    if (ft.length && ft.indexOf(c.tier) < 0) return false;
+    if (fs.length && !fs.some(function (k) { return k === 'request' ? !!c.resortRequest : k === 'cancelled' ? !!c.cancelled : k === 'self' ? isSelf(c) : k === 'disabled' ? c.status === 'disabled' : true; })) return false;
     return true;
   }
   function incOf(c) { return c && isMk(c) && S.config.mInc ? (Number(S.config.mInc[c.tier]) || 10) : (Number(S.config.includedResorts) || 2); }      // update 8
@@ -1506,9 +1739,9 @@
   var RP = null;
   function rpPaint() {
     var el = $('rpList'); if (!RP) return;
-    var f = $('rpFilter').value, list = RP.filter(function (r) { return !f || r.status === f; }), open = RP.filter(function (r) { return r.status === 'Open'; }).length;
+    var fv = MSF.vals('rpFilter'), f = fv.length, list = RP.filter(function (r) { return MSF.has('rpFilter', r.status); }), open = RP.filter(function (r) { return r.status === 'Open'; }).length;
     $('rpCount').textContent = open ? '(' + open + ' open)' : '';
-    if (!list.length) { el.innerHTML = '<span class="em">' + (f ? 'No open reports.' : 'No reports yet.') + '</span>'; return; }
+    if (!list.length) { el.innerHTML = '<span class="em">' + (fv.length === 1 && fv[0] === 'Open' ? 'No open reports.' : f ? 'No reports match these filters.' : 'No reports yet.') + '</span>'; return; }
     el.innerHTML = list.map(function (r) {
       var id = esc(r.id);
       return '<div class="rp-card' + (r.status === 'Open' ? ' open' : '') + '"><div class="rp-h"><b>' + esc(r.name) + '</b>' + (r.slug ? '<a class="em" href="https://rdbookingms.com/' + encodeURIComponent(r.slug) + '/resorts" target="_blank" rel="noopener noreferrer">/' + esc(r.slug) + '/resorts</a>' : '') +
@@ -1554,10 +1787,10 @@
     var el = $('mvList'); if (!MV) return;
     mvCounts();
     if (MV_TAB === 'pay' || MV_TAB === 'rep') return;
-    var f = $('mvFilter').value, list = MV.filter(function (x) { return mvKind(x) === MV_TAB && (!f || x.status === f); });
+    var fv = MSF.vals('mvFilter'), f = fv.length, list = MV.filter(function (x) { return mvKind(x) === MV_TAB && MSF.has('mvFilter', x.status); });
     $('mvSub').textContent = MV_TAB === 'ver' ? 'Each request has a valid ID and a selfie. Approve = the Verified badge, and the selfie becomes their profile picture. Please decide within 7 days.'
       : 'A Verified marketer chose a new profile photo. Their current photo stays on their page until you approve the new one.';
-    if (!list.length) { el.innerHTML = '<span class="em">' + (f ? 'Nothing waiting.' : 'No requests yet.') + '</span>'; return; }
+    if (!list.length) { el.innerHTML = '<span class="em">' + (fv.length === 1 && fv[0] === 'Pending' ? 'Nothing waiting.' : f ? 'Nothing matches these filters.' : 'No requests yet.') + '</span>'; return; }
     var keep = {}; Array.prototype.forEach.call(el.querySelectorAll('[id^=mvn_],[id^=mvr_],[id^=mvf_],[id^=mvm_],[id^=mvl_]'), function (i) { keep[i.id] = i.value; });      // typed notes survive a repaint
     setTimeout(function () { Object.keys(keep).forEach(function (k) { var i = document.getElementById(k); if (i) i.value = keep[k]; }); mvLegalAll(); }, 0);
     el.innerHTML = list.map(function (x) {
@@ -1740,15 +1973,16 @@
     renderKpi(); topSize();
     var q = $('q').value.trim().toLowerCase(), all = S.clients || [];
     var base = ROLE_VIEW ? all.filter(function (c) { return ROLE_VIEW === 'Marketer' ? isMk(c) : !isMk(c); }) : all;      // update 12: Owners / Marketers pages
-    var pill = ROLE_VIEW && (PILL === 'owners' || PILL === 'marketers') ? 'all' : PILL;
+    var pill = ROLE_VIEW ? PILL.filter(function (p) { return !isRolePill(p); }) : PILL;
     var found = base.filter(function (c) { return (!q || searchText(c).indexOf(q) >= 0) && inMore(c); });
     $('pills').innerHTML = PILLS.filter(function (p) { return !ROLE_VIEW || (p[0] !== 'owners' && p[0] !== 'marketers'); }).map(function (p) {
       var n = found.filter(function (c) { return inPill(c, p[0]); }).length;
-      return '<button class="pill' + (pill === p[0] ? ' on' : '') + '" data-pill="' + p[0] + '" type="button" aria-pressed="' + (pill === p[0]) + '">' + p[1] + '<i>' + n + '</i></button>';
-    }).join('');
-    var more = ['fStatus', 'fTier', 'fUsage'].filter(function (id) { return $(id).value; }).length;
+      var on = p[0] === 'all' ? !pill.length : pill.indexOf(p[0]) >= 0;
+      return '<button class="pill' + (on ? ' on' : '') + '" data-pill="' + p[0] + '" type="button" aria-pressed="' + on + '"><span class="pk" aria-hidden="true"></span>' + p[1] + '<i>' + n + '</i></button>';
+    }).join('') + (pill.length ? '<button class="pill pill-clr" data-pill="all" type="button" aria-label="Clear the status filters (' + pill.length + ' chosen)">Clear<i>' + pill.length + '</i></button>' : '');
+    var more = ['fStatus', 'fTier', 'fUsage'].reduce(function (n, id) { return n + MSF.vals(id).length; }, 0);
     $('moreN').style.display = more ? '' : 'none'; $('moreN').textContent = more;
-    var rows = found.filter(function (c) { return inPill(c, pill); });
+    var rows = found.filter(function (c) { return inPills(c, pill); });
     rows.sort(function (p, r) {          // the ones that need attention first
       function w(c) { return c.resortRequest ? -1 : c.status === 'expired' ? 0 : c.status === 'disabled' ? 3 : c.lifetime ? 2 : 1; }
       var d = w(p) - w(r); if (d) return d;
@@ -2360,11 +2594,10 @@
     }).join('');
     var cats = Object.keys(st.byCategory || {}).sort(function (a, b) { return st.byCategory[b] - st.byCategory[a]; });
     $('xByCat').innerHTML = cats.length ? cats.map(function (k) { return '<div><span>' + esc(k) + '</span><b>' + esc(money(st.byCategory[k])) + '</b></div>'; }).join('') : '<div><span class="hint">Nothing spent yet this year.</span></div>';
-    var q = $('xq').value.trim().toLowerCase(), fk = $('xKind').value, all = S.expenses || [];
+    var q = $('xq').value.trim().toLowerCase(), fk = MSF.vals('xKind'), all = S.expenses || [];      // Admin 16: several kinds
     var rows = all.filter(function (e) {
       if (q && (e.label + ' ' + e.category + ' ' + e.notes).toLowerCase().indexOf(q) < 0) return false;
-      if (fk === 'active') return !!e.active;
-      return !fk || e.kind === fk;
+      return !fk.length || fk.some(function (k) { return k === 'active' ? !!e.active : e.kind === k; });
     });
     if (!all.length) { $('xlist').innerHTML = '<div class="empty">No expenses yet. Choose <b>+ Add expense</b> to record a one-time cost or a subscription you pay for.</div>'; return; }
     if (!rows.length) { $('xlist').innerHTML = '<div class="empty">No expenses match this search.</div>'; return; }
@@ -2838,11 +3071,13 @@
   darkSync();
   $('pills').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-pill]') : null; if (!b) return;
-    PILL = b.getAttribute('data-pill'); try { localStorage.setItem('rdla_pill', PILL); } catch (x) {}
+    var pv = b.getAttribute('data-pill');
+    PILL = pv === 'all' ? [] : PILL.indexOf(pv) >= 0 ? PILL.filter(function (x) { return x !== pv; }) : PILL.concat(pv);
+    try { localStorage.setItem('rdla_pill', JSON.stringify(PILL)); } catch (x) {}
     if (!isAccView(VIEW)) showTab('own:acc'); render();
   });
   $('btnMore').addEventListener('click', function () { var box = $('moreBox'); box.hidden = !box.hidden; this.setAttribute('aria-expanded', !box.hidden); });
-  $('btnMoreClear').addEventListener('click', function () { $('fStatus').value = ''; $('fTier').value = ''; $('fUsage').value = ''; render(); });
+  $('btnMoreClear').addEventListener('click', function () { ['fStatus', 'fTier', 'fUsage'].forEach(function (id) { MSF.set(id, [], true); }); render(); });
   // folding sections remember whether they were open (this device)
   var FOLDS = {}; try { FOLDS = JSON.parse(localStorage.getItem('rdla_folds') || '{}') || {}; } catch (e) { FOLDS = {}; }
   Array.prototype.forEach.call(document.querySelectorAll('details.fold'), function (d) {
@@ -2938,6 +3173,9 @@
     if (el) copy(el.getAttribute('data-copy'), 'Referral code');
   });
   $('xq').addEventListener('input', renderExpenses); $('xKind').addEventListener('change', renderExpenses);
+  /* Admin 16: multi-select filter chips */
+  MSF.make('fStatus'); MSF.make('fTier'); MSF.make('fUsage'); MSF.make('xKind');
+  MSF.make('mvFilter', { init: ['Pending'], noValue: true }); MSF.make('rpFilter', { init: ['Open'], noValue: true });
   $('btnExpNew').addEventListener('click', function () { openExp(null); });
   $('xlist').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button[data-xedit]') : null; if (!b) return;
@@ -3007,14 +3245,19 @@
   /* ---------- update 12: switches instead of checkboxes ----------
    * Every tick box becomes a switch (class swi, role switch; the checked state is the box's own). Boxes added later
    * (lists drawn by the page) are turned too. The two older switch styles (.tsw, label.sw) are left as they are. */
-  function swTurn(root) {
-    Array.prototype.forEach.call((root || document).querySelectorAll('input[type=checkbox]:not(.swi)'), function (el) {
-      if (el.closest('.tsw, label.sw')) { el.setAttribute('role', 'switch'); return; }
-      el.classList.add('swi'); el.setAttribute('role', 'switch');
+  function swTurn(root) { SWX.turn(root || document, 'swi', '.tsw input, label.sw input'); }      // Admin 16: SWX also keeps aria-checked in step
+  SWX.watch('swi', '.tsw input, label.sw input');
+  /* Admin 16: tables become cards below 861 px; each cell gets its column name (data-l) when the table did not set one.
+   * From 861 px a table sits in a side-scroll box (.tblx) with its last (actions) column kept in view. */
+  function tblFix(root) {
+    Array.prototype.forEach.call((root || document).querySelectorAll('table'), function (t) {
+      var hs = Array.prototype.map.call(t.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+      if (hs.length) Array.prototype.forEach.call(t.querySelectorAll('tbody tr'), function (tr) { Array.prototype.forEach.call(tr.children, function (td, i) { if (td.tagName === 'TD' && !td.hasAttribute('data-l') && hs[i] && td.colSpan === 1) td.setAttribute('data-l', hs[i]); }); });
+      if (!t.parentNode.classList.contains('tblx')) { var w = document.createElement('div'); w.className = 'tblx'; t.parentNode.insertBefore(w, t); w.appendChild(t); }
     });
   }
-  swTurn(document);
-  try { new MutationObserver(function (ms) { ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) swTurn(n.parentNode || n); }); }); })
+  tblFix(document);
+  try { new MutationObserver(function (ms) { ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1 && (n.tagName === 'TABLE' || (n.querySelector && n.querySelector('table')))) tblFix(n.tagName === 'TABLE' ? n.parentNode : n); }); }); })
     .observe(document.body, { childList: true, subtree: true }); } catch (e) {}
 
   /* ---------- update 12: menu clicks ---------- */

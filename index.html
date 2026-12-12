@@ -33,7 +33,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="RD Booking">
 <base target="_top">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RD Booking Management System</title>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet"></noscript>
@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="/app.css?v=7bb04c6aad">
+<link rel="stylesheet" href="/app.css?v=dea28e35ab">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -608,6 +608,8 @@
       <span class="cl-range" id="clRange"></span>
     </div>
     <div class="panel rep-filters">
+      <div><label>Resort</label><select id="clResort"><option value="">All resorts</option></select></div>
+      <div><label>Status</label><select id="clStatus"><option value="">All</option><option value="settled">Settled</option><option value="due">Balance due</option><option value="reopened">Reopened</option></select></div>
       <div style="flex:1 1 100%"><label for="clSearch">Search</label><input id="clSearch" type="search" placeholder="Invoice no., guest name, resort or date (e.g. Nov 21)"></div>
     </div>
     <div class="adm-msg" id="clMsg"></div>
@@ -934,8 +936,9 @@
   <div class="modal">
     <header><h3>Upcoming Bookings</h3><button class="x" id="btnClose" type="button">&times;</button></header>
     <div class="toolbar">
-      <select id="upResort" style="flex:0 0 auto;width:auto"></select>
       <input id="upSearch" type="search" placeholder="Search invoice number or guest name">
+      <div id="upResortW"><select id="upResort" aria-label="Resort"></select></div>
+      <div id="upStatusW"><select id="upStatus" aria-label="Status"><option value="">All active</option><option value="bal">Pending balance</option><option value="paid">Fully paid</option><option value="can">Canceled</option></select></div>
       <button class="ghost" id="btnToggleCanceled" type="button">Show Canceled Bookings</button>
     </div>
     <div class="up-more"><button class="ghost" type="button" data-upgo="closed">Closed bookings &rsaquo;</button><button class="ghost" type="button" data-upgo="quick">Quick date check &rsaquo;</button></div>
@@ -1584,7 +1587,7 @@
   </div>
 </div>
 
-<script src="/app.js?v=f8162ad976"></script>
+<script src="/app.js?v=9c287cc81f"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

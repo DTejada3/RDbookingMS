@@ -1478,6 +1478,104 @@
   .ann-bar .ann-x:focus-visible { outline:2px solid #fff; outline-offset:1px; }
   /* UPDATE 81: a Marketer sign-up never shows the Owner-only referral parts, even for a moment */
   html.reg-mk #regReferralBanner, html.reg-mk #regReferralBox { display:none !important; }
+  /* ===== UPDATE 82 (2026-12-12 sweep): every tick box is a 44x24 switch (SWX adds .rdsw and role switch). The thumb is a
+     background gradient, so it works on every browser (no ::before on inputs). Both looks: this block is above #ui-theme-start. ===== */
+  html body input.rdsw.rdsw[type=checkbox] { -webkit-appearance:none !important; appearance:none !important; box-sizing:border-box !important;
+    width:44px !important; min-width:44px !important; max-width:44px !important; height:24px !important; min-height:24px !important; max-height:24px !important;
+    padding:0 !important; margin:0 6px 0 0 !important; border:0 !important; border-radius:12px !important; flex:none !important; vertical-align:middle; cursor:pointer;
+    background-color:#CBD5E1 !important; background-image:radial-gradient(circle at center, #fff 0, #fff 8.5px, rgba(255,255,255,0) 9.5px) !important;
+    background-size:24px 24px !important; background-repeat:no-repeat !important; background-position:0 0 !important;
+    box-shadow:inset 0 0 0 1px rgba(15,23,42,.08) !important; transition:background-color .18s ease, background-position .2s cubic-bezier(.2,.8,.2,1) !important; accent-color:auto; }
+  html body input.rdsw.rdsw[type=checkbox]:checked { background-color:#0F766E !important; background-position:20px 0 !important; }
+  html body input.rdsw.rdsw[type=checkbox]:focus-visible { outline:2px solid #0F766E !important; outline-offset:2px !important; }
+  html body input.rdsw.rdsw[type=checkbox]:disabled { opacity:.45 !important; cursor:not-allowed !important; }
+  html body label:has(> input.rdsw) { cursor:pointer; }
+  html body .radios label.rd:has(> input.rdsw), html body .bl-on:has(> input.rdsw), html body label.custom-hide-empty:has(> input.rdsw), html body label.act:has(> input.rdsw) { display:inline-flex; align-items:center; gap:4px; min-height:44px; }
+  html body label.chk-row:has(> input.rdsw) { align-items:center; }
+  html body .pub-ct label:has(> input.rdsw), html body .field-options label:has(> input.rdsw), html body .custom-field-setting label:has(> input.rdsw) { display:inline-flex; align-items:center; min-height:44px; }
+  html body .field-options label input.rdsw.rdsw { margin-top:0 !important; }
+  @media (prefers-reduced-motion:reduce) { html body input.rdsw.rdsw[type=checkbox] { transition:none !important; } }
+  html.dark body input.rdsw.rdsw.rdsw.rdsw[type=checkbox] { background-color:#475569 !important; background-image:radial-gradient(circle at center, #fff 0, #fff 8.5px, rgba(255,255,255,0) 9.5px) !important; box-shadow:none !important; }
+  html.dark body input.rdsw.rdsw.rdsw.rdsw[type=checkbox]:checked { background-color:#14B8A6 !important; }
+  html.dark body input.rdsw.rdsw.rdsw.rdsw[type=checkbox]:focus-visible { outline-color:#5EEAD4 !important; }
+  /* ===== 2026-12-12 sweep: multi-select filter chips (MSF) ===== */
+  select.msf-src { display:none !important; }
+  .msf { position:relative; min-width:0; max-width:100%; }
+  .msf-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .msf-in .msf-row { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; padding:2px 1px 4px; -webkit-overflow-scrolling:touch; }
+  .msf-in .msf-row::-webkit-scrollbar { display:none; }
+  .msf-c, .msf-x, .msf-btn, .msf-done, .msf-reset { font:inherit; font-size:13px; line-height:1.2; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .msf-c { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 12px; border-radius:999px; border:1px solid #CBD5E1; background:#fff; color:#334155; font-weight:600; white-space:nowrap; transition:background .15s, border-color .15s, color .15s; }
+  .msf-c:hover { border-color:#0F766E; }
+  .msf-c i { font-style:normal; font-size:11px; font-weight:700; min-width:18px; text-align:center; padding:1px 6px; border-radius:999px; background:#F1F5F9; color:#475569; }
+  .msf-c .msf-ck { display:none; width:14px; height:14px; border-radius:50%; background:#fff; flex:none; position:relative; }
+  .msf-c .msf-ck::after { content:''; position:absolute; left:4px; top:2px; width:4px; height:7px; border:solid #0F766E; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .msf-c.on { background:#0F766E; border-color:#0F766E; color:#fff; }
+  .msf-c.on:not(.msf-all) .msf-ck { display:inline-block; }
+  .msf-c.on i { background:rgba(255,255,255,.22); color:#fff; }
+  .msf-c:focus-visible, .msf-x:focus-visible, .msf-btn:focus-visible, .msf-done:focus-visible, .msf-reset:focus-visible { outline:2px solid #0F766E; outline-offset:2px; }
+  .msf-x { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 10px; border:0; background:none; color:#0F766E; font-weight:700; text-decoration:underline; text-underline-offset:3px; white-space:nowrap; }
+  .msf-x b, .msf-reset b, .msf-n { display:inline-block; min-width:18px; padding:1px 6px; border-radius:999px; background:#0F766E; color:#fff; font-size:11px; font-weight:800; text-align:center; text-decoration:none; }
+  .msf-btn { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; padding:8px 12px; border:1px solid #CBD5E1; border-radius:10px; background:#fff; color:#1E293B; font-weight:600; text-align:left; }
+  .msf-btn .msf-v { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .msf-btn svg { flex:none; transition:transform .15s; } .msf-dd.open .msf-btn svg { transform:rotate(180deg); }
+  .msf-btn.on { border-color:#0F766E; box-shadow:inset 0 0 0 1px #0F766E; }
+  .msf-pop { position:absolute; top:calc(100% + 6px); left:0; z-index:80; width:max-content; min-width:240px; max-width:min(380px, calc(100vw - 16px)); max-height:min(60vh, 420px); max-height:min(60dvh, 420px); overflow:auto; overscroll-behavior:contain;
+    background:#fff; border:1px solid #E2E8F0; border-radius:14px; box-shadow:0 14px 36px rgba(15,23,42,.18); padding:10px; box-sizing:border-box; }
+  .msf-pop .msf-row { flex-wrap:wrap; }
+  .msf-ft { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:10px; padding-top:8px; border-top:1px solid #E2E8F0; position:sticky; bottom:-10px; background:#fff; padding-bottom:2px; }
+  .msf-done { min-height:40px; padding:8px 16px; border:0; border-radius:10px; background:#0F766E; color:#fff; font-weight:700; }
+  .msf-reset { display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:6px 12px; margin-top:6px; border:1px dashed #0F766E; border-radius:999px; background:#F0FDFA; color:#0F766E; font-weight:700; }
+  .msf-reset[hidden] { display:none; }
+  @media (pointer:coarse) { .msf-c, .msf-x, .msf-reset { min-height:44px; } .msf-done { min-height:44px; } }
+  @media (prefers-reduced-motion:reduce) { .msf-c, .msf-btn svg { transition:none; } }
+  html.dark .msf-c.msf-c { background:#0F172A !important; border-color:#334155 !important; color:#E2E8F0 !important; }
+  html.dark .msf-c.msf-c i { background:#1E293B !important; color:#CBD5E1 !important; }
+  html.dark .msf-c.msf-c.on { background:#14B8A6 !important; border-color:#14B8A6 !important; color:#042F2E !important; }
+  html.dark .msf-c.msf-c.on i { background:rgba(4,47,46,.2) !important; color:#042F2E !important; }
+  html.dark .msf-c.msf-c .msf-ck { background:#042F2E !important; } html.dark .msf-c.msf-c .msf-ck::after { border-color:#5EEAD4 !important; }
+  html.dark .msf-btn.msf-btn { background:#0F172A !important; border-color:#334155 !important; color:#E2E8F0 !important; }
+  html.dark .msf-btn.msf-btn.on { border-color:#14B8A6 !important; box-shadow:inset 0 0 0 1px #14B8A6 !important; }
+  html.dark .msf-pop.msf-pop, html.dark .msf-pop .msf-ft.msf-ft { background:#0F172A !important; border-color:#334155 !important; }
+  html.dark .msf-x.msf-x, html.dark .msf-reset.msf-reset { color:#5EEAD4 !important; }
+  html.dark .msf-reset.msf-reset { background:#042F2E !important; border-color:#14B8A6 !important; }
+  html.dark .msf-x b, html.dark .msf-reset b, html.dark .msf-n.msf-n, html.dark .msf-done.msf-done { background:#14B8A6 !important; color:#042F2E !important; }
+  /* ===== UPDATE 82 (2026-12-12 sweep): phone viewport hardening, both looks (above #ui-theme-start) =====
+     viewport-fit=cover (meta) makes env(safe-area-inset-*) real on iPhones; dvh follows the browser toolbars. */
+  html { padding-left:env(safe-area-inset-left, 0px); padding-right:env(safe-area-inset-right, 0px); }
+  #menuScreen { min-height:100vh; min-height:100dvh; }
+  .modal { max-height:85vh; max-height:calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  .confirm-card.wide { max-height:88vh; max-height:calc(100dvh - 28px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  .modal-bg { padding-top:max(14px, env(safe-area-inset-top, 0px)); padding-bottom:max(14px, env(safe-area-inset-bottom, 0px)); }
+  .modal .list, .modal-bg > .confirm-card { overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  @media (max-width:640px) {
+    .modal-bg { padding-top:env(safe-area-inset-top, 0px); padding-bottom:0; }
+    .modal-bg > .modal, .modal-bg > .confirm-card { max-height:92vh; max-height:calc(100dvh - 12px - env(safe-area-inset-top, 0px)) !important; }
+    #appNav { padding-left:max(6px, env(safe-area-inset-left, 0px)) !important; padding-right:max(6px, env(safe-area-inset-right, 0px)) !important; }
+    .toolbar { flex-wrap:wrap; }
+    .toolbar > .msf { flex:1 1 100%; }
+  }
+  /* 16px text in every box on phones and touch screens, so iPhone Safari never zooms in on focus */
+  @media (max-width:860px) {
+    html input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), html select, html textarea { font-size:16px !important; }
+  }
+  @media (pointer:coarse) {
+    html input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), html select, html textarea { font-size:16px !important; }
+    .rep-top button, .actions button, .cl-ed-btn, .up-more button, .adm-row button { min-height:44px; }
+  }
+  /* wide tables: contained side scroll with the action column kept in view */
+  .rd-tx { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; }
+  @media (max-width:640px) {
+    table.cl-table td:last-child, table.cl-table th:last-child { position:sticky; right:0; background:#fff; box-shadow:-8px 0 8px -8px rgba(15,23,42,.25); }
+    table.cl-table .cl-ed-btn { min-height:44px; min-width:56px; }
+    #admTimes { display:block; max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  }
+  html.dark table.cl-table td:last-child, html.dark table.cl-table th:last-child { background:#0F172A !important; }
+  /* the multi-select filters inside the old filter panels */
+  .rep-filters > div:has(> .msf-in) { flex:1 1 100%; min-width:0; }
+  .rep-filters > div > .msf-in { margin-top:2px; }
+  #upStatusW, #upResortW { flex:1 1 100%; min-width:0; }
+  #btnToggleCanceled { display:none !important; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================
