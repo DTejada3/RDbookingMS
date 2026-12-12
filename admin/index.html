@@ -394,6 +394,15 @@
   .vbd.v { background:var(--tl); color:var(--teal-d); } .vbd.p { background:var(--warn-bg); color:var(--warn); } .vbd.u { background:var(--sl); color:var(--muted); } .vbd.x { background:var(--bad-bg); color:var(--bad); }
   @media (max-width:760px) { .drow { grid-template-columns:minmax(0,1fr) auto; } .drow > .nmw { grid-column:1 / -1; } }
   .annpv { border-radius:10px; background:#0F766E; color:#fff; padding:10px 14px; font-weight:600; font-size:14px; margin:10px 0; }
+  /* update 14: legal name fields */
+  .mv-legal { margin:10px 0; padding:12px; border:1px solid var(--line); border-radius:12px; display:grid; gap:6px; }
+  .mv-l3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; }
+  @media (max-width:640px) { .mv-l3 { grid-template-columns:minmax(0, 1fr); } }
+  .mv-l3 label { display:grid; gap:4px; font-size:13px; font-weight:600; } .mv-l3 i { color:#B91C1C; font-style:normal; } .mv-l3 small { font-weight:400; color:var(--muted); }
+  .mv-l3 input { height:42px; font-size:16px; }
+  .mv-pub { padding:8px 12px; border-radius:10px; background:#CCFBF1; color:#115E59; } .mv-pub b { font-size:18px; }
+  html.dark .mv-pub { background:#0D3B37; color:#5EEAD4; }
+  .mx-w { margin-top:8px; }
   /* update 13: link preview card */
   .lpw { display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); gap:16px; align-items:start; }
   @media (max-width:700px) { .lpw { grid-template-columns:minmax(0, 1fr); } }
@@ -1549,15 +1558,15 @@
     $('mvSub').textContent = MV_TAB === 'ver' ? 'Each request has a valid ID and a selfie. Approve = the Verified badge, and the selfie becomes their profile picture. Please decide within 7 days.'
       : 'A Verified marketer chose a new profile photo. Their current photo stays on their page until you approve the new one.';
     if (!list.length) { el.innerHTML = '<span class="em">' + (f ? 'Nothing waiting.' : 'No requests yet.') + '</span>'; return; }
-    var keep = {}; Array.prototype.forEach.call(el.querySelectorAll('[id^=mvn_],[id^=mvr_]'), function (i) { keep[i.id] = i.value; });      // typed notes survive a repaint
-    setTimeout(function () { Object.keys(keep).forEach(function (k) { var i = document.getElementById(k); if (i) i.value = keep[k]; }); }, 0);
+    var keep = {}; Array.prototype.forEach.call(el.querySelectorAll('[id^=mvn_],[id^=mvr_],[id^=mvf_],[id^=mvm_],[id^=mvl_]'), function (i) { keep[i.id] = i.value; });      // typed notes survive a repaint
+    setTimeout(function () { Object.keys(keep).forEach(function (k) { var i = document.getElementById(k); if (i) i.value = keep[k]; }); mvLegalAll(); }, 0);
     el.innerHTML = list.map(function (x) {
       var id = esc(x.id), wait = x.status === 'Pending', k = mvKind(x);
       if (wait && !MVPIC[x.id]) setTimeout(function () { mvPicLoad(x.id); }, 0);
       return '<div class="mv-card' + (wait && /late/.test(mvDays(x)) ? ' late' : '') + '"><div class="mv-h"><b>' + esc(x.name) + '</b>' +
         (x.slug ? '<a class="em" href="https://rdbookingms.com/' + encodeURIComponent(x.slug) + '/resorts" target="_blank" rel="noopener noreferrer">/' + esc(x.slug) + '/resorts</a>' : '') +
         '<span class="rp-pill ' + esc(x.status) + '">' + esc(x.status) + '</span>' + (wait ? mvDays(x) : '') + '<span class="em">' + esc(x.id) + ' \u00b7 sent ' + esc(x.at) + (x.email ? ' \u00b7 ' + esc(x.email) : '') + '</span></div>' +
-        (wait ? mvPics(x) + '<div class="mv-act"><button class="btn sm pri" type="button" data-mvok="' + id + '">Approve</button>' +
+        (wait ? mvPics(x) + (k === 'ver' ? mvLegalHtml('mv', id, x.name) : '') + '<div class="mv-act"><button class="btn sm pri" type="button" data-mvok="' + id + '">Approve</button>' +
           '<select id="mvr_' + id + '" aria-label="Reason">' + MV_REASONS[k].map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select>' +
           '<input type="text" id="mvn_' + id + '" maxlength="200" placeholder="Note to the marketer (optional; needed for Other)" aria-label="Note">' +
           '<button class="btn sm" type="button" data-mvno="' + id + '">Reject</button></div>'
@@ -1575,6 +1584,44 @@
       MVPIC[id] = { a: v.a || '', b: v.b || '' }; mvPaint();
     }, function (m) { MVPIC[id] = { err: m }; mvPaint(); });
   }
+
+  /* ---------- update 14: legal name from the ID ("First M." is shown publicly) ---------- */
+  function mvTitle(t) { return String(t || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/(^|[\s'\-])([a-z\u00C0-\u024F])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
+  function mvPub(f, m) { f = mvTitle(f); m = mvTitle(m); return f ? (m ? f + ' ' + m.charAt(0).toUpperCase() + '.' : f) : ''; }
+  var MV_NAME_RE = /^[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F .'\-]{0,39}$/;
+  function mvLegalHtml(p, id, was) {
+    return '<div class="mv-legal" data-lg="' + p + '|' + id + '"><b>Legal name from the ID</b><span class="em">Needed to approve. Only the first name and middle initial are shown publicly.</span>' +
+      '<div class="mv-l3"><label>First name <i>*</i><input type="text" id="' + p + 'f_' + id + '" maxlength="40" autocomplete="off"></label>' +
+      '<label>Middle name<input type="text" id="' + p + 'm_' + id + '" maxlength="40" autocomplete="off"><small>Optional. Only the initial is used.</small></label>' +
+      '<label>Last name <i>*</i><input type="text" id="' + p + 'l_' + id + '" maxlength="40" autocomplete="off"><small>Kept in the verification record only.</small></label></div>' +
+      '<div class="mv-pub" aria-live="polite">Public name: <b id="' + p + 'p_' + id + '">&mdash;</b>' + (was ? ' <span class="em">was "' + esc(was) + '"</span>' : '') + '</div></div>';
+  }
+  function mvLegalOf(p, id) {
+    var g = function (x) { var e = document.getElementById(p + x + '_' + id); return e ? e.value.replace(/\s+/g, ' ').trim() : ''; };
+    return { f: g('f'), m: g('m'), l: g('l') };
+  }
+  function mvLegalPaint(p, id) {
+    var L = mvLegalOf(p, id), o = document.getElementById(p + 'p_' + id); if (o) o.textContent = mvPub(L.f, L.m) || '\u2014';
+  }
+  function mvLegalAll() { Array.prototype.forEach.call(document.querySelectorAll('[data-lg]'), function (b) { var a = b.getAttribute('data-lg').split('|'); mvLegalPaint(a[0], a[1]); }); }
+  function mvLegalCheck(p, id) {
+    var L = mvLegalOf(p, id);
+    if (!L.f || !MV_NAME_RE.test(L.f)) { toast('Type the first name from the ID (letters only).', true); document.getElementById(p + 'f_' + id).focus(); return null; }
+    if (L.m && !MV_NAME_RE.test(L.m)) { toast('The middle name can only have letters.', true); document.getElementById(p + 'm_' + id).focus(); return null; }
+    if (!L.l || !MV_NAME_RE.test(L.l)) { toast('Type the last name from the ID (letters only).', true); document.getElementById(p + 'l_' + id).focus(); return null; }
+    return L;
+  }
+  document.addEventListener('input', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-lg]') : null; if (!b) return;
+    var a = b.getAttribute('data-lg').split('|'); mvLegalPaint(a[0], a[1]);
+  });
+  function mvNameSave(key) {
+    var c = byKey(key); if (!c) return;
+    var L = mvLegalCheck('mx', key); if (!L) return;
+    var pub = mvPub(L.f, L.m);
+    if (!confirm('Set the legal name of ' + (c.name || 'this marketer') + '?\n\nShown publicly as "' + pub + '". Their name is locked.')) return;
+    call('adminMkVerName', [key, L], function (r) { MV = r.list || MV; mvPaint(); toast(r.message || 'Saved.'); var w = document.getElementById('mxw_' + key); if (w) w.hidden = true; });
+  }
   function mvDecide(id, ok) {
     var x = (MV || []).filter(function (r) { return r.id === id; })[0]; if (!x) return;
     var why = '';
@@ -1583,14 +1630,20 @@
       if (sel === 'Other' && !note) { toast('Type a note for the marketer.', true); $('mvn_' + id).focus(); return; }
       why = sel === 'Other' ? note : sel + (note ? '. ' + note : '');
       if (!confirm('Reject the request of ' + x.name + '?\n\nThey will be emailed: ' + why)) return;
-    } else if (!confirm(mvKind(x) === 'ver' ? 'Approve ' + x.name + '?\n\nThey get the Verified badge, and the selfie becomes their profile picture.' : 'Approve the new profile photo of ' + x.name + '?')) return;
-    call('adminMkVerDecide', [id, ok, why], function (r) { MV = r.list || []; delete MVPIC[id]; mvPaint(); toast(r.message || 'Saved.'); });
+    } else {
+      var L = null;
+      if (mvKind(x) === 'ver') { L = mvLegalCheck('mv', id); if (!L) return; }
+      if (!confirm(mvKind(x) === 'ver' ? 'Approve ' + x.name + '?\n\nThey get the Verified badge, the selfie becomes their profile picture, and their name becomes "' + mvPub(L.f, L.m) + '" (locked).' : 'Approve the new profile photo of ' + x.name + '?')) return;
+    }
+    call('adminMkVerDecide', ok && L ? [id, ok, why, L] : [id, ok, why], function (r) { MV = r.list || []; delete MVPIC[id]; mvPaint(); toast(r.message || 'Saved.'); });
   }
   function mvCardHtml(c) {
     var w = (MV || []).filter(function (x) { return x.key === c.key && x.status === 'Pending'; });
     if (!c.sheetId) return '<span class="em">Not set up yet.</span>';
     return (w.length ? '<span class="em">' + w.map(function (x) { return esc(x.type) + ' request waiting'; }).join(', ') + ' \u00b7 </span>' : '') +
-      '<button class="btn sm" type="button" data-mvmark="' + esc(c.key) + '" data-mvv="1">Mark as Verified</button> <button class="btn sm" type="button" data-mvmark="' + esc(c.key) + '" data-mvv="0">Mark as Unverified</button>';
+      '<button class="btn sm" type="button" data-mvmark="' + esc(c.key) + '" data-mvv="1">Mark as Verified</button> <button class="btn sm" type="button" data-mvmark="' + esc(c.key) + '" data-mvv="0">Mark as Unverified</button>' +
+      ' <button class="btn sm" type="button" data-mxopen="' + esc(c.key) + '">Set legal name</button>' +      // update 14: for a Verified marketer
+      '<div class="mx-w" id="mxw_' + esc(c.key) + '" hidden>' + mvLegalHtml('mx', esc(c.key), c.name) + '<button class="btn sm pri" type="button" data-mxsave="' + esc(c.key) + '">Save legal name</button></div>';
   }
   function mvMark(key, v) {
     var c = byKey(key); if (!c) return;
@@ -2628,6 +2681,8 @@
     if (b.hasAttribute('data-mlsave')) { mlSave(b.getAttribute('data-mlsave')); return; }
     if (b.hasAttribute('data-mrload')) { mrLoad(b.getAttribute('data-mrload')); return; }      // update 10
     if (b.hasAttribute('data-mvmark')) { mvMark(b.getAttribute('data-mvmark'), b.getAttribute('data-mvv') !== '0'); return; }      // update 11
+    if (b.hasAttribute('data-mxopen')) { var mw = document.getElementById('mxw_' + b.getAttribute('data-mxopen')); if (mw) { mw.hidden = !mw.hidden; if (!mw.hidden) mw.querySelector('input').focus(); } return; }      // update 14
+    if (b.hasAttribute('data-mxsave')) { mvNameSave(b.getAttribute('data-mxsave')); return; }
     if (b.hasAttribute('data-mrhide')) { mrHide(b.getAttribute('data-mrhide'), b.getAttribute('data-mrid')); return; }
     if (b.hasAttribute('data-pinreset')) { var pc = byKey(b.getAttribute('data-pinreset')); if (pc) openPinReset(pc); return; }
     var k = b.getAttribute('data-pay') || b.getAttribute('data-key') || b.getAttribute('data-edit') || b.getAttribute('data-dash') || b.getAttribute('data-loginlink') || b.getAttribute('data-k') || b.getAttribute('data-uncancel'), c = byKey(k);
@@ -3065,8 +3120,8 @@
         if (o.ok && o.challenge) { prep = o; prepAt = Date.now(); }
       }).withFailureHandler(function () { prepBusy = false; }).adminBioLoginBegin(m.id);
     }
-    function go(o, m) {
-      prep = null;
+    function go(o, m, auto) {
+      prep = null; var t0 = Date.now();
       navigator.credentials.get({ publicKey: { challenge: b64d(o.challenge), rpId: o.rpId, userVerification: 'required', timeout: Math.max(30, (o.seconds || 180) - 10) * 1000,
                                                allowCredentials: [{ type: 'public-key', id: b64d(m.id) }] } }).then(function (a) {
         lgRun(function (v) {
@@ -3074,16 +3129,16 @@
           setToken(v.token);
           if (v.mustChange) lgState('change', true); else call('adminGetAll', [], null);
         }).adminBioLogin({ id: a.id, ad: b64e(a.response.authenticatorData), cdj: b64e(a.response.clientDataJSON), sig: b64e(a.response.signature) });
-      }, function () { lgMsg('Biometric sign-in was cancelled. Try again or type your Admin PIN.'); prefetch(); });
+      }, function () { lgMsg(auto && Date.now() - t0 < 900 ? 'Tap "Login with Biometrics", or type your Admin PIN.' : 'Biometric sign-in was cancelled. Try again or type your Admin PIN.'); prefetch(); });
     }
-    function login() {
+    function login(auto) {      // update 14: auto = started by the page, not a tap
       var m = mem(); if (!m || isBusy()) return;
       lgMsg('');
-      if (prep && Date.now() - prepAt < 150000) { go(prep, m); return; }
+      if (prep && Date.now() - prepAt < 150000) { go(prep, m, auto); return; }
       lgRun(function (o) {
         if (!o.ok) { lgMsg(o.message); return; }
         if (!o.known) { setMem(null); lgBioSync(); lgMsg('Biometric login is no longer set up for this device. Type your Admin PIN.'); return; }
-        go(o, m);
+        go(o, m, auto);
       }).adminBioLoginBegin(m.id);
     }
     function offer() {
@@ -3094,14 +3149,17 @@
     }
     return { mem: mem, setMem: setMem, check: check, enable: enable, disable: disable, login: login, offer: offer, prefetch: prefetch, NO: NO };
   })();
+  var BIO_AUTO = false;      // update 14: the first sign-in screen of a page load starts the biometric prompt by itself
   function lgBioSync() {
     LBio.check(function (ok) {
       var on = ok && !!LBio.mem();
       $('btnLgBio').hidden = !on;
+      if (on && BIO_AUTO && !TOKEN) { BIO_AUTO = false; LBio.login(true); return; }
+      BIO_AUTO = false;
       if (on) LBio.prefetch();
     });
   }
-  $('btnLgBio').addEventListener('click', function () { LBio.login(); });
+  $('btnLgBio').addEventListener('click', function () { LBio.login(false); });
   $('baYes').addEventListener('click', function () { show('baBg', false); LBio.enable(function () { if (VIEW === 'ov:sec') secPaint(); }); });
   $('baNo').addEventListener('click', function () { show('baBg', false); try { localStorage.setItem(LBio.NO, '1'); } catch (e) {} toast('You can turn it on later in Admin Security.'); });
   function bioListPaint(list) {
@@ -3272,7 +3330,7 @@
   /* ---------- update 12: start on the page used last (Overview the first time) ---------- */
   (function () { var v0 = ''; try { v0 = localStorage.getItem('rdla_view') || ''; } catch (e) {} showTab(VIEWS[v0] && v0 !== 'acc:all' ? v0 : HOME, true); })();
 
-  if (window.google && google.script) { if (TOKEN) call('adminGetAll', [], null); else showLogin(''); }
+  if (window.google && google.script) { if (TOKEN) call('adminGetAll', [], null); else { BIO_AUTO = true; showLogin(''); } }      // update 14: BIO_AUTO
   else load({ clients: [], payments: [], receipts: [], stats: { months: [], byTier: {}, byType: {} }, config: { alertDays: [7, 3, 1], prices: {}, offered: {}, currency: '' }, terms: { text: '', updated: '' },
               tiers: ['Demo', 'Monthly', 'Quarterly', 'Yearly', 'Lifetime'], paymentTypes: ['Renewal', 'Advance payment', 'New subscription', 'Other'],
               today: new Date().toISOString().slice(0, 10), serverUrl: '', me: '', expenses: [], expenseStats: { months: [], byCategory: {} },

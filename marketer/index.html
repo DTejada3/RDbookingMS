@@ -135,6 +135,14 @@
   @media (max-width:420px) { .vf-two { grid-template-columns:minmax(0, 1fr); } }
   .vf-box { border:2px dashed var(--line); border-radius:14px; padding:12px; text-align:center; cursor:pointer; min-height:150px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; background:transparent; color:inherit; font:inherit; }
   .vf-box:hover, .vf-box:focus-visible { border-color:var(--p); }
+  /* 2026-12-12 (update 73): camera or gallery, locked verified name */
+  .vf-col { display:flex; flex-direction:column; gap:8px; min-width:0; }
+  .vf-col .vf-box { flex:1; }
+  .vf-btns { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .vf-btns .btn { min-height:44px; padding:0 6px; font-size:13px; white-space:normal; line-height:1.15; }
+  .vlock { display:inline-flex; align-items:center; gap:5px; margin-top:6px; font-size:12.5px; font-weight:700; background:#CCFBF1; color:#115E59; border-radius:999px; padding:3px 10px; }
+  #pName:disabled { opacity:1; background:var(--bg, #F1F5F9); color:inherit; cursor:not-allowed; }
+  #pNameLockH { display:block; margin-top:4px; } #pNameLockH[hidden] { display:none; }
   .vf-box.ok { border-style:solid; border-color:var(--p); }
   .vf-box img { width:100%; max-height:150px; object-fit:contain; border-radius:8px; }
   .vf-box.sf img { width:120px; height:120px; border-radius:50%; object-fit:cover; }
@@ -527,7 +535,7 @@
       </div>
       <div class="pend" id="pPend" hidden role="status" aria-live="polite"></div>
       <div class="grid2">
-        <div><label for="pName">Marketer name</label><input type="text" id="pName" maxlength="80" autocomplete="name"></div>
+        <div><label for="pName">Marketer name</label><input type="text" id="pName" maxlength="80" autocomplete="name"><span class="vlock" id="pNameLock" hidden title="Your verified name is locked. Contact RD Booking to correct it.">&#128274; Verified Name Locked</span><span class="hint" id="pNameLockH" hidden>Set from your ID when you were verified. To correct it, contact RD Booking.</span></div>
         <div><label for="pArea">Base location (optional)</label><input type="text" id="pArea" maxlength="60" placeholder="Calamba, Laguna"></div>
       </div>
       <label for="pBio">About you (optional)</label><textarea id="pBio" maxlength="300" placeholder="For example: Your guide to private pool resorts in Laiya, Batangas."></textarea>
@@ -637,6 +645,15 @@
       <div class="dv-list" id="bioDevs"></div>
       <div class="dv-row" id="instRow" hidden><div class="dv-ico"><img src="/marketer/icon-192.png" alt=""></div><div><b>RD Marketer app</b><span id="instRowS">Open your Marketer page from your home screen.</span></div><button class="btn sm" type="button" id="instRowBtn">Install</button></div>
     </section>
+    <section class="card" aria-labelledby="hEm" id="emCard">
+      <h2 id="hEm">Email address</h2>
+      <p class="hint" style="margin-top:0">Used to sign in with your PIN, and for renewal and verification messages.</p>
+      <p class="hint" style="margin:0 0 4px">Current: <b id="emCur">&mdash;</b></p>
+      <div class="grid3"><div><label for="emNew">New email address</label><input type="email" id="emNew" maxlength="120" autocomplete="email" inputmode="email" placeholder="name@example.com"></div>
+        <div><label for="emPin">Your PIN</label><input type="password" class="pin" id="emPin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="••••••"></div></div>
+      <div style="margin-top:14px"><button class="btn pri" type="button" id="emGo">Update Email</button></div>
+      <div class="msg" id="emMsg" role="status" aria-live="polite"></div>
+    </section>
     <section class="card" aria-labelledby="hPin" id="pinCard">
       <h2 id="hPin">Change your PIN</h2>
       <p class="hint" style="margin-top:0">Your 6-digit PIN signs you in to this page. After a change, biometric login has to be turned on again.</p>
@@ -729,10 +746,13 @@
   <h3 id="vfT">Get Verified</h3>
   <p>Send a photo of a valid ID and a selfie. Verified marketers get the badge on their page and in the Marketers List.</p>
   <div class="vf-two">
-    <button type="button" class="vf-box" id="vfId"><span aria-hidden="true" style="font-size:30px">&#129706;</span><b>Valid Government / Company ID</b><small>The whole card, readable, no glare</small></button>
-    <button type="button" class="vf-box sf" id="vfSf"><span aria-hidden="true" style="font-size:30px">&#129331;</span><b>Selfie</b><small>Your face, clear and well lit. It becomes your profile photo when approved.</small></button>
+    <div class="vf-col"><button type="button" class="vf-box" id="vfId"><span aria-hidden="true" style="font-size:30px">&#129706;</span><b>Valid Government / Company ID</b><small>The whole card, readable, no glare</small></button>
+      <div class="vf-btns"><button type="button" class="btn sm" id="vfIdCam"><span aria-hidden="true">&#128247;</span> Take a Picture</button><button type="button" class="btn sm" id="vfIdGal"><span aria-hidden="true">&#128444;</span> Select an Image</button></div></div>
+    <div class="vf-col"><button type="button" class="vf-box sf" id="vfSf"><span aria-hidden="true" style="font-size:30px">&#129331;</span><b>Selfie</b><small>Your face, clear and well lit. It becomes your profile photo when approved.</small></button>
+      <div class="vf-btns"><button type="button" class="btn sm" id="vfSfCam"><span aria-hidden="true">&#129331;</span> Take a Picture</button><button type="button" class="btn sm" id="vfSfGal"><span aria-hidden="true">&#128444;</span> Select an Image</button></div></div>
   </div>
-  <input type="file" id="vfIdIn" accept="image/*" hidden><input type="file" id="vfSfIn" accept="image/*" capture="user" hidden>
+  <input type="file" id="vfIdIn" accept="image/*" hidden><input type="file" id="vfIdCamIn" accept="image/*" capture="environment" hidden><input type="file" id="vfSfIn" accept="image/*" capture="user" hidden><input type="file" id="vfSfGalIn" accept="image/*" hidden>
+  <p class="hint" style="margin:0 0 8px">Take a Picture opens the camera on phones (the front camera for the selfie). On a computer both open your files.</p>
   <div class="vf-note"><span aria-hidden="true">&#9203;</span><span>Your verification request will be reviewed and a response will be provided within 7 days.</span></div>
   <label class="vf-chk"><input type="checkbox" id="vfOk"><span>The ID is mine and valid, and I accept the <a href="/terms.html#marketers" target="_blank" rel="noopener">Resort Marketer terms</a>. My ID is kept privately and deleted 30 days after the decision.</span></label>
   <div class="msg" id="vfMsg" role="status" aria-live="polite"></div>
@@ -776,6 +796,6 @@
 <div class="toast" id="toast" hidden role="status"></div>
 
 <script src="/marketer/i18n.js?v=11a969a548"></script>
-<script src="/marketer/portal.js?v=8de4ce22fb"></script>
+<script src="/marketer/portal.js?v=f7f74d3485"></script>
 </body>
 </html>

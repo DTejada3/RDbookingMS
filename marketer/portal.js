@@ -425,7 +425,7 @@
       langSync(r);      // 2026-12-12: English / Filipino follows the account
       linkFind(r);      // 2026-12-11 (update 58): a link saved before, under any field, counts as created
       $('siScreen').hidden = true; $('app').hidden = false;
-      plan(r); VER = r.ver || null; fillProfile(); verPaint(); renderResorts(); tabStart();      // 2026-12-11 (tabs); 2026-12-12: verification
+      plan(r); VER = r.ver || null; fillProfile(); verPaint(); emPaint(r.acctEmail); renderResorts(); tabStart();      // update 73: emPaint      // 2026-12-11 (tabs); 2026-12-12: verification
       Nav.arm();      // 2026-12-11 (back button)
       meSave();
       if (again) return;      // a quiet refresh: no pop-ups again
@@ -994,6 +994,9 @@
   function dayTxt(ms) { try { return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; } }
   function verPaint() {
     var b = $('vb'), c = $('tVer'), V = VER;
+    var lk = !!(V && V.s === 'v');      // update 73: a Verified marketer's name comes from their ID and is locked
+    $('pName').disabled = lk; $('pNameLock').hidden = !lk; $('pNameLockH').hidden = !lk;
+    if (lk) $('pName').title = 'Your verified name is locked. Contact RD Booking to correct it.'; else $('pName').removeAttribute('title');
     if (!V || !V.s) { b.hidden = true; c.hidden = true; return; }
     c.hidden = false; c.className = 'vchip ' + V.s; c.textContent = V.s === 'v' ? '\u2713 Verified' : V.s === 'p' ? 'In review' : 'Unverified';
     $('pPhotoHint').textContent = V.s === 'v' ? 'You are Verified: a new photo is checked by RD Booking before it shows (within 7 days). Your current photo stays until then.' : 'A clear face or logo, shown at the top of your page.';
@@ -1029,6 +1032,24 @@
     var t = ev.target && ev.target.closest ? ev.target.closest('[data-vfopen], #vb.u') : null;
     if (t) vfOpen();
   });
+
+  /* ---------- update 73: the account (sign-in) email ---------- */
+  var ACCT_EMAIL = '';
+  function emPaint(e) { if (e !== undefined) ACCT_EMAIL = String(e || ''); $('emCur').textContent = ACCT_EMAIL || '\u2014'; }
+  $('emGo').onclick = function () {
+    var e = $('emNew').value.trim().toLowerCase(), p = $('emPin').value.trim();
+    msg('emMsg', '');
+    if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/i.test(e)) { msg('emMsg', 'Please enter a valid email address.', 'err'); fx($('emNew')); return; }
+    if (ACCT_EMAIL && e === ACCT_EMAIL.toLowerCase()) { msg('emMsg', 'That is already your email address.', 'err'); fx($('emNew')); return; }
+    if (!/^\d{6}$/.test(p)) { msg('emMsg', 'Enter your 6-digit PIN.', 'err'); fx($('emPin')); return; }
+    busy('Updating your email...');
+    api('mkSetEmail', [TOKEN, e, p]).then(function (r) {
+      busy('');
+      if (!r.ok) { msg('emMsg', r.message || 'Your email could not be changed.', 'err'); fx($(r.field === 'pin' ? 'emPin' : 'emNew')); if (r.field === 'pin') $('emPin').value = ''; return; }
+      $('emNew').value = ''; $('emPin').value = ''; emPaint(r.email);
+      msg('emMsg', 'Email updated to ' + r.email + '. A notice was sent to your old address.', 'ok'); toast('Email updated');
+    }, function (x) { busy(''); msg('emMsg', x.message, 'err'); });
+  };
   function vfCheck() { $('vfGo').disabled = !(VF.id && VF.sf && $('vfOk').checked); }
   function vfOpen() {
     if (!VER || VER.s === 'v' || VER.s === 'p') return;
@@ -1043,24 +1064,32 @@
   $('vfNo').onclick = vfClose;
   $('vfBg').onclick = function (e) { if (e.target === this) vfClose(); };
   $('vfId').onclick = function () { $('vfIdIn').click(); };
-  $('vfSf').onclick = function () { $('vfSfIn').click(); };
+  $('vfSf').onclick = function () { $('vfSfGalIn').click(); };
+  $('vfIdCam').onclick = function () { $('vfIdCamIn').click(); };      // update 73: Take a Picture / Select an Image
+  $('vfIdGal').onclick = function () { $('vfIdIn').click(); };
+  $('vfSfCam').onclick = function () { $('vfSfIn').click(); };
+  $('vfSfGal').onclick = function () { $('vfSfGalIn').click(); };
   $('vfOk').onchange = vfCheck;
-  $('vfIdIn').addEventListener('change', function () {
+  function vfIdChange() {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
     msg('vfMsg', '');
     decode(f).then(function (im) {
       var d = shrink(im, 1600, 0.85, 'image/jpeg'); if (d.length > 2900000) d = shrink(im, 1200, 0.8, 'image/jpeg');
       VF.id = d; $('vfId').classList.add('ok'); $('vfId').innerHTML = '<img alt="Your ID" src="' + d + '"><small>Tap to change</small>'; vfCheck();
     }).catch(function () { msg('vfMsg', 'That picture could not be opened. Please choose another.', 'err'); });
-  });
-  $('vfSfIn').addEventListener('change', function () {
+  }
+  $('vfIdIn').addEventListener('change', vfIdChange);
+  $('vfIdCamIn').addEventListener('change', vfIdChange);
+  function vfSfChange() {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
     msg('vfMsg', '');
     Crop.open(f).then(function (c) {
       if (!c) return;
       VF.sf = c; $('vfSf').classList.add('ok'); $('vfSf').innerHTML = '<img alt="Your selfie" src="' + c.thumb + '"><small>Tap to change</small>'; vfCheck();
     }).catch(function (e) { msg('vfMsg', e.message, 'err'); });
-  });
+  }
+  $('vfSfIn').addEventListener('change', vfSfChange);
+  $('vfSfGalIn').addEventListener('change', vfSfChange);
   $('vfGo').onclick = function () {
     if ($('vfGo').disabled) return;
     busy('Sending your verification request...');
