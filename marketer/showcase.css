@@ -448,3 +448,27 @@ html.dark .mk-rrbtn { color:#042F2E; }
 .mk-lb-sl img { max-width:100%; max-height:100%; }
 @media (max-width:767px) { .mk-pgrid { scroll-behavior:smooth; } }
 @media (prefers-reduced-motion: reduce) { .mk-lb-track.anim { transition:none; } .mk-pgrid { scroll-behavior:auto; } }
+
+/* 2026-12-12 (phones 360-430 px): the pinned header took a third of the screen (258 of 740 px). Now the down-payment bar sits
+   under the contact row and the header is pinned with a negative top (set by stick() in showcase.js), so only those two rows
+   stay on screen while scrolling. Tap areas of the rating chip and the address link are at least 40 px tall. */
+@media (max-width:760px) {
+  .mk-top { display:flex; flex-direction:column; top:var(--mk-stick, 0px); }
+  .mk-top > .mk-top-in { order:1; width:100%; }
+  .mk-top > .mk-dp { order:2; border-bottom:0; border-top:1px solid #F59E0B; }
+  html.dark .mk-top > .mk-dp { border-top-color:#B45309; }
+  .mk-top-in { padding-bottom:8px; }
+}
+@media (max-width:560px) {      /* one line: the title and the button (the button says what to do) */
+  .mk-top > .mk-dp { padding:6px 12px; }
+  .mk-top > .mk-dp .t { font-size:0; line-height:0; }
+  .mk-top > .mk-dp .t b { display:inline; font-size:13px; line-height:1.25; margin:0; }
+  .mk-top > .mk-dp button { min-height:36px; padding:7px 12px; }
+}
+.mk-rate, .mk-addr { position:relative; }
+.mk-rate::after, .mk-addr::after { content:''; position:absolute; left:-4px; right:-4px; top:50%; height:40px; transform:translateY(-50%); }
+@media (max-width:380px) {
+  .mk-top .mk-ct a , .mk-top .mk-ct button { font-size:11px; padding:6px 1px; }
+  .mk-share { width:46px; }
+  .mk-dp .t { font-size:11.5px; }
+}

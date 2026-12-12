@@ -27,6 +27,74 @@
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
   try { TOKEN = sessionStorage.getItem('rd_mk_tok') || ''; KEY = localStorage.getItem('rd_mk_key') || ''; } catch (e) {}
 
+  /* 2026-12-12 (speed): round-trip timings. Each call's time here and the server's own time (o.ms) are queued; 5 or more ride
+   * along with the next call (ct) and the rest go when the page is hidden. showPerfLog lists them under "SEEN BY THE APP"
+   * as mk:<call>, moments as @mk:<moment>. Add ?perf=1 to the address to see them in the console too. */
+  var CT = [], T0 = (window.performance && performance.now) ? 0 : Date.now(), PERF = /[?&]perf=1/.test(location.search);
+  function now() { return window.performance && performance.now ? performance.now() : Date.now() - T0; }
+  function ctAdd(n, rt, sv) { CT.push([n, Math.round(rt), sv >= 0 ? Math.round(sv) : -1]); if (CT.length > 60) CT.splice(0, CT.length - 60); if (PERF && window.console) console.log('[timing]', n, Math.round(rt) + ' ms', sv >= 0 ? '(server ' + Math.round(sv) + ' ms)' : ''); }
+  function mark(m) { ctAdd('@mk:' + m, now(), -1); }
+  function ctTake(all) { return CT.length && (all || CT.length >= 5) ? CT.splice(0, 30) : null; }
+  try { document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'hidden') return; var ct = ctTake(true);
+    if (ct && /^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) try { fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: 'noteTimings', args: [], ct: ct }) }).catch(function () {}); } catch (e) {}
+  }); } catch (e) {}
+  /* 2026-12-12 (speed): small pictures kept on this device (IndexedDB rd_mk_img). Picture ids never change (a new photo gets a
+   * new id), so a kept copy is always right; repeat visits show photos without asking the server. Only copies under
+   * IMG_KEEP_MAX characters are kept (the small ones), at most IMG_KEEP_N, the oldest dropped first. */
+  var KEEPIMG = (function () {
+    var IMG_KEEP_MAX = 700000, IMG_KEEP_N = 400, db = null, opening = null;
+    function open() {
+      if (db) return Promise.resolve(db);
+      if (opening) return opening;
+      var real = new Promise(function (ok) {
+        try {
+          var rq = indexedDB.open('rd_mk_img');      // no version: whatever version is there (a new store starts at 1)
+          rq.onupgradeneeded = function () { var d = rq.result; if (!d.objectStoreNames.contains('p')) d.createObjectStore('p'); if (!d.objectStoreNames.contains('m')) d.createObjectStore('m'); };
+          rq.onsuccess = function () { var d = rq.result;
+            if (d.objectStoreNames.contains('p') && d.objectStoreNames.contains('m')) { db = d; ok(db); return; }
+            var v = d.version + 1; d.close();      // made without its stores (e.g. by another script): add them
+            var r2 = indexedDB.open('rd_mk_img', v);
+            r2.onupgradeneeded = function () { var x = r2.result; if (!x.objectStoreNames.contains('p')) x.createObjectStore('p'); if (!x.objectStoreNames.contains('m')) x.createObjectStore('m'); };
+            r2.onsuccess = function () { db = r2.result; ok(db); }; r2.onerror = r2.onblocked = function () { ok(null); };
+          };
+          rq.onerror = rq.onblocked = function () { ok(null); };
+        } catch (e) { ok(null); }
+      });
+      opening = Promise.race([real, new Promise(function (ok) { setTimeout(function () { ok(null); }, 1500); })]);      // a blocked store never holds up the photos
+      return opening;
+    }
+    function get(id) {
+      return open().then(function (d) {
+        if (!d) return null;
+        return new Promise(function (ok) { try { var r = d.transaction('p').objectStore('p').get(id); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; } catch (e) { ok(null); } });
+      });
+    }
+    var adds = 0;
+    function put(id, data) {
+      if (!data || data.length > IMG_KEEP_MAX) return;
+      open().then(function (d) {
+        if (!d) return;
+        try { var t = d.transaction(['p', 'm'], 'readwrite'); t.objectStore('p').put(data, id); t.objectStore('m').put(Date.now(), id); } catch (e) { return; }
+        if (++adds === 20) setTimeout(prune, 4000);
+      });
+    }
+    function prune() {
+      open().then(function (d) {
+        if (!d) return;
+        try {
+          var all = [], t = d.transaction('m'), c = t.objectStore('m').openCursor();
+          c.onsuccess = function () { var cur = c.result; if (cur) { all.push([cur.key, cur.value]); cur.continue(); return; }
+            if (all.length <= IMG_KEEP_N) return;
+            all.sort(function (a, b) { return a[1] - b[1]; });
+            var w = d.transaction(['p', 'm'], 'readwrite');
+            all.slice(0, all.length - IMG_KEEP_N).forEach(function (x) { w.objectStore('p').delete(x[0]); w.objectStore('m').delete(x[0]); });
+          };
+        } catch (e) {}
+      });
+    }
+    return { get: get, put: put };
+  })();
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function initials(n) { return String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '?'; }
   function slugify(v) { return String(v || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
@@ -42,7 +110,7 @@
       mkSaveProfile: 'Saving changes...', mkSaveCard: 'Saving your preview card...', mkUpload: 'Uploading photos...', mkSaveResort: 'Saving the resort...',
       mkDeleteResort: 'Deleting...', mkOrder: 'Saving the order...', mkRequestResort: 'Sending your request...', getPayInfo: 'Loading plans...',
       submitPaymentReceipt: 'Sending your receipt...', changePin: 'Changing your PIN...', bioRegister: 'Turning on biometrics...', bioRemove: 'Removing the device...' };
-    var QUIET = { mkCheckSlug: 1, mkPhotos: 1, bioList: 1, bioLoginBegin: 1, bioRegisterBegin: 1, mkSaveLang: 1 };      // 2026-12-12: mkSaveLang
+    var QUIET = { mkCheckSlug: 1, mkPhotos: 1, bioList: 1, bioLoginBegin: 1, bioRegisterBegin: 1, mkSaveLang: 1, mkKick: 1, noteTimings: 1 };      // 2026-12-12: + mkKick (speed)      // 2026-12-12: mkSaveLang
     var calls = 0, text = '', part = -1, w = 0, on = false, emoT = null, barT = null, offT = null, last = -1, was = null;
     function emo() {
       var i; do { i = Math.floor(Math.random() * POOL.length); } while (i === last && POOL.length > 1); last = i;
@@ -80,14 +148,16 @@
   function busy(t, p) { LD.set(t, p); }
   var toastT = null;
   function toast(t) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { e.hidden = true; }, 2600); }
-  function api(fn, args) {
+  function api(fn, args, quiet) {
     if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) return Promise.reject(new Error('The server link is not set.'));
-    var free = LD.hold(fn);      // 2026-12-11 (loader)
-    var call = fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: fn, args: args }) });
+    var free = quiet ? function () {} : LD.hold(fn);      // 2026-12-11 (loader); 2026-12-12: quiet = a background refresh
+    var t = now(), ct = ctTake(false);      // 2026-12-12: timings
+    var call = fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: fn, args: args, ct: ct || undefined }) });
     call.then(free, free);
     return call
       .then(function (r) { return r.json(); })
       .then(function (o) {
+        ctAdd('mk:' + fn, now() - t, o && typeof o.ms === 'number' ? o.ms : -1);
         if (!o || !o.ok) {
           var m = (o && o.error) || 'The server did not answer.';
           if (/SESSION_EXPIRED|LICENSE_BLOCKED|NOT_MARKETER/.test(m)) signOut(m === 'NOT_MARKETER' ? 'This key is not a Resort Marketer account.' : /LICENSE/.test(m) ? 'Your plan is not active. Sign in again to see why.' : 'Please sign in again.');
@@ -152,7 +222,7 @@
       throw new Error(BLOCK[st.reason] || 'Your account is not ready yet. Please contact us.');
     }
     signedIn(r.token, r.key, true); msg('siMsg', ''); $('siPick').hidden = true;
-    return load();
+    return load(r.mk);      // 2026-12-12: Code 68 sends the page data with the sign-in (one call instead of two)
   }
   function pickShow(r, pin) {
     var box = $('siPick'); msg('siMsg', '');
@@ -163,7 +233,7 @@
     box.onclick = function (e) {
       var b = e.target.closest('[data-pk]'); if (!b) return;
       box.hidden = true;
-      api('emailSignInPick', [r.ticket, Number(b.getAttribute('data-pk'))]).then(function (x) {
+      api('emailSignInPick', [r.ticket, Number(b.getAttribute('data-pk')), false, { mk: 1 }]).then(function (x) {
         if (x && x.expired) siMode(false);
         return emailDone(x, pin);
       }).catch(function (err) { msg('siMsg', err.message, 'err'); });
@@ -178,11 +248,11 @@
     if (!/^\d{6}$/.test(pin)) { msg('siMsg', 'Enter your 6-digit PIN.', 'err'); fx($('siPin')); return; }
     $('siGo').disabled = true;
     var go = SI_KEY ? signIn(k, pin, 'siMsg', 'siRenew') :
-      (msg('siMsg', 'Checking...'), api('emailSignIn', [em, pin, 'marketer']).then(function (r) { return emailDone(r, pin); }));
+      (msg('siMsg', 'Checking...'), api('emailSignIn', [em, pin, 'marketer', false, { mk: 1 }]).then(function (r) { return emailDone(r, pin); }));
     go.then(function () { $('siPin').value = ''; }, function (err) { msg('siMsg', err.message, 'err'); if (err.pin) $('siPin').value = ''; }).then(function () { $('siGo').disabled = false; });
   });
   function signOut(why) {
-    TOKEN = ''; D = null; ED = null; try { sessionStorage.removeItem('rd_mk_tok'); } catch (e) {}
+    TOKEN = ''; D = null; ED = null; try { sessionStorage.removeItem('rd_mk_tok'); sessionStorage.removeItem('rd_mk_last'); } catch (e) {}
     $('app').hidden = true; $('edBg').hidden = true; $('crBg').hidden = true; $('baBg').hidden = true; $('instCard').hidden = true;
     $('siScreen').hidden = false; LD.reset(); Nav.disarm(); document.body.style.overflow = '';
     if (!quickShow(why)) { formShow(); msg('siMsg', why || '', why ? 'err' : ''); }
@@ -253,8 +323,11 @@
   var PICS = {}, WAIT = {}, Q = [], qBusy = 0, qT = null;
   function want(id, cb) {
     if (!id) return; if (PICS[id]) { cb(PICS[id]); return; }
-    (WAIT[id] = WAIT[id] || []).push(cb); if (WAIT[id].length === 1) Q.push(id);
-    if (!qT) qT = setTimeout(pump, 20);
+    (WAIT[id] = WAIT[id] || []).push(cb); if (WAIT[id].length > 1) return;
+    KEEPIMG.get(id).then(function (d) {      // 2026-12-12: kept on this device
+      if (d) { PICS[id] = d; var w = WAIT[id] || []; delete WAIT[id]; w.forEach(function (f) { f(d); }); return; }
+      Q.push(id); if (!qT) qT = setTimeout(pump, 20);
+    });
   }
   function pump() {
     qT = null;
@@ -262,7 +335,7 @@
       var ids = Q.splice(0, 10); qBusy++;
       api('mkPhotos', [TOKEN, ids]).then(function (r) { return r; }, function () { return { pics: {} }; }).then((function (ids) { return function (r) {
         qBusy--; var p = (r && r.pics) || {};
-        ids.forEach(function (id) { var d = p[id], w = WAIT[id] || []; delete WAIT[id]; if (d) { PICS[id] = d; w.forEach(function (f) { f(d); }); } });
+        ids.forEach(function (id) { var d = p[id], w = WAIT[id] || []; delete WAIT[id]; if (d) { PICS[id] = d; KEEPIMG.put(id, d); w.forEach(function (f) { f(d); }); } });
         if (Q.length) pump();
       }; })(ids));
     }
@@ -297,7 +370,7 @@
       if (full.length > FULL_MAX) full = shrink(im, 2048, 0.75, type);
       if (full.length > FULL_MAX) full = shrink(im, 1600, 0.75, type);
       var t = shrink(im, 640, 0.8, type);
-      return api('mkUpload', [TOKEN, full, t]).then(function (r) { if (!r.ok) throw new Error(r.message); PICS[r.t] = t; return { f: r.f, t: r.t }; });
+      return api('mkUpload', [TOKEN, full, t]).then(function (r) { if (!r.ok) throw new Error(r.message); PICS[r.t] = t; KEEPIMG.put(r.t, t); return { f: r.f, t: r.t }; });
     });
   }
   // several photos: 3 upload at the same time; they are added in the order they were picked
@@ -319,20 +392,36 @@
   }
 
   /* ---------- load + profile ---------- */
-  function load() {
+  /* 2026-12-12 (speed): load(pre) uses page data that came with the sign-in; a reload of a signed-in tab shows the copy kept
+   * for this tab (sessionStorage rd_mk_last) at once and refreshes it quietly (drawn again only when it changed and nothing
+   * is open). */
+  var LAST = 'rd_mk_last';
+  function lastGet() { try { var o = JSON.parse(sessionStorage.getItem(LAST) || 'null'); return o && o.k === KEY && o.r && o.r.data ? o.r : null; } catch (e) { return null; } }
+  function lastPut(r) { try { sessionStorage.setItem(LAST, JSON.stringify({ k: KEY, r: r })); } catch (e) { try { sessionStorage.removeItem(LAST); } catch (e2) {} } }
+  function popOpen() { return Array.prototype.some.call(document.querySelectorAll('[id$=Bg]'), function (e) { return !e.hidden; }) || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)); }
+  function load(pre) {
+    var kept = !pre && D === null ? lastGet() : null;
+    if (kept) { shown(kept); mark('open-kept');
+      return api('mkGet', [TOKEN], true).then(function (r) { lastPut(r); var same = JSON.stringify(r) === JSON.stringify(kept); INFO = r; if (!same && !popOpen()) shown(r, true); else if (!same) { D = r.data; LIM = r.limits || LIM; } }, function () {});
+    }
+    if (pre && pre.ok && pre.data) { shown(pre); lastPut(pre); mark('open-signin'); return Promise.resolve(); }
     busy('Loading resort portfolio...');
-    return api('mkGet', [TOKEN]).then(function (r) {
-      busy(''); D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM; INFO = r;
+    return api('mkGet', [TOKEN]).then(function (r) { busy(''); lastPut(r); shown(r); mark('open'); }, function (e) { busy(''); if (TOKEN) msg('siMsg', 'Could not open your page: ' + e.message, 'err'); });
+  }
+  function shown(r, again) {
+    (function () {
+      D = r.data; BASE = r.base || BASE; LIM = r.limits || LIM; INFO = r;
       langSync(r);      // 2026-12-12: English / Filipino follows the account
       linkFind(r);      // 2026-12-11 (update 58): a link saved before, under any field, counts as created
       $('siScreen').hidden = true; $('app').hidden = false;
       plan(r); fillProfile(); renderResorts(); tabStart();      // 2026-12-11 (tabs)
       Nav.arm();      // 2026-12-11 (back button)
       meSave();
+      if (again) return;      // a quiet refresh: no pop-ups again
       if (!hasLink()) { FL_PIN = FROM_PIN; flOpen(); }      // 2026-12-12: the public link is required first
       else { flBg.hidden = true; Bio.afterLoad(FROM_PIN); Install.later(); }
       FROM_PIN = false;
-    }, function (e) { busy(''); if (TOKEN) msg('siMsg', 'Could not open your page: ' + e.message, 'err'); });
+    })();
   }
   /* ---------- 2026-12-12: English / Filipino (i18n.js does the words; this keeps the choice with the account) ----------
    * The newer choice wins: one made on this device later than the saved one is sent with mkSaveLang; a newer saved one
@@ -603,9 +692,9 @@
   $('flYes').onclick = function () {
     var P = D.profile, nm = $('flNameW').hidden ? P.name : $('flName').value.trim(), slug = FL_OK;
     var p = { name: nm, slug: slug, bio: P.bio || '', area: P.area || '', fb: P.fb || '', phone: P.phone || '', email: P.email || '', on: P.on !== false };      // photo, numbers and template left out = kept
-    $('flYes').disabled = true; busy('Saving your link...');
+    $('flYes').disabled = true; busy('Saving your link...'); p.kl = 1;
     api('mkSaveProfile', [TOKEN, p]).then(function (r) {
-      busy(''); $('flYes').disabled = false;
+      busy(''); $('flYes').disabled = false; if (r.kick === 'later') kickNow();
       if (!r.ok) {
         $('flConf').hidden = true; $('flMain').hidden = false; msg('flMsg', r.message, 'err');
         if (r.field === 'name') { $('flNameW').hidden = false; fx($('flName')); } else { flCheck(); fx($('flSlug')); }
@@ -738,8 +827,10 @@
   function up(p) { return api('mkUpload', [TOKEN, p.full, p.thumb]).then(function (r) { if (!r.ok) throw new Error(r.message); PICS[r.f] = p.full; PICS[r.t] = p.thumb; return { f: r.f, t: r.t }; }); }
   function cardPut(card, base, label, pos) {
     busy(label || 'Saving your preview card...');
-    return api('mkSaveCard', [TOKEN, card, base, pos === undefined ? null : pos]).then(function (r) { busy(''); if (!r.ok) throw new Error(r.message); D = r.data; cardFill(); cardLive(r.kick); return r; });
+    return api('mkSaveCard', [TOKEN, card, base, pos === undefined ? null : pos, 1]).then(function (r) { busy(''); if (!r.ok) throw new Error(r.message); D = r.data; cardFill();
+      if (r.kick === 'later') { cardLive(true); kickNow(function (k) { if (!k) cardLive(false); }); } else cardLive(r.kick); return r; });
   }
+  function kickNow(cb) { api('mkKick', [TOKEN]).then(function (x) { if (cb) cb(!!(x && x.kick)); }, function () { if (cb) cb(false); }); }      // 2026-12-12 (Code 68)
   function cardLive(kick) {      // the link as it will look, with Refresh Facebook preview and Copy share link
     var P = (D && D.profile) || {}, box = $('cardLiveImg');
     if (!P.slug) { $('cardLive').hidden = true; return; }
@@ -866,8 +957,9 @@
   $('lkBg').onclick = function (e) { if (e.target === this) $('lkNo').onclick(); };
   function saveProfile(p) {
     busy('Saving your profile...'); msg('pMsg', '');
+    p.kl = 1;      // 2026-12-12: the link-preview job is started right after (kickNow), so Saved shows about 1 s sooner
     api('mkSaveProfile', [TOKEN, p]).then(function (r) {
-      busy('');
+      busy(''); if (r.kick === 'later') kickNow();
       if (r.code === 'locked') { msg('pMsg', r.message, 'err'); load(); return; }
       if (!r.ok) { msg('pMsg', r.message, 'err'); var f = { name: 'pName', slug: 'pSlug', fb: 'pFb', email: 'pEmail' }[r.field]; if (f) fx($(f)); return; }
       var ph0 = (D && D.profile.photo && D.profile.photo.f) || '';      // update 59: a new profile photo redraws the preview card

@@ -9,6 +9,9 @@
  * 2026-12-11 (update 4): resort details: Back to All Resorts, a resort card with Inquire About This Resort (a sheet with the
  *   contact choices, or the only one straight away), Things to Know + Amenities & Features cards, photo section tabs, and
  *   slides with a 1/4 badge and a Tap to enlarge cue.
+ * 2026-12-12 (speed + phones): the page shows at once from the copy kept on this device (localStorage rd_mkp_<name>) and is
+ *   refreshed in the background; small photos are kept in IndexedDB; ratings are asked for together with the page; timings
+ *   go to showPerfLog. Phones: only the contact row and the down-payment bar stay pinned when scrolling (stick()).
  * update 57: resort address with Open in Maps, See Rates (price ranges, red disclaimer), several mobile numbers (Call / Text
  *   ask which one). */
 (function () {
@@ -40,11 +43,81 @@
   function initials(n) { return String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase() || '?'; }
   function dial(v) { v = String(v || '').trim(); return (v.charAt(0) === '+' ? '+' : '') + v.replace(/\D/g, ''); }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+
+  /* 2026-12-12 (speed): round-trip timings. Each call's time here and the server's own time (o.ms) are queued; 5 or more ride
+   * along with the next call (ct) and the rest go when the page is hidden. showPerfLog lists them under "SEEN BY THE APP"
+   * as show:<call>, moments as @show:<moment>. Add ?perf=1 to the address to see them in the console too. */
+  var CT = [], T0 = (window.performance && performance.now) ? 0 : Date.now(), PERF = /[?&]perf=1/.test(location.search);
+  function now() { return window.performance && performance.now ? performance.now() : Date.now() - T0; }
+  function ctAdd(n, rt, sv) { CT.push([n, Math.round(rt), sv >= 0 ? Math.round(sv) : -1]); if (CT.length > 60) CT.splice(0, CT.length - 60); if (PERF && window.console) console.log('[timing]', n, Math.round(rt) + ' ms', sv >= 0 ? '(server ' + Math.round(sv) + ' ms)' : ''); }
+  function mark(m) { ctAdd('@show:' + m, now(), -1); }
+  function ctTake(all) { return CT.length && (all || CT.length >= 5) ? CT.splice(0, 30) : null; }
+  try { document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'hidden') return; var ct = ctTake(true);
+    if (ct && /^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) try { fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, keepalive: true, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: 'noteTimings', args: [], ct: ct }) }).catch(function () {}); } catch (e) {}
+  }); } catch (e) {}
   function api(fn, args) {
-    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: fn, args: args }) })
+    var t = now(), ct = ctTake(false);
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, credentials: 'omit', cache: 'no-store', body: JSON.stringify({ fn: fn, args: args, ct: ct || undefined }) })
       .then(function (r) { return r.json(); })
-      .then(function (o) { if (!o || !o.ok) throw new Error((o && o.error) || 'The server did not answer.'); return o.result; });
+      .then(function (o) { ctAdd('show:' + fn, now() - t, o && typeof o.ms === 'number' ? o.ms : -1); if (!o || !o.ok) throw new Error((o && o.error) || 'The server did not answer.'); return o.result; });
   }
+  /* 2026-12-12 (speed): small pictures kept on this device (IndexedDB rd_mk_img). Picture ids never change (a new photo gets a
+   * new id), so a kept copy is always right; repeat visits show photos without asking the server. Only copies under
+   * IMG_KEEP_MAX characters are kept (the small ones), at most IMG_KEEP_N, the oldest dropped first. */
+  var KEEPIMG = (function () {
+    var IMG_KEEP_MAX = 700000, IMG_KEEP_N = 400, db = null, opening = null;
+    function open() {
+      if (db) return Promise.resolve(db);
+      if (opening) return opening;
+      var real = new Promise(function (ok) {
+        try {
+          var rq = indexedDB.open('rd_mk_img');      // no version: whatever version is there (a new store starts at 1)
+          rq.onupgradeneeded = function () { var d = rq.result; if (!d.objectStoreNames.contains('p')) d.createObjectStore('p'); if (!d.objectStoreNames.contains('m')) d.createObjectStore('m'); };
+          rq.onsuccess = function () { var d = rq.result;
+            if (d.objectStoreNames.contains('p') && d.objectStoreNames.contains('m')) { db = d; ok(db); return; }
+            var v = d.version + 1; d.close();      // made without its stores (e.g. by another script): add them
+            var r2 = indexedDB.open('rd_mk_img', v);
+            r2.onupgradeneeded = function () { var x = r2.result; if (!x.objectStoreNames.contains('p')) x.createObjectStore('p'); if (!x.objectStoreNames.contains('m')) x.createObjectStore('m'); };
+            r2.onsuccess = function () { db = r2.result; ok(db); }; r2.onerror = r2.onblocked = function () { ok(null); };
+          };
+          rq.onerror = rq.onblocked = function () { ok(null); };
+        } catch (e) { ok(null); }
+      });
+      opening = Promise.race([real, new Promise(function (ok) { setTimeout(function () { ok(null); }, 1500); })]);      // a blocked store never holds up the photos
+      return opening;
+    }
+    function get(id) {
+      return open().then(function (d) {
+        if (!d) return null;
+        return new Promise(function (ok) { try { var r = d.transaction('p').objectStore('p').get(id); r.onsuccess = function () { ok(r.result || null); }; r.onerror = function () { ok(null); }; } catch (e) { ok(null); } });
+      });
+    }
+    var adds = 0;
+    function put(id, data) {
+      if (!data || data.length > IMG_KEEP_MAX) return;
+      open().then(function (d) {
+        if (!d) return;
+        try { var t = d.transaction(['p', 'm'], 'readwrite'); t.objectStore('p').put(data, id); t.objectStore('m').put(Date.now(), id); } catch (e) { return; }
+        if (++adds === 20) setTimeout(prune, 4000);
+      });
+    }
+    function prune() {
+      open().then(function (d) {
+        if (!d) return;
+        try {
+          var all = [], t = d.transaction('m'), c = t.objectStore('m').openCursor();
+          c.onsuccess = function () { var cur = c.result; if (cur) { all.push([cur.key, cur.value]); cur.continue(); return; }
+            if (all.length <= IMG_KEEP_N) return;
+            all.sort(function (a, b) { return a[1] - b[1]; });
+            var w = d.transaction(['p', 'm'], 'readwrite');
+            all.slice(0, all.length - IMG_KEEP_N).forEach(function (x) { w.objectStore('p').delete(x[0]); w.objectStore('m').delete(x[0]); });
+          };
+        } catch (e) {}
+      });
+    }
+    return { get: get, put: put };
+  })();
 
   /* ---------- pictures: asked for 10 at a time, kept for the visit ---------- */
   var PICS = {}, WAIT = {}, QUEUE = [], busy = 0, tmr = null, TRIES = {};
@@ -52,8 +125,12 @@
     if (!id) return;
     if (PICS[id]) { cb(PICS[id]); return; }
     (WAIT[id] = WAIT[id] || []).push(cb);
-    if (QUEUE.indexOf(id) < 0 && WAIT[id].length === 1) QUEUE.push(id);
-    if (!tmr) tmr = setTimeout(pump, 30);
+    if (WAIT[id].length > 1) return;
+    KEEPIMG.get(id).then(function (d) {      // 2026-12-12: kept on this device
+      if (d) { PICS[id] = d; var w = WAIT[id] || []; delete WAIT[id]; w.forEach(function (f) { f(d); }); return; }
+      if (QUEUE.indexOf(id) < 0) QUEUE.push(id);
+      if (!tmr) tmr = setTimeout(pump, 30);
+    });
   }
   function pump() {
     tmr = null;
@@ -66,7 +143,7 @@
           var d = pics[id];
           // large photos: the server stops at about 4.5 MB per answer, so ask again for the ones it left out
           if (!d && got && WAIT[id] && (TRIES[id] = (TRIES[id] || 0) + 1) < 4) { QUEUE.push(id); return; }
-          if (d) PICS[id] = d; var w = WAIT[id] || []; delete WAIT[id]; if (d) w.forEach(function (f) { f(d); });
+          if (d) { PICS[id] = d; KEEPIMG.put(id, d); } var w = WAIT[id] || []; delete WAIT[id]; if (d) w.forEach(function (f) { f(d); });
         });
         if (QUEUE.length) pump();
       }; })(ids));
@@ -429,15 +506,27 @@
     Array.prototype.forEach.call(main.querySelectorAll('[data-jump]'), function (b) { var on = +b.getAttribute('data-jump') === si; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
     Array.prototype.forEach.call(main.querySelectorAll('.mk-sec'), function (x) { x.hidden = si >= 0 && +x.getAttribute('data-sec') !== si; });
     Array.prototype.forEach.call(main.querySelectorAll('.mk-track'), function (t) { if (t.__sync) t.__sync(); });
-    var p = main.querySelector('.mk-photos'), top = p.getBoundingClientRect().top - (root.querySelector('.mk-top') || { offsetHeight: 0 }).offsetHeight - 8;
+    var p = main.querySelector('.mk-photos'), top = p.getBoundingClientRect().top - topH() - 8;
     if (top < 0) window.scrollBy({ top: top, behavior: 'smooth' });
   }
+  /* 2026-12-12 (phones): the header is pinned with a negative top, so on a phone only the contact row and the down-payment
+   * bar (moved under it by CSS) stay on screen while scrolling; the name and photo scroll away. No size change, so no jump. */
+  var MQ = window.matchMedia ? matchMedia('(max-width:760px)') : null;
+  function stick() {
+    var t = root.querySelector('header.mk-top'), a = t && t.querySelector('.mk-acts'); if (!t || !a) return;
+    if (!MQ || !MQ.matches) { t.style.removeProperty('--mk-stick'); return; }
+    var off = a.getBoundingClientRect().top - t.getBoundingClientRect().top - 8;
+    t.style.setProperty('--mk-stick', (-Math.max(0, Math.round(off))) + 'px');
+  }
+  function topH() { var t = root.querySelector('.mk-top'); if (!t) return 0; return Math.max(0, t.offsetHeight + (parseFloat(t.style.getPropertyValue('--mk-stick')) || 0)); }
+  window.addEventListener('resize', stick);
+  if (MQ && MQ.addEventListener) MQ.addEventListener('change', stick);
   function foot() {
     return '<footer class="mk-foot">Page by ' + esc(D.name) + ' <i>&bull;</i> Verified Resort Marketer <i>&bull;</i> Powered by <a href="/">RD Booking Management System</a></footer>';
   }
   var LIST_Y = 0;
   function noKb() { var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.blur(); }      // 2026-12-11: the phone keyboard only opens on a tap
-  function route() {
+  function route(quiet) {
     noKb();
     var id = decodeURIComponent((location.hash || '').replace(/^#/, '')), r = D.resorts.filter(function (x) { return x.id === id; })[0];
     var main = root.querySelector('.mk-main'), was = CUR;
@@ -448,7 +537,7 @@
     window.scrollTo(0, r ? 0 : (was ? LIST_Y : 0));
     CUR = r || null;
     if (r) rrShow(r);      // update 66: after CUR is set
-    if (r && r !== was) { LD.show('Opening ' + r.name + '...', 'Getting the photos ready'); LD.until(main, 4); }      // 2026-12-11
+    if (r && r !== was && !quiet) { LD.show('Opening ' + r.name + '...', 'Getting the photos ready'); LD.until(main, 4); }      // 2026-12-11
   }
   function dots(tr) {
     var d = tr.parentNode.nextElementSibling, l = tr.parentNode.querySelector('.mk-arr.l'), r = tr.parentNode.querySelector('.mk-arr.r');
@@ -727,8 +816,9 @@
       : '<label class="mk-rph-add"><input type="file" accept="image/*" id="mkRphIn" hidden><span aria-hidden="true">&#128247;</span><span><b>Add a photo</b><small>One photo from your stay. It shows with your review.</small></span></label>';
     var k = box.querySelector('[data-rk]'); if (k && !PICS[RPH.ph[0]]) want(RPH.ph[0], function (d) { k.src = d; });
   }
-  function rvLoad() {
-    api('getMarketerReviews', [SLUG]).then(function (r) { if (r && r.found) { RV = r; rvPaint(); } }, function () {});
+  function rvLoad() {      // 2026-12-12: the ratings call starts with the page call (RVP); later loads ask again
+    var p = RVP || api('getMarketerReviews', [SLUG]); RVP = null;
+    p.then(function (r) { if (r && r.found) { RV = r; if (D) rvPaint(); } }, function () {});
   }
   /* the pop-up */
   function rvOpen(mode) {
@@ -890,16 +980,32 @@
     document.title = 'Page not available';
   }
   if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) { notFound(); return; }
-  LD.show('Loading resorts...', 'Getting the photos ready');      // 2026-12-11
-  api('getMarketerPage', [SLUG]).then(function (r) {
-    if (!r || !r.found) { LD.hide(); notFound(r && r.busy ? r.message : ''); return; }
-    D = r;
+  /* 2026-12-12 (speed): the last copy of this page kept on this device shows at once (no loader); the fresh answer replaces
+   * it when it differs. The ratings are asked for at the same time as the page. */
+  var KEEP = 'rd_mkp_' + SLUG, KEEP_DAYS = 14;
+  function kept() { try { var o = JSON.parse(localStorage.getItem(KEEP) || 'null'); return o && o.r && o.r.found && Date.now() - o.t < KEEP_DAYS * 86400000 ? o.r : null; } catch (e) { return null; } }
+  function keep(r) { try { if (r && r.found) localStorage.setItem(KEEP, JSON.stringify({ t: Date.now(), r: r })); else localStorage.removeItem(KEEP); } catch (e) {} }
+  function show(r, quiet) {
+    D = r; CUR = null;
     root.innerHTML = header() + '<main class="mk-main"></main>' + foot();
-    lazy(root.querySelector('.mk-top'));
+    lazy(root.querySelector('.mk-top')); stick();
+    if (window.ResizeObserver) new ResizeObserver(stick).observe(root.querySelector('.mk-top'));
     var md = document.querySelector('meta[name=description]');
     if (!md) { md = document.createElement('meta'); md.name = 'description'; document.head.appendChild(md); }
     md.content = (D.bio || ('Resorts promoted by ' + D.name)).slice(0, 160);
-    route(); rvLoad();      // update 56
-    if (!CUR) LD.until(root, 6);      // 2026-12-11: until the pictures on screen are in (an opened resort waits in route)
-  }, function (e) { LD.hide(); notFound('The page could not load (' + e.message + '). Please refresh.'); });
+    var y = window.scrollY; route(quiet); if (quiet) window.scrollTo(0, y);
+    if (RV) rvPaint();
+  }
+  function busyOpen() { return !!document.querySelector('.mk-lb:not([hidden]), .mk-sheet-bg:not([hidden]), .mk-rv-bg:not([hidden])') || !!(document.activeElement && document.activeElement.id === 'mkQ'); }
+  var K = kept(), RVP = api('getMarketerReviews', [SLUG]).catch(function () { return null; });
+  if (K) { show(K, true); mark('first-kept'); } else LD.show('Loading resorts...', 'Getting the photos ready');      // 2026-12-11
+  rvLoad();      // update 56
+  api('getMarketerPage', [SLUG]).then(function (r) {
+    if (!r || !r.found) { if (r && r.busy && K) return; keep(null); LD.hide(); notFound(r && r.busy ? r.message : ''); return; }
+    keep(r);
+    if (K && JSON.stringify(K) === JSON.stringify(r)) { mark('fresh-same'); return; }
+    if (K && busyOpen()) { D = r; return; }      // something is open: the next visit shows the fresh copy
+    show(r, !!K); mark(K ? 'fresh-changed' : 'first');
+    if (!CUR && !K) LD.until(root, 6);      // 2026-12-11: until the pictures on screen are in (an opened resort waits in route)
+  }, function (e) { if (K) return; LD.hide(); notFound('The page could not load (' + e.message + '). Please refresh.'); });
 })();
