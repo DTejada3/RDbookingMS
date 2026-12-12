@@ -10,8 +10,8 @@
  *  - 2026-12-11: /app/ is the same page for the installed RD Booking app (manifest scope /app/, so the app no longer
  *    covers /marketer/ or /admin/). It is served and kept like the page at /.
  */
-const BUILD = 'af7a7a578c';
-const ASSETS = ["./","app.css?v=a4363f8cc7","app.js?v=9445cb1c93","gas-bridge.js?v=0571e91bfe","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
+const BUILD = 'efeb449444';
+const ASSETS = ["./","app.css?v=90b6096cd4","app.js?v=1bf732bb35","gas-bridge.js?v=0571e91bfe","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
 const CACHE = 'rdb-' + BUILD;
 const RUNTIME = 'rdb-runtime';
 const CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];

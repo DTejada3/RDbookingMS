@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="/app.css?v=a4363f8cc7">
+<link rel="stylesheet" href="/app.css?v=90b6096cd4">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -395,9 +395,10 @@
       <input id="licPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;">
       <button class="primary" id="btnLicEm" type="button">Sign in</button>
       <div class="lic-pick" id="licPick" hidden></div>
-      <div class="lic-em-links"><a class="pin-back" id="lnkLicForgot">Forgot your PIN?</a><a class="pin-back" id="lnkLicUseKey">Sign in with a license key instead</a></div>
+      <div class="lic-em-links"><a class="pin-back" id="lnkLicForgot">Forgot your PIN?</a></div>
     </div>
     <a class="pin-back lic-alt" id="lnkLicDemo" style="display:none">No account yet? Start a free 7-day demo</a>
+    <p class="lic-keyline" id="licKeyLine" style="display:none">Only have a license key? <a class="pin-back" id="lnkLicUseKey">Use the key</a></p>
     <div id="licRegBox" style="display:none;text-align:left">
       <fieldset class="reg-role" id="regRole" hidden><legend>I am a</legend>
         <label><input type="radio" name="regRole" value="Owner" checked><b>Resort Owner</b><small>Bookings, receipts and reports for my resorts</small></label>
@@ -1019,6 +1020,7 @@
       <div><h3 id="wizTitle">Welcome! Let's set up your resort</h3><div class="wiz-sub" id="wizSub">Step 1 of 6</div></div>
       <button class="ghost" id="wizSkipAll" type="button">Skip entire setup</button>
     </div>
+    <div class="wiz-wel" id="wizWel" role="status" hidden></div>
     <div class="wiz-dots" id="wizDots"></div>
     <div class="wiz-bar"><div id="wizBar" style="width:16%"></div></div>
 
@@ -1538,7 +1540,7 @@
   </div>
 </div>
 
-<script src="/app.js?v=9445cb1c93"></script>
+<script src="/app.js?v=1bf732bb35"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

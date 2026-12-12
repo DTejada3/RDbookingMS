@@ -811,11 +811,24 @@
   }
   /* ---------- first-time setup wizard (6 steps, shown once to a new business) ---------- */
   var WZ = null;
+  /* update 77: a new owner goes from sign-up straight into this setup. NEW_SIGNUP = {name} until the setup closes (or cannot open). */
+  var NEW_SIGNUP = null;
+  function welcomeText_() {
+    var l = LIC || {}, when = '';
+    if (l.expiresAt && !l.lifetime) { try { when = new Date(Number(l.expiresAt)).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) {} }
+    return 'Your 7-day demo is active' + (when ? ' until ' + when : '') + '. Your license key was also emailed to you for safekeeping.';
+  }
+  function welcomeDone_(open) {      // the setup did not open: say welcome on the Dashboard instead
+    ldFree_('wiz');
+    if (!NEW_SIGNUP) return;
+    NEW_SIGNUP = null;
+    if (!open) notify('Welcome! ' + welcomeText_(), 'ok');
+  }
   function openWizard() {
-    if (WZ || PROVIDER || !(window.google && google.script)) return;
+    if (WZ || PROVIDER || !(window.google && google.script)) { welcomeDone_(false); return; }
     WZ = {i: 1, st: {}, adm: '', logo: '', bg: '', busy: false};
     RUN.withSuccessHandler(function(res){
-        if (!res || !res.ok) { WZ = null; if (CFG) CFG.setupWizard = false; return; }
+        if (!res || !res.ok) { WZ = null; if (CFG) CFG.setupWizard = false; welcomeDone_(false); Bio.afterBoot(); return; }
         WZ.adm = res.adminToken;
         var rs = RESORTS[res.resort] || {}, D = res.defaults || {};
         WZ.startName = res.resort || 'My Resort';
@@ -826,10 +839,14 @@
         $('wz_terms').value = rs.terms || D.terms || ''; $('wz_notes').value = rs.notes || D.notes || '';
         $('wz_cp').value = rs.contactPerson || ''; $('wz_ph').value = rs.phone || ''; $('wz_ad').value = rs.address || ''; $('wz_web').value = rs.web || '';
         $('wzFees').innerHTML = ''; $('wzAm').innerHTML = ''; wizLine('wzFees', true); wizLine('wzAm', false);
-        $('wizBg').style.display = 'flex'; document.documentElement.classList.add('modal-open');
+        var wel = $('wizWel');      // update 77
+        if (NEW_SIGNUP) { wel.innerHTML = '<b>You\'re signed in, ' + esc(NEW_SIGNUP.name || WZ.startName) + ' &#127881;</b>' + esc(welcomeText_()); wel.hidden = false; }
+        else { wel.hidden = true; wel.innerHTML = ''; }
+        $('wizBg').style.display = 'flex'; document.documentElement.classList.add('modal-open', 'wiz-on');
         wizShow(); wizInv();
+        if (NEW_SIGNUP) { NEW_SIGNUP.open = true; ldFree_('wiz'); }
       })
-      .withFailureHandler(function(e){ WZ = null; authFail(e); })
+      .withFailureHandler(function(e){ WZ = null; welcomeDone_(false); authFail(e); })
       .setupWizardBegin(TOKEN);
   }
   function wizLine(box, fee) {
@@ -937,7 +954,9 @@
     var skipped = WZ ? Object.keys(WZ.st).filter(function(k){ return WZ.st[k] === 'skip'; }).length : 0;
     if (WZ) setBusy($('wizNext'), false), setBusy($('wizSkip'), false), setBusy($('wizSkipAll'), false);
     WZ = null; if (CFG) CFG.setupWizard = false;
-    $('wizBg').style.display = 'none'; document.documentElement.classList.remove('modal-open');
+    $('wizBg').style.display = 'none'; document.documentElement.classList.remove('modal-open', 'wiz-on');
+    $('wizWel').hidden = true; NEW_SIGNUP = null;      // update 77
+    setTimeout(function () { Bio.afterBoot(); if (Install) Install.later(); }, 300);      // the offers that waited for the setup
     if (saved) {
       menuNote(skipped >= 6 ? 'Setup skipped. The standard settings were saved; change them anytime in Admin Settings.' :
                'Setup saved' + (skipped ? ' (' + skipped + ' skipped step' + (skipped > 1 ? 's use' : ' uses') + ' the standard settings)' : '') + '. You can change everything later in Admin Settings.');
@@ -3089,6 +3108,7 @@
     if (TM_.unlockAt) { tmark_('@unlock:dashboard', tnow_() - TM_.unlockAt); TM_.unlockAt = 0; TM_.dash = true; }      // update 49
     else if (!TM_.dash) { TM_.dash = true; tmark_('@open:dashboard', tnow_()); }
     if (CFG && CFG.setupWizard === true && !PROVIDER) openWizard();      // first sign-in of a new business
+    else if (NEW_SIGNUP) welcomeDone_(false);      // update 77
     ldFree_('boot'); Bio.afterBoot();                                    // update 59
     dashCalShow_();                                                      // update 62
   }
@@ -4641,7 +4661,7 @@
       // Update 46: the Dashboard shows at once with placeholder cards while the data loads in the background (no
       // full-screen loader); buttons that need the settings wait for them (needCfg). When reopening the app, the data
       // was already asked for together with the subscription check (EARLY_BOOT), so it is usually here already.
-      var failed = function(e){ ldFree_('boot'); if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
+      var failed = function(e){ ldFree_('boot'); ldFree_('wiz'); NEW_SIGNUP = null; if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
       var fetchNow = function(){
         google.script.run.withSuccessHandler(function(bundle){ if (TOKEN !== token) return; try { applySessionBootstrap(bundle); } catch (x) { failed(x); } })
           .withFailureHandler(failed).getSessionBootstrap(token, bootOpts_());
@@ -5177,6 +5197,7 @@
     $('licRenew').innerHTML = renew ? renewHtml(l.renewal, l.pricing, l) : r === 'marketer' ? '<a class="mk-go" href="' + mkPortal_() + '" target="_blank" rel="noopener">Open my Marketer page</a>' : '';
     $('licKeyBox').style.display = (key || licMode === 'key') ? '' : 'none';
     $('licEmBox').style.display = em ? '' : 'none'; if (!em) $('licPick').hidden = true;      // update 75
+    $('licKeyLine').style.display = em ? '' : 'none';      // update 77
     $('lnkLicUseEm').style.display = (r === 'activate' && licMode === 'key' && l.hosted !== false) ? 'block' : 'none';
     $('licRegBox').style.display = (demo && licMode === 'reg') ? '' : 'none';
     $('lnkLicDemo').style.display = (demo && licMode !== 'reg') ? 'block' : 'none';
@@ -5362,8 +5383,10 @@
           if (res.token && res.state && res.state.allowed) {      // update 75: signed in at once, straight to the Dashboard
             $('regEmail').value = ''; licMode = '';
             TOKEN = res.token; applyLicense(res.state); TOKEN = '';
+            NEW_SIGNUP = { name: n };      // update 77: the setup opens at once, with a welcome (no Dashboard toast)
+            Bio.fromPin();                 // the fingerprint / Face ID offer comes after the setup
             unlock(res.token, null);
-            notify('Welcome! Your 7-day demo is active. Your license key was also emailed to you.', 'ok');
+            ldHold_('wiz', 'Signed in. Opening your resort setup...', 3);
             return;
           }
           applyLicense(res.state);
@@ -5754,6 +5777,7 @@
     function goodMoment() {
       if (typeof PROVIDER !== 'undefined' && PROVIDER) return false;
       if (!$('storeNote').hidden || !$('bioScreen').hidden) return false;
+      if ($('wizBg').style.display === 'flex') return false;      // update 77
       if (isShown_($('loadBlock')) || isShown_($('licScreen'))) return false;
       if (!(isShown_($('pinScreen')) || isShown_($('menuScreen')))) return false;
       return !topPopup_() && !isShown_($('instBg'));
@@ -5970,7 +5994,9 @@
 
     /* ----- after a PIN sign-in: offer it once on this device ----- */
     function afterBoot() {
-      if (!fromPin) return; fromPin = false;
+      if (!fromPin) return;
+      if (CFG && CFG.setupWizard === true) return;      // update 77: wait; wizClose calls this again
+      fromPin = false;
       can().then(function (ok) {
         avail = ok;
         if (!ok || !mobile || prov() || rec() || ls('rd_bio_no') === LKEY || !TOKEN) return;
