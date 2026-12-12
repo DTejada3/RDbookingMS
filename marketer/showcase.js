@@ -260,11 +260,19 @@
     if (CUR) t = t.replace(/^([ \t]*Resort[ \t]*:)[ \t]*$/im, '$1 ' + CUR.name);
     return t;
   }
+  /* 2026-12-12: one line, the word "form" copies the template. Filipino when this device chose it on the Marketer page
+   * (localStorage rd_mk_lang) or, never chosen, when the browser prefers Filipino / Tagalog. */
+  function dpFil() {
+    try { var k = JSON.parse(localStorage.getItem('rd_mk_lang') || 'null'); if (k && (k.l === 'fil' || k.l === 'en')) return k.l === 'fil'; } catch (e) {}
+    return (navigator.languages || [navigator.language || '']).some(function (l) { return /^(fil|tl)\b/i.test(String(l || '')); });
+  }
+  var DP_COPY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
   function dpBar() {
     if (!D || D.dpOn === false) return '';
-    return '<div class="mk-dp" role="note"><div class="mk-dp-in"><span class="i" aria-hidden="true">\uD83D\uDCB3</span>' +
-      '<span class="t"><b>Paid your down payment?</b>Send your guest details to confirm<span class="mk-dp-l"> your booking</span>.</span>' +
-      '<button type="button" data-dpcopy>Copy Details Template</button></div></div>';
+    var fil = dpFil();
+    var link = '<span class="mk-form" role="button" tabindex="0" data-dpcopy title="' + (fil ? 'Kopyahin ang guest details form' : 'Copy the guest details form') + '" aria-label="' + (fil ? 'form (kopyahin ang guest details template)' : 'form (copy the guest details template)') + '">form' + DP_COPY_SVG + '</span>';
+    return '<div class="mk-dp" role="note"' + (fil ? ' lang="fil"' : '') + '><div class="mk-dp-in"><span class="i" aria-hidden="true">\uD83D\uDCDD</span>' +
+      '<span class="t">' + (fil ? 'Para sa mas maayos na transaksyon, sagutan ang ' + link + ' na ito.' : 'For a smoother transaction, fill out this ' + link + '.') + '</span></div></div>';
   }
   function copyText(t) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return oldCopy(t); });
@@ -275,13 +283,22 @@
     document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); return ok;
   }
   var dpT = 0;
+  function dpCopy(b) {
+    copyText(dpText()).then(function (ok) {
+      if (!ok) { window.prompt(dpFil() ? 'Kopyahin ang mga detalyeng ito:' : 'Copy these details:', dpText()); return; }
+      b.classList.add('ok');
+      toast(dpFil() ? 'Nakopya na ang guest details template! I-paste at sagutan ito, saka ipadala sa marketer mo.' : 'Guest details template copied! Paste and fill it out to send to your marketer.');
+      clearTimeout(dpT); dpT = setTimeout(function () { b.classList.remove('ok'); }, 2000);
+    });
+  }
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-dpcopy]') : null; if (!b) return;
-    copyText(dpText()).then(function (ok) {
-      if (!ok) { window.prompt('Copy these details:', dpText()); return; }
-      b.textContent = 'Copied!'; b.classList.add('ok'); toast('Copied! Paste it in your message.');
-      clearTimeout(dpT); dpT = setTimeout(function () { b.textContent = 'Copy Details Template'; b.classList.remove('ok'); }, 2000);
-    });
+    e.preventDefault(); dpCopy(b);
+  });
+  document.addEventListener('keydown', function (e) {      // role=button: Enter and Space copy too
+    if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+    var b = e.target && e.target.closest ? e.target.closest('[data-dpcopy]') : null; if (!b) return;
+    e.preventDefault(); dpCopy(b);
   });
 
   /* ---------- page ---------- */

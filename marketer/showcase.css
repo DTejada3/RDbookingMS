@@ -459,11 +459,9 @@ html.dark .mk-rrbtn { color:#042F2E; }
   html.dark .mk-top > .mk-dp { border-top-color:#B45309; }
   .mk-top-in { padding-bottom:8px; }
 }
-@media (max-width:560px) {      /* one line: the title and the button (the button says what to do) */
-  .mk-top > .mk-dp { padding:6px 12px; }
-  .mk-top > .mk-dp .t { font-size:0; line-height:0; }
-  .mk-top > .mk-dp .t b { display:inline; font-size:13px; line-height:1.25; margin:0; }
-  .mk-top > .mk-dp button { min-height:36px; padding:7px 12px; }
+@media (max-width:560px) {      /* 2026-12-12: one short sentence with the "form" link */
+  .mk-top > .mk-dp { padding:7px 12px; }
+  .mk-top > .mk-dp .t { font-size:13px; line-height:1.35; }
 }
 .mk-rate, .mk-addr { position:relative; }
 .mk-rate::after, .mk-addr::after { content:''; position:absolute; left:-4px; right:-4px; top:50%; height:40px; transform:translateY(-50%); }
@@ -478,3 +476,18 @@ html.dark .mk-rrbtn { color:#042F2E; }
   .mk-rcard .mk-rlogo { margin-top:4px; }
   #mkRevs, #mkRrv { scroll-margin-top:136px; }
 }
+
+/* 2026-12-12: the guest details banner is one sentence; the word "form" copies the template */
+.mk-dp .t { font-size:13.5px; font-weight:600; color:#451A03; }
+.mk-form { display:inline-flex; align-items:center; gap:3px; position:relative; padding:1px 6px 1px 7px; margin:0 1px; border-radius:7px; background:#0F766E; color:#fff; font-weight:800; text-decoration:underline; text-decoration-thickness:2px; text-underline-offset:3px; text-decoration-color:rgba(255,255,255,.75); cursor:pointer; white-space:nowrap; transition:background .15s, transform .1s; -webkit-tap-highlight-color:transparent; }
+.mk-form svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.mk-form::after { content:''; position:absolute; left:-6px; right:-6px; top:50%; height:44px; transform:translateY(-50%); }
+.mk-form:hover { background:#115E59; }
+.mk-form:active { transform:scale(.96); }
+.mk-form:focus-visible { outline:3px solid #0F172A; outline-offset:2px; }
+.mk-form.ok { background:#15803D; }
+html.dark .mk-dp .t { color:#FEF3C7; }
+html.dark .mk-form { background:#14B8A6; color:#042F2E; text-decoration-color:rgba(4,47,46,.6); }
+html.dark .mk-form:hover { background:#2DD4BF; }
+html.dark .mk-form:focus-visible { outline-color:#FEF3C7; }
+@media (max-width:380px) { .mk-dp .t, .mk-top > .mk-dp .t { font-size:12.5px; } }
