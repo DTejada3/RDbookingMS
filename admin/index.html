@@ -99,7 +99,10 @@
   .cbar .sp { flex:1; }
   .cbar .cnt { color:var(--muted); font-size:12.5px; }
   .morebox { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:4px 12px 12px; margin-bottom:10px; }
-  .morebox .grid3 { gap:0 12px; }
+  .morebox .grid3 { gap:0 12px; grid-template-columns:repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+  /* Admin 17: grid items may shrink below their widest chip row, so the page never grows wider than the screen */
+  .grid2 > *, .grid3 > *, .grid5 > *, .morebox, .morebox > * { min-width:0; }
+  .morebox .msf-in .msf-row { flex-wrap:wrap; overflow:visible; }
   .cc { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:8px; box-shadow:var(--shadow); overflow:hidden; }
   .cc.open { border-color:var(--teal); }
   .ch { all:unset; box-sizing:border-box; cursor:pointer; display:flex; align-items:center; gap:10px; padding:12px 14px; width:100%; }
@@ -650,6 +653,7 @@
     </div>
     <div class="morebox" id="moreBox" hidden>
       <div class="grid3">
+        <div><label for="fAccess">Access status</label><select id="fAccess"><option value="">All</option><option value="active">Active</option><option value="expired">Expired</option><option value="revoked">Revoked</option></select></div>
         <div><label for="fStatus">Situation</label><select id="fStatus"><option value="">Any</option><option value="disabled">Switched off by you</option><option value="self">Self-registered</option><option value="request">Asking for extra resorts</option><option value="cancelled">Cancelled by the client</option></select></div>
         <div><label for="fTier">Plan</label><select id="fTier"><option value="">All tiers</option></select></div>
         <div><label for="fUsage">Usage (direct sign-ins)</label><select id="fUsage"><option value="">All usage levels</option><option value="active">Actively using</option><option value="less">Less active</option><option value="rare">Rarely using</option><option value="risk">Possible non-renewal</option><option value="never">No direct login recorded</option></select></div>
@@ -1662,12 +1666,15 @@
   }
   function searchText(c) { return [c.name, c.email, isMk(c) ? 'marketer' : 'owner', c.extra, c.key, c.phone, c.refCode, (c.resortNames || []).join(' ')].join(' ').toLowerCase(); }
   function inMore(c) {
-    var fs = MSF.vals('fStatus'), ft = MSF.vals('fTier'), fu = MSF.vals('fUsage');      // Admin 16: any of the chosen values in each list
+    var fs = MSF.vals('fStatus'), ft = MSF.vals('fTier'), fu = MSF.vals('fUsage'), fa = MSF.vals('fAccess');      // Admin 16: any of the chosen values in each list
+    if (fa.length && fa.indexOf(accOf(c)) < 0) return false;      // Admin 17
     if (fu.length && !(c.activity && fu.indexOf(c.activity.status) >= 0)) return false;
     if (ft.length && ft.indexOf(c.tier) < 0) return false;
     if (fs.length && !fs.some(function (k) { return k === 'request' ? !!c.resortRequest : k === 'cancelled' ? !!c.cancelled : k === 'self' ? isSelf(c) : k === 'disabled' ? c.status === 'disabled' : true; })) return false;
     return true;
   }
+  /** Admin 17: Active = access on and in date; Expired = the end date passed (revoked automatically); Revoked = switched off by you. */
+  function accOf(c) { return c.status === 'disabled' ? 'revoked' : c.status === 'expired' ? 'expired' : 'active'; }
   function incOf(c) { return c && isMk(c) && S.config.mInc ? (Number(S.config.mInc[c.tier]) || 10) : (Number(S.config.includedResorts) || 2); }      // update 8
   function resortLimit(c) { return c.freeResorts ? null : incOf(c) + (c.extraResorts || 0); }
   /** update 8: the switches of the Marketer plans table dim the row that is off; the switch goes to the Offered column on computers. */
@@ -1980,7 +1987,10 @@
       var on = p[0] === 'all' ? !pill.length : pill.indexOf(p[0]) >= 0;
       return '<button class="pill' + (on ? ' on' : '') + '" data-pill="' + p[0] + '" type="button" aria-pressed="' + on + '"><span class="pk" aria-hidden="true"></span>' + p[1] + '<i>' + n + '</i></button>';
     }).join('') + (pill.length ? '<button class="pill pill-clr" data-pill="all" type="button" aria-label="Clear the status filters (' + pill.length + ' chosen)">Clear<i>' + pill.length + '</i></button>' : '');
-    var more = ['fStatus', 'fTier', 'fUsage'].reduce(function (n, id) { return n + MSF.vals(id).length; }, 0);
+    var accN = { active: 0, expired: 0, revoked: 0 };      // Admin 17: counts on the Access status chips (search and page applied, not the other filters)
+    base.forEach(function (c) { if (!q || searchText(c).indexOf(q) >= 0) accN[accOf(c)]++; });
+    MSF.counts('fAccess', accN);
+    var more = ['fAccess', 'fStatus', 'fTier', 'fUsage'].reduce(function (n, id) { return n + MSF.vals(id).length; }, 0);
     $('moreN').style.display = more ? '' : 'none'; $('moreN').textContent = more;
     var rows = found.filter(function (c) { return inPills(c, pill); });
     rows.sort(function (p, r) {          // the ones that need attention first
@@ -2896,7 +2906,7 @@
     b.addEventListener('click', function () { showTab(b.getAttribute('data-grp')); });
   });
   $('q').addEventListener('input', function () { if (!isAccView(VIEW)) showTab('acc:all'); render(); });      // update 12
-  $('fStatus').addEventListener('change', render); $('fTier').addEventListener('change', render); $('fUsage').addEventListener('change', render);
+  $('fStatus').addEventListener('change', render); $('fTier').addEventListener('change', render); $('fUsage').addEventListener('change', render); $('fAccess').addEventListener('change', render);
   $('eFreeResorts').addEventListener('change', function(){ $('eXr').disabled=this.checked; $('eXrHint').textContent=this.checked?'Unlimited resorts at no extra charge. Previous approved counts are retained.':'Additional resorts use the approved count above and the configured monthly fee.'; });
   $('pq').addEventListener('input', renderMoney);
   $('btnAdd').addEventListener('click', function () { openEdit(null); });
@@ -3077,7 +3087,7 @@
     if (!isAccView(VIEW)) showTab('own:acc'); render();
   });
   $('btnMore').addEventListener('click', function () { var box = $('moreBox'); box.hidden = !box.hidden; this.setAttribute('aria-expanded', !box.hidden); });
-  $('btnMoreClear').addEventListener('click', function () { ['fStatus', 'fTier', 'fUsage'].forEach(function (id) { MSF.set(id, [], true); }); render(); });
+  $('btnMoreClear').addEventListener('click', function () { ['fAccess', 'fStatus', 'fTier', 'fUsage'].forEach(function (id) { MSF.set(id, [], true); }); render(); });
   // folding sections remember whether they were open (this device)
   var FOLDS = {}; try { FOLDS = JSON.parse(localStorage.getItem('rdla_folds') || '{}') || {}; } catch (e) { FOLDS = {}; }
   Array.prototype.forEach.call(document.querySelectorAll('details.fold'), function (d) {
@@ -3174,7 +3184,7 @@
   });
   $('xq').addEventListener('input', renderExpenses); $('xKind').addEventListener('change', renderExpenses);
   /* Admin 16: multi-select filter chips */
-  MSF.make('fStatus'); MSF.make('fTier'); MSF.make('fUsage'); MSF.make('xKind');
+  MSF.make('fAccess'); MSF.make('fStatus'); MSF.make('fTier'); MSF.make('fUsage'); MSF.make('xKind');
   MSF.make('mvFilter', { init: ['Pending'], noValue: true }); MSF.make('rpFilter', { init: ['Open'], noValue: true });
   $('btnExpNew').addEventListener('click', function () { openExp(null); });
   $('xlist').addEventListener('click', function (e) {
