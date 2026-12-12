@@ -2,12 +2,12 @@
  "tpl": "c9995415ab75e653-m3",
  "pages": {
   "ronwin-carlos": {
-   "u": 1796981966030,
-   "name": "Ron Carlos",
-   "desc": "2 resorts: Ponfecarlo Lodging (Bucal Calamba City) and Resort 2 (Miramonte Village Pansol Calamba City). See photos and contact Ron Carlos.",
+   "u": 1797076086216,
+   "name": "Ronwin C.",
+   "desc": "2 resorts: Ponfecarlo Lodging (Bucal Calamba City) and Resort 2 (Miramonte Village Pansol Calamba City). See photos and contact Ronwin C..",
    "photo": "photo.jpg",
    "v": "6b036acbf3",
-   "checked": 1797068533087,
+   "checked": 1797076102185,
    "c": "1tPoXGLp3TTuuskMe3LiGpCj0zcLdVMGq",
    "w": 1200,
    "h": 630
@@ -21,12 +21,13 @@
    "checked": 1797074662845
   },
   "doms-tejada": {
-   "u": 1797074279961,
+   "u": 1797074899688,
    "name": "Domingo T.",
    "desc": "1 resort: Resort 1 (Bucal). See photos and contact Domingo T..",
    "photo": "photo.jpg",
    "v": "bb9845f6e0",
-   "checked": 1797074662845,
+   "checked": 1797076102185,
+   "c": "1GSRQD48W16ccP4DPYPWYaVXdCvyRqA4b",
    "w": 1200,
    "h": 630
   }
