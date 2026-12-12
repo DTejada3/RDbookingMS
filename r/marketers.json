@@ -12,14 +12,6 @@
    "w": 1200,
    "h": 630
   },
-  "dom-tejada": {
-   "u": 1797073737015,
-   "name": "Juan Dela Cruz",
-   "desc": "See the resorts Juan Dela Cruz promotes, with photos and contact details.",
-   "photo": "",
-   "v": "",
-   "checked": 1797074662845
-  },
   "doms-tejada": {
    "u": 1797088608535,
    "name": "Domingo T.",
@@ -41,12 +33,12 @@
    "c": ""
   },
   "doms-t": {
-   "u": 1797092119041,
+   "u": 1797092408603,
    "name": "Doms",
-   "desc": "See the resorts Doms promotes, with photos and contact details.",
+   "desc": "1 resort: Resort 1 (Pansol). See photos and contact Doms.",
    "photo": "photo.jpg",
    "v": "d0a2679434",
-   "checked": 1797092134091,
+   "checked": 1797096284183,
    "c": "1N5OlPU4R_yh7xFnDJg3Ya4jO4dRKlBo1",
    "w": 1200,
    "h": 630
