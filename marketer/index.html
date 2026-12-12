@@ -455,6 +455,18 @@
   .ann-bar .ann-t { flex:1; white-space:pre-line; overflow-wrap:anywhere; }
   .ann-bar .ann-x { flex:none; width:32px; height:32px; margin:-5px -6px -5px 0; border:0; border-radius:8px; background:rgba(255,255,255,.14); color:#fff; font-size:18px; line-height:1; cursor:pointer; }
   .ann-bar .ann-x:focus-visible { outline:2px solid #fff; outline-offset:1px; }
+  /* 2026-12-12 (switches): one switch design (owner's screenshots): on #2DD4BF, off #CBD5E1, white knob with a soft shadow, same in dark mode */
+  input.mksw.mksw { -webkit-appearance:none; appearance:none; box-sizing:border-box; width:44px; min-width:44px; height:24px; margin:0; padding:0; border:0; border-radius:12px; flex:none; cursor:pointer; vertical-align:middle;
+    background-color:#CBD5E1; background-image:radial-gradient(circle at 12px 12px, #fff 0, #fff 9.3px, rgba(255,255,255,0) 10.1px), radial-gradient(circle at 12px 13px, rgba(15,23,42,.30) 0, rgba(15,23,42,.30) 8.6px, rgba(15,23,42,0) 11.6px); background-size:24px 24px, 24px 24px; background-repeat:no-repeat; background-position:0 0, 0 0;
+    transition:background-color .18s ease, background-position .2s cubic-bezier(.2,.8,.2,1); }
+  input.mksw.mksw:checked { background-color:#2DD4BF; background-position:20px 0, 20px 0; }
+  input.mksw.mksw:focus-visible { outline:2px solid #0F766E; outline-offset:2px; } html.dark input.mksw.mksw:focus-visible { outline-color:#5EEAD4; }
+  input.mksw.mksw:disabled { opacity:.45; cursor:not-allowed; }
+  .vf-chk input.mksw.mksw { margin-top:0; } .vf-chk { align-items:center; }
+  .ov .tr { width:44px; height:24px; border-radius:12px; background:#CBD5E1; }
+  .ov .tr::after { top:2px; left:2px; width:20px; height:20px; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.30), 0 0 0 .5px rgba(15,23,42,.06); transition:transform .2s cubic-bezier(.2,.8,.2,1); }
+  .ov input:checked + .tr { background:#2DD4BF; } .ov input:focus-visible + .tr { outline:2px solid #0F766E; } html.dark .ov input:focus-visible + .tr { outline-color:#5EEAD4; }
+  @media (prefers-reduced-motion:reduce) { input.mksw.mksw, .ov .tr, .ov .tr::after { transition:none; } }
 </style>
 </head>
 <body>
@@ -552,8 +564,8 @@
       <p class="hint" style="margin-top:0">Guests copy this from your public page and send it back filled in. Use one line per detail. A <b>Resort:</b> line is filled in with the resort the guest has open.</p>
       <textarea id="pTpl" class="tpl" maxlength="1000" spellcheck="false"></textarea>
       <div class="tpl-tools"><span id="pTplN">0 / 1000</span><button class="lnk" type="button" id="pTplReset">Reset to default</button></div>
-      <label class="sw"><input type="checkbox" id="pDpOn" checked> Show the down-payment bar on my public page</label>
-      <label class="sw"><input type="checkbox" id="pOn" checked> Show my page to the public</label>
+      <label class="sw"><input type="checkbox" id="pDpOn" class="mksw" role="switch" checked> Show the down-payment bar on my public page</label>
+      <label class="sw"><input type="checkbox" id="pOn" class="mksw" role="switch" checked> Show my page to the public</label>
       <div style="margin-top:14px"><button class="btn pri" type="button" id="pSave">Save profile</button></div>
       <div class="msg" id="pMsg" role="status" aria-live="polite"></div>
     </section>
@@ -562,7 +574,7 @@
       <h2 id="hCard">Public Link Preview Card <small class="opt">optional</small></h2>
       <p class="hint" style="margin-top:0">The picture people see when your link is shared on Messenger, Facebook, Viber or WhatsApp. Upload a banner (best at 1200 &times; 630). Your profile photo can be shown in a circle in the middle. Without a banner, your profile photo is used.</p>
       <div class="lp" id="cardLp"><div class="lp-img" id="cardImg"></div><div class="lp-t"><small>RDBOOKINGMS.COM</small><b id="cardTitle"></b><span id="cardDesc"></span></div></div>
-      <label class="ov" id="cardOvW" hidden><input type="checkbox" id="cardOv" checked><span class="tr" aria-hidden="true"></span><span class="tx"><b>Overlay Profile Picture in Center</b><span>Your profile photo in a circle on the banner. Drag it to move it.</span></span><span class="ovspin" aria-hidden="true"></span></label>
+      <label class="ov" id="cardOvW" hidden><input type="checkbox" id="cardOv" role="switch" checked><span class="tr" aria-hidden="true"></span><span class="tx"><b>Overlay Profile Picture in Center</b><span>Your profile photo in a circle on the banner. Drag it to move it.</span></span><span class="ovspin" aria-hidden="true"></span></label>
       <p class="ovst" id="cardOvSt" role="status" aria-live="polite" hidden></p>
       <div class="ovctr" id="cardCtrW" hidden><button class="btn sm" type="button" id="cardCtr">Center the photo</button><span>Drag the round photo on the card, or select it and use the arrow keys.</span></div>
       <p class="hint" id="cardOvNo" hidden>Add a profile photo above to show it in the middle of your card.</p>
@@ -754,7 +766,7 @@
   <input type="file" id="vfIdIn" accept="image/*" hidden><input type="file" id="vfIdCamIn" accept="image/*" capture="environment" hidden><input type="file" id="vfSfIn" accept="image/*" capture="user" hidden><input type="file" id="vfSfGalIn" accept="image/*" hidden>
   <p class="hint" style="margin:0 0 8px">Take a Picture opens the camera on phones (the front camera for the selfie). On a computer both open your files.</p>
   <div class="vf-note"><span aria-hidden="true">&#9203;</span><span>Your verification request will be reviewed and a response will be provided within 7 days.</span></div>
-  <label class="vf-chk"><input type="checkbox" id="vfOk"><span>The ID is mine and valid, and I accept the <a href="/terms.html#marketers" target="_blank" rel="noopener">Resort Marketer terms</a>. My ID is kept privately and deleted 30 days after the decision.</span></label>
+  <label class="vf-chk"><input type="checkbox" id="vfOk" class="mksw" role="switch"><span>The ID is mine and valid, and I accept the <a href="/terms.html#marketers" target="_blank" rel="noopener">Resort Marketer terms</a>. My ID is kept privately and deleted 30 days after the decision.</span></label>
   <div class="msg" id="vfMsg" role="status" aria-live="polite"></div>
   <div class="vf-acts"><button class="btn" type="button" id="vfNo">Cancel</button><button class="btn pri" type="button" id="vfGo" disabled>Submit for review</button></div>
 </div></div>
@@ -797,5 +809,16 @@
 
 <script src="/marketer/i18n.js?v=11a969a548"></script>
 <script src="/marketer/portal.js?v=f7f74d3485"></script>
+<script>
+/* 2026-12-12 (switches): aria-checked follows each switch, also when the page sets .checked itself. */
+(function () {
+  var d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'checked');
+  Array.prototype.forEach.call(document.querySelectorAll('input[role="switch"]'), function (el) {
+    function sync() { el.setAttribute('aria-checked', d.get.call(el) ? 'true' : 'false'); }
+    try { Object.defineProperty(el, 'checked', { configurable: true, get: function () { return d.get.call(el); }, set: function (v) { d.set.call(el, v); sync(); } }); } catch (e) {}
+    el.addEventListener('change', sync); sync();
+  });
+})();
+</script>
 </body>
 </html>

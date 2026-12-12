@@ -499,6 +499,22 @@
     .tblx > table td:last-child:not(.num), .tblx > table th:last-child:not(.num) { position:sticky; right:0; background:var(--card); box-shadow:-8px 0 8px -8px rgba(15,23,42,.2); }
     .tblx > table th:last-child:not(.num) { background:var(--head); }
   }
+  /* ===== Admin 18 (2026-12-12): one switch design (owner's screenshots): on #2DD4BF, off #CBD5E1, white knob with a soft shadow, same in dark mode ===== */
+  input.swi.swi.swi { background-color:#CBD5E1; background-image:radial-gradient(circle at 12px 12px, #fff 0, #fff 9.3px, rgba(255,255,255,0) 10.1px), radial-gradient(circle at 12px 13px, rgba(15,23,42,.30) 0, rgba(15,23,42,.30) 8.6px, rgba(15,23,42,0) 11.6px); background-size:24px 24px, 24px 24px; background-repeat:no-repeat; background-position:0 0, 0 0; box-shadow:none; }
+  input.swi.swi.swi:checked { background-color:#2DD4BF; background-position:20px 0, 20px 0; }
+  input.swi.swi.swi:disabled { background-color:#CBD5E1; }
+  html.dark input.swi.swi.swi { background-color:#CBD5E1; background-image:radial-gradient(circle at 12px 12px, #fff 0, #fff 9.3px, rgba(255,255,255,0) 10.1px), radial-gradient(circle at 12px 13px, rgba(15,23,42,.30) 0, rgba(15,23,42,.30) 8.6px, rgba(15,23,42,0) 11.6px); background-size:24px 24px, 24px 24px; background-repeat:no-repeat; background-position:0 0, 0 0; box-shadow:none; }
+  html.dark input.swi.swi.swi:checked { background-color:#2DD4BF; background-position:20px 0, 20px 0; }
+  .sw.sw { width:44px; height:24px; } .sw.sw span { background:#CBD5E1; border-radius:12px; transition:background .18s; }
+  .sw.sw span:after { width:20px; height:20px; left:2px; top:2px; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.30), 0 0 0 .5px rgba(15,23,42,.06); transition:transform .2s cubic-bezier(.2,.8,.2,1); }
+  .sw.sw input:checked + span { background:#2DD4BF; } .sw.sw input:checked + span:after { transform:translateX(20px); }
+  .tsw.tsw { width:44px; height:24px; } .tsw.tsw i { background:#CBD5E1; border-radius:12px; transition:background .18s; }
+  .tsw.tsw i::after { width:20px; height:20px; left:2px; top:2px; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.30), 0 0 0 .5px rgba(15,23,42,.06); transition:left .2s cubic-bezier(.2,.8,.2,1); }
+  .tsw.tsw input:checked + i { background:#2DD4BF; } .tsw.tsw input:checked + i::after { left:22px; }
+  html.dark .sw.sw span, html.dark .tsw.tsw i { background:#CBD5E1; } html.dark .sw.sw input:checked + span, html.dark .tsw.tsw input:checked + i { background:#2DD4BF; }
+  html.dark .sw.sw span:after, html.dark .tsw.tsw i::after { background:#fff; }
+  html.dark input.swi.swi.swi:focus-visible, html.dark .sw.sw input:focus-visible + span, html.dark .tsw.tsw input:focus-visible + i { outline-color:#5EEAD4; }
+  @media (prefers-reduced-motion:reduce) { input.swi.swi.swi, .sw.sw span, .sw.sw span:after, .tsw.tsw i, .tsw.tsw i::after { transition:none; } }
 </style>
 </head>
 <body>

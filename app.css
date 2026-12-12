@@ -1179,9 +1179,11 @@
   .bio-sheet .ba-hint { font-size:12.5px; color:#475569; margin:10px 0 0; }
   .bio-sw { display:flex; align-items:center; gap:12px; cursor:pointer; margin:10px 0 4px; font-weight:700; }
   .bio-sw input { position:absolute; opacity:0; width:1px; height:1px; }
-  .bio-sw .bio-tr { width:46px; height:26px; border-radius:13px; background:#CBD5E1; position:relative; flex:none; transition:background .15s; }
-  .bio-sw .bio-tr::after { content:''; position:absolute; left:3px; top:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .15s; }
-  .bio-sw input:checked + .bio-tr { background:#0F766E; }
+  .bio-sw .bio-tr { width:44px; height:24px; border-radius:12px; background:#CBD5E1; position:relative; flex:none; transition:background .18s; }
+  .bio-sw .bio-tr::after { content:''; position:absolute; left:2px; top:2px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.30), 0 0 0 .5px rgba(15,23,42,.06); transition:transform .2s cubic-bezier(.2,.8,.2,1); }
+  .bio-sw input:checked + .bio-tr { background:#2DD4BF; }
+  html.dark body .bio-sw.bio-sw .bio-tr { background:#CBD5E1 !important; } html.dark body .bio-sw.bio-sw input:checked + .bio-tr { background:#2DD4BF !important; }
+  html.dark body .bio-sw.bio-sw .bio-tr::after { background:#fff !important; box-shadow:0 1px 3px rgba(15,23,42,.30), 0 0 0 .5px rgba(15,23,42,.06) !important; }      /* update 83 */
   .bio-sw input:checked + .bio-tr::after { transform:translateX(20px); }
   .bio-sw input:focus-visible + .bio-tr { outline:2px solid #0F766E; outline-offset:2px; }
   .bio-sw[hidden] { display:none; }
@@ -1483,10 +1485,10 @@
   html body input.rdsw.rdsw[type=checkbox] { -webkit-appearance:none !important; appearance:none !important; box-sizing:border-box !important;
     width:44px !important; min-width:44px !important; max-width:44px !important; height:24px !important; min-height:24px !important; max-height:24px !important;
     padding:0 !important; margin:0 6px 0 0 !important; border:0 !important; border-radius:12px !important; flex:none !important; vertical-align:middle; cursor:pointer;
-    background-color:#CBD5E1 !important; background-image:radial-gradient(circle at center, #fff 0, #fff 8.5px, rgba(255,255,255,0) 9.5px) !important;
-    background-size:24px 24px !important; background-repeat:no-repeat !important; background-position:0 0 !important;
-    box-shadow:inset 0 0 0 1px rgba(15,23,42,.08) !important; transition:background-color .18s ease, background-position .2s cubic-bezier(.2,.8,.2,1) !important; accent-color:auto; }
-  html body input.rdsw.rdsw[type=checkbox]:checked { background-color:#0F766E !important; background-position:20px 0 !important; }
+    background-color:#CBD5E1 !important; background-image:radial-gradient(circle at 12px 12px, #fff 0, #fff 9.3px, rgba(255,255,255,0) 10.1px), radial-gradient(circle at 12px 13px, rgba(15,23,42,.30) 0, rgba(15,23,42,.30) 8.6px, rgba(15,23,42,0) 11.6px) !important;      /* update 83: the owner's switch design (knob with a soft shadow) */
+    background-size:24px 24px, 24px 24px !important; background-repeat:no-repeat !important; background-position:0 0, 0 0 !important;
+    box-shadow:none !important; transition:background-color .18s ease, background-position .2s cubic-bezier(.2,.8,.2,1) !important; accent-color:auto; }
+  html body input.rdsw.rdsw[type=checkbox]:checked { background-color:#2DD4BF !important; background-position:20px 0, 20px 0 !important; }
   html body input.rdsw.rdsw[type=checkbox]:focus-visible { outline:2px solid #0F766E !important; outline-offset:2px !important; }
   html body input.rdsw.rdsw[type=checkbox]:disabled { opacity:.45 !important; cursor:not-allowed !important; }
   html body label:has(> input.rdsw) { cursor:pointer; }
@@ -1495,8 +1497,8 @@
   html body .pub-ct label:has(> input.rdsw), html body .field-options label:has(> input.rdsw), html body .custom-field-setting label:has(> input.rdsw) { display:inline-flex; align-items:center; min-height:44px; }
   html body .field-options label input.rdsw.rdsw { margin-top:0 !important; }
   @media (prefers-reduced-motion:reduce) { html body input.rdsw.rdsw[type=checkbox] { transition:none !important; } }
-  html.dark body input.rdsw.rdsw.rdsw.rdsw[type=checkbox] { background-color:#475569 !important; background-image:radial-gradient(circle at center, #fff 0, #fff 8.5px, rgba(255,255,255,0) 9.5px) !important; box-shadow:none !important; }
-  html.dark body input.rdsw.rdsw.rdsw.rdsw[type=checkbox]:checked { background-color:#14B8A6 !important; }
+  html.dark body input.rdsw.rdsw.rdsw.rdsw[type=checkbox] { background-color:#CBD5E1 !important; background-image:radial-gradient(circle at 12px 12px, #fff 0, #fff 9.3px, rgba(255,255,255,0) 10.1px), radial-gradient(circle at 12px 13px, rgba(15,23,42,.30) 0, rgba(15,23,42,.30) 8.6px, rgba(15,23,42,0) 11.6px) !important; box-shadow:none !important; }
+  html.dark body input.rdsw.rdsw.rdsw.rdsw[type=checkbox]:checked { background-color:#2DD4BF !important; }
   html.dark body input.rdsw.rdsw.rdsw.rdsw[type=checkbox]:focus-visible { outline-color:#5EEAD4 !important; }
   /* ===== 2026-12-12 sweep: multi-select filter chips (MSF) ===== */
   select.msf-src { display:none !important; }
