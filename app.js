@@ -2262,6 +2262,9 @@
     });
     bks.forEach(function(b){
       var D = b.checkIn.slice(0, 10), N = addDays(D, 1), range = fmtC(b.s) + ' – ' + fmtC(b.e);
+      // update 85: a Day Tour / Overnight / 22-hour booking that runs longer than its usual slot (for example 70 hours from 12 AM) is shaded by its real dates and times, in its own colour
+      var lastD = (function(){ var t = new Date(b.e.getTime() - 60000); return dstr(t.getFullYear(), t.getMonth(), t.getDate()); })();
+      if (b.type !== 'custom' && (lastD > (b.type === 'day' ? D : N) || b.e - b.s > (b.type === 'day' ? 14 : 26) * 3600000)) { customSlots_(b, D, resort, times, put, lab, dstr(y, m, days)); return; }
       if (b.type === 'day') { put(D, 'U', b); lab(D, 'U', b, fmtC(b.s) + '–' + fmtC(b.e)); }
       else if (b.type === 'overnight') { put(D, 'L', b); lab(D, 'L', b, range, nextDay_(b)); }
       else if (b.type === 'morning22') { put(D, 'U', b); put(D, 'L', b); lab(D, 'C', b, range, nextDay_(b)); }
