@@ -893,6 +893,7 @@
   function bootOpts_() {
     var o = imgOpts_(), d = new Date(), y = calY || d.getFullYear(), m = calY ? calM : d.getMonth(), r = calRange_(y, m), res = '';
     try { res = $('calResort').value || localStorage.getItem('rd_cal_res') || ''; } catch (e) {}
+    if (MV.wasOn()) res = '*';      // update 86: Multi View (the server answers one resort when it is off)
     o.cal = { resort: res, from: r.from, to: r.to };
     return o;
   }
@@ -958,6 +959,8 @@
     fillResortSelects(); buildAgentOptions(); applyBusinessText(); buildModeOptions(); buildTypeOptions();
     if ($('resort').value) { applyResortUI(); mountReceipt($('receipt'), $('resort').value); }
     CFG_READY = true;
+    MV.remember(MV.live());      // update 86: the sign-in asks for every resort's month next time
+    if (calModel && calY && !!calModel.multi !== MV.live()) { try { loadCalendar(); } catch (eMv) {} }
     calPubSync_();      // update 66
     renderUpcomingSummary(); renderBanner(); renderClientReferral(LIC && LIC.referral);
     loadPendingImages_(cfg);
@@ -2109,7 +2112,7 @@
     if (!$('calResort').value) $('calResort').value = $('resort').value || $('calResort').options[0].value;
     fillKey();
     var rg = calRange_(calY, calM);      // update 63: the month that came with the sign-in is shown without another call
-    if (pre && pre.c && Date.now() - pre.at < 60000 && pre.c.resort === $('calResort').value && pre.c.from === rg.from && pre.c.to === rg.to && Array.isArray(pre.c.list)) loadCalendar(pre.c.list);
+    if (pre && pre.c && Date.now() - pre.at < 60000 && pre.c.resort === (MV.live() ? '*' : $('calResort').value) && pre.c.from === rg.from && pre.c.to === rg.to && Array.isArray(pre.c.list)) loadCalendar(pre.c.list);
     else loadCalendar();
   }
   function openCalendar() {
@@ -2122,23 +2125,26 @@
     $('calBg').style.display = 'flex';
     loadCalendar();
   }
-  function calLogoSrc() { var r = RESORTS[$('calResort').value]; return r ? logoSrcOf(r) : ''; }
+  function calLogoSrc() { if (MV.live()) return CFG.businessLogo || ''; var r = RESORTS[$('calResort').value]; return r ? logoSrcOf(r) : ''; }      // update 86: Multi View = the business logo
   var calList_ = null;      // update 63: the month's bookings as shown (patched at once after a save)
   function loadCalendar(pre) {
     var req = ++calReq;
     var lg = calLogoSrc(), li = $('calLogo');
     if (lg) { li.src = lg; li.style.display = ''; } else { li.removeAttribute('src'); li.style.display = 'none'; }
     $('calTitle').textContent = MONTHS[calM] + ' ' + calY;
+    var multi = MV.live();      // update 86: Calendar Multi View
+    if ($('calGrid').classList.contains('mv-grid') !== multi) { $('calGrid').innerHTML = ''; $('calGrid').classList.toggle('mv-grid', multi); if (!multi) fillKey(); }
+    $('calResort').hidden = multi; $('calMvChips').hidden = !multi; $('calLeg').classList.toggle('mvon', multi);
     $('calMsg').textContent = ''; $('calGrid').classList.add('loading');     // update 59: shown by the loader
-    if (!$('calGrid').children.length && !UiTheme.classic()) $('calGrid').innerHTML = new Array(36).join('<div class="cal-cell" aria-hidden="true"></div>');   // placeholder days while the first month loads
+    if (!multi && !$('calGrid').children.length && !UiTheme.classic()) $('calGrid').innerHTML = new Array(36).join('<div class="cal-cell" aria-hidden="true"></div>');   // placeholder days while the first month loads
     var first = calY + '-' + pad2(calM + 1) + '-01';
     var last = calY + '-' + pad2(calM + 1) + '-' + pad2(new Date(calY, calM + 1, 0).getDate());
-    try { localStorage.setItem('rd_cal_res', $('calResort').value); } catch (e) {}
+    if (!multi) try { localStorage.setItem('rd_cal_res', $('calResort').value); } catch (e) {}
     if (Array.isArray(pre)) { $('calGrid').classList.remove('loading'); calList_ = pre; renderCalendar(pre); return; }
     RUN
       .withSuccessHandler(function(list){ if (req === calReq) { $('calMsg').textContent = ''; $('calGrid').classList.remove('loading'); calList_ = list || []; renderCalendar(calList_); } })
       .withFailureHandler(function(e){ $('calGrid').classList.remove('loading'); if (authFail(e)) return; $('calMsg').textContent = 'Could not load the calendar: ' + e.message; })
-      .getCalendarBookings(TOKEN, $('calResort').value, addDays(first, -2) + ' 00:00', addDays(last, 2) + ' 23:59');
+      .getCalendarBookings(TOKEN, multi ? '*' : $('calResort').value, addDays(first, -2) + ' 00:00', addDays(last, 2) + ' 23:59');
   }
   // The two halves of a date box: 'U' = Day slot (the resort's Day Tour times), 'L' = Overnight slot
   function slotWin(ds, half, resort, times) {
@@ -2293,6 +2299,12 @@
   }
   function renderCalendar(list) {
     calPubSync_();      // update 66
+    if (MV.live()) {      // update 86: every resort in one calendar
+      calModel = mvCalModel_(list);
+      $('calGrid').classList.add('mv-grid'); $('calGrid').innerHTML = MV.html(calModel);
+      $('calMvChips').innerHTML = MV.chipsHtml(calModel); $('calKey').innerHTML = MV.keyHtml(calModel);
+      return;
+    }
     calModel = buildCalModel(list);
     $('calGrid').innerHTML = calendarHtml(calModel);
   }
@@ -2341,7 +2353,9 @@
   }
   function downloadCalendarImage() {
     if (!calModel) { $('calMsg').textContent = 'The calendar is still loading.'; return; }
-    var model = calModel; withLogo(calLogoSrc(), function(logo){drawCalendarImage(logo,model);});
+    var model = calModel;
+    if (model.multi) { withLogo(calLogoSrc(), function(logo){ MV.image(model, logo, 'calMsg'); }); return; }      // update 86
+    withLogo(calLogoSrc(), function(logo){drawCalendarImage(logo,model);});
   }
   function drawCalendarImage(logoImg, model) {
     if (model && model.shades) applyShades(model.shades);
@@ -2455,6 +2469,305 @@
     canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, calFile); })
       .catch(function(e){ $('calMsg').textContent = 'Could not save the calendar picture: ' + e.message; });
   }
+
+  /* ---------- CALENDAR MULTI VIEW (update 86) ----------
+   * Admin Settings > Business > Calendar (account-wide; the server sends CFG.calView = {on, live, rs: {resort: {c, s}}}).
+   * When live (on, two or more active resorts), the Booking Calendar, the PIN-page calendar and Download Image show every
+   * resort in one month: a stay is one bar across its dates in its resort's colour (3 rows a week, then "+N more").
+   * The resort chips hide or show a resort on this device (localStorage rd_mv_hide). Single View is unchanged.
+   * rd_mv_on remembers the last answer so the sign-in can ask for every resort's month at once. */
+  var MV = (function(){
+    var PAL = ['#795548','#E91E63','#7CB342','#0F766E','#1E3A8A','#F59E0B','#7C3AED','#DC2626','#0EA5E9','#475569'];
+    var PAL_N = ['Brown','Pink','Green','Teal','Navy','Amber','Purple','Red','Sky blue','Slate'];
+    var HOL_C = '#0d9488', LANES = 3, DARK = '#0f172a';
+    function ea(s) { return esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    function hide_() { try { var a = JSON.parse(localStorage.getItem('rd_mv_hide') || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; } catch (e) { return []; } }
+    function toggle(name) {
+      var a = hide_(), i = a.indexOf(name);
+      if (i > -1) a.splice(i, 1); else a.push(name);
+      try { localStorage.setItem('rd_mv_hide', JSON.stringify(a.slice(-60))); } catch (e) {}
+    }
+    function live() { var v = CFG && CFG.calView; return !!(v && v.live); }
+    function remember(on) { try { if (on) localStorage.setItem('rd_mv_on', '1'); else localStorage.removeItem('rd_mv_on'); } catch (e) {} }
+    function wasOn() { try { return localStorage.getItem('rd_mv_on') === '1'; } catch (e) { return false; } }
+    function order() {      // active resorts first (the PIN page lists the active ones in the same order), then the others
+      var rs = (CFG && CFG.resorts) || [], a = rs.filter(function(r){ return r.active; }).map(function(r){ return r.name; });
+      rs.forEach(function(r){ if (a.indexOf(r.name) < 0) a.push(r.name); });
+      return a;
+    }
+    function initials(n) {
+      var w = String(n || '').replace(/['’]/g, '').split(/[^A-Za-z0-9À-ɏ]+/).filter(Boolean);
+      if (!w.length) return '?';
+      return (w.length > 1 ? w.slice(0, 3).map(function(x){ return x.charAt(0); }).join('') : w[0].slice(0, 2)).toUpperCase();
+    }
+    function lum_(hex) {
+      var v = [1, 3, 5].map(function(i){ var x = parseInt(hex.substr(i, 2), 16) / 255; return x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); });
+      return .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
+    }
+    function ink(hex) { var L = lum_(hex), D = lum_(DARK); return 1.05 / (L + .05) >= (L + .05) / (D + .05) ? '#ffffff' : DARK; }
+    function info(name, rs, ord) {      // {c: colour, s: short name, t: readable text colour on it}
+      var o = (rs || {})[name] || {}, list = ord || order(), i = list.indexOf(name);
+      var c = /^#[0-9a-f]{6}$/i.test(o.c || '') ? o.c : PAL[(i < 0 ? list.length : i) % PAL.length];
+      return { c: c, s: o.s || initials(name), t: ink(c) };
+    }
+    function tm(d) { return fmtC(d) + 'm'; }
+    function dayNo_(ds, y, m) { var p = ds.split('-').map(Number); return Math.round((new Date(p[0], p[1] - 1, p[2]) - new Date(y, m, 1)) / 86400000) + 1; }
+    function typeTxt_(x) { try { return bookingTypeName({ bookType: x.type, checkIn: x.checkIn, checkOut: x.checkOut }, x.resort) || TYPE_LABELS[x.type] || ''; } catch (e) { return TYPE_LABELS[x.type] || ''; } }
+    /* ctx: {y, m, hol, rs, order, resorts (names given a chip), pin} */
+    function model(list, ctx) {
+      var y = ctx.y, m = ctx.m, days = new Date(y, m + 1, 0).getDate(), ord = (ctx.order || order()).slice();
+      var all = (list || []).filter(function(b){ return b && b.resort && b.checkIn && b.checkOut; }).map(function(b){
+        var s = pdate(b.checkIn), e = pdate(b.checkOut), t = new Date(e.getTime() - 60000);
+        var first = b.checkIn.slice(0, 10), last = dstr(t.getFullYear(), t.getMonth(), t.getDate()); if (last < first) last = first;
+        return { id: b.id, resort: b.resort, type: TYPE_COLORS[b.bookType] ? b.bookType : 'custom', checkIn: b.checkIn, checkOut: b.checkOut, s: s, e: e, first: first, last: last, a: dayNo_(first, y, m), z: dayNo_(last, y, m) };
+      }).filter(function(x){ return x.z >= 1 && x.a <= days; });
+      all.forEach(function(x){ if (ord.indexOf(x.resort) < 0) ord.push(x.resort); });
+      all.sort(function(p, q){ return (p.s - q.s) || ((q.z - q.a) - (p.z - p.a)) || (ord.indexOf(p.resort) - ord.indexOf(q.resort)) || ((p.id || 0) - (q.id || 0)); });
+      var chips = (ctx.resorts || ord).slice(); all.forEach(function(x){ if (chips.indexOf(x.resort) < 0) chips.push(x.resort); });
+      var R = {}; ord.forEach(function(n){ R[n] = info(n, ctx.rs, ord); });
+      var off = {}; hide_().forEach(function(n){ off[n] = 1; });
+      var vis = all.filter(function(x){ return !off[x.resort]; }), holM = ctx.hol || {}, cells = [];
+      for (var d = 1; d <= days; d++) {
+        var ds = dstr(y, m, d);
+        cells.push({ d: d, ds: ds, hol: holM[ds] || null, list: vis.filter(function(x){ return x.a <= d && x.z >= d; }) });
+      }
+      return { multi: true, y: y, m: m, days: days, firstDow: new Date(y, m, 1).getDay(), items: vis, all: all, cells: cells, R: R, ord: ord, chips: chips, off: off, pin: !!ctx.pin, resort: 'All resorts' };
+    }
+    function barTxt(x) {
+      var span = x.first !== x.last;
+      return (span ? Number(x.first.slice(8)) + '–' + Number(x.last.slice(8)) + ' ' : '') + tm(x.s) + '–' + tm(x.e);
+    }
+    function week_(M, w) {      // the date boxes and bars of one week: {d0, ev (placed), hid [7]}
+      var d0 = w * 7 - M.firstDow + 1, ev = [];
+      for (var k = 0; k < 7; k++) { var d = d0 + k, c = d >= 1 && d <= M.days ? M.cells[d - 1] : null; if (c && c.hol) ev.push({ a: k, z: k, hol: c.hol.map(function(h){ return h.n; }).join(', ') }); }
+      M.items.forEach(function(x){ var a = Math.max(x.a, 1, d0), z = Math.min(x.z, M.days, d0 + 6); if (z >= a) ev.push({ a: a - d0, z: z - d0, x: x }); });
+      var lanes = [], hid = [0, 0, 0, 0, 0, 0, 0], out = [];
+      ev.forEach(function(e){
+        var ln = 0; while ((lanes[ln] || []).some(function(o){ return !(e.z < o.a || e.a > o.z); })) ln++;
+        if (ln >= LANES) { for (var k2 = e.a; k2 <= e.z; k2++) hid[k2]++; return; }
+        (lanes[ln] = lanes[ln] || []).push(e); e.ln = ln; out.push(e);
+      });
+      return { d0: d0, ev: out, hid: hid };
+    }
+    function html(M) {
+      var now = new Date(), h = '<div class="mv-dow" aria-hidden="true">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(w){ return '<span>' + w + '</span>'; }).join('') + '</div>';
+      var wk = Math.ceil((M.firstDow + M.days) / 7);
+      for (var w = 0; w < wk; w++) {
+        var W = week_(M, w), d0 = W.d0, row = '';
+        for (var k = 0; k < 7; k++) {
+          var d = d0 + k, inM = d >= 1 && d <= M.days, c = inM ? M.cells[d - 1] : null, dn = new Date(M.y, M.m, d).getDate();
+          var today = inM && now.getFullYear() === M.y && now.getMonth() === M.m && now.getDate() === d;
+          var holTxt = c && c.hol ? c.hol.map(function(x){ return x.n; }).join(', ') : '';
+          var lbl = inM ? MONTHS[M.m] + ' ' + d + ', ' + M.y + ': ' + (c.list.length ? c.list.length + ' booking' + (c.list.length > 1 ? 's' : '') + ' (' + c.list.map(function(x){ return x.resort; }).filter(function(n, i, a){ return a.indexOf(n) === i; }).join(', ') + ')' : 'open all day') + (holTxt ? '. Holiday: ' + holTxt : '') + '. Tap for details.' : '';
+          row += '<div class="mv-dn' + (inM ? ' mv-hit' : ' out') + (today ? ' today' : '') + (holTxt ? ' hol' : '') + (inM && OFF.confDay(c.ds, '') ? ' offc' : '') + '" style="grid-column:' + (k + 1) + '"' +
+                 (inM ? ' role="button" tabindex="0" data-ds="' + c.ds + '" aria-label="' + ea(lbl) + '"' : ' aria-hidden="true"') + '><span>' + dn + '</span></div>';
+        }
+        W.ev.forEach(function(e){
+          var ds = dstr(M.y, M.m, d0 + e.a), body, style, tip;
+          if (e.hol) { body = esc(e.hol); style = 'background:' + HOL_C + ';color:#fff'; tip = 'Holiday: ' + e.hol; }
+          else {
+            var r = M.R[e.x.resort] || info(e.x.resort, null, M.ord), t = barTxt(e.x);
+            body = '<span class="mv-l">' + esc(e.x.resort) + ' · </span><span class="mv-s">' + esc(r.s) + ' </span>' + esc(t);
+            style = 'background:' + r.c + ';color:' + r.t; tip = e.x.resort + ': ' + t + (e.x.type ? ' (' + typeTxt_(e.x) + ')' : '');
+          }
+          row += '<div class="mv-bar' + (e.hol ? ' mv-hl' : '') + '" data-ds="' + ds + '" style="grid-row:' + (e.ln + 2) + ';grid-column:' + (e.a + 1) + '/' + (e.z + 2) + ';' + style + '" title="' + ea(tip) + '" aria-hidden="true">' + body + '</div>';
+        });
+        W.hid.forEach(function(n, k3){ if (n) row += '<div class="mv-more" data-ds="' + dstr(M.y, M.m, d0 + k3) + '" style="grid-row:' + (LANES + 2) + ';grid-column:' + (k3 + 1) + '" aria-hidden="true">+' + n + ' more</div>'; });
+        h += '<div class="mv-wk">' + row + '</div>';
+      }
+      return h;
+    }
+    function chipsHtml(M) {
+      return M.chips.map(function(n, i){
+        var r = M.R[n] || info(n, null, M.ord);
+        return '<button type="button" class="mv-chip" data-mvi="' + i + '" aria-pressed="' + !M.off[n] + '" title="' + ea((M.off[n] ? 'Show ' : 'Hide ') + n + ' on this device') + '"><i style="background:' + r.c + '"></i>' + esc(n) + '</button>';
+      }).join('');
+    }
+    function keyHtml(M) {
+      return '<div class="mv-key">' + M.chips.filter(function(n){ return !M.off[n]; }).map(function(n){ var r = M.R[n] || info(n, null, M.ord); return '<span><i style="background:' + r.c + '"></i>' + esc(n) + '</span>'; }).join('') +
+             '<span><i style="background:' + HOL_C + ';border-radius:3px"></i>Holiday</span></div>';
+    }
+    function chipName(M, el) { var i = Number(el.getAttribute('data-mvi')); return M && M.chips[i]; }
+    function timeRows_(x, ds) {
+      var seg = dayHours_(x, ds) || [0, 0];
+      return '<dt>Check-in</dt><dd>' + esc(fullDT_(x.checkIn)) + '</dd><dt>Check-out</dt><dd>' + esc(fullDT_(x.checkOut)) + '</dd>' +
+             '<dt>On this date</dt><dd>' + esc(hrTxt_(seg[0]) + ' – ' + (seg[1] >= 24 ? '11:59 PM' : hrTxt_(seg[1]))) + '</dd>';
+    }
+    function card_(r, ds, col) {      // a signed-in booking (getDayDetails row), the same details as Single View
+      var t = TYPE_COLORS[r.bookType] ? r.bookType : 'custom', x = { checkIn: r.checkIn, checkOut: r.checkOut, s: pdate(r.checkIn), e: pdate(r.checkOut) };
+      var paid = r.settled ? '<span class="dd-badge ok">Fully paid</span>' : '<span class="dd-badge due">Balance due ' + esc(peso(r.balance)) + '</span>';
+      var rows = timeRows_(x, ds) +
+        (r.pax ? '<dt>Guests (pax)</dt><dd>' + esc(r.pax) + '</dd>' : '') +
+        (r.contact ? '<dt>Contact #</dt><dd>' + esc(r.contact) + '</dd>' : '') +
+        '<dt>Booking fee</dt><dd>' + esc(peso(r.bookingFee)) + (r.additionalFees ? ' + ' + esc(peso(r.additionalFees)) + ' fees' : '') + (r.extraCharges ? ' + ' + esc(peso(r.extraCharges)) + ' extra' : '') + '</dd>' +
+        '<dt>Down payment</dt><dd>' + esc(peso(r.downPayment)) + (r.mode ? ' · ' + esc(r.mode) : '') + '</dd>' +
+        (r.paidLater ? '<dt>Paid later</dt><dd>' + esc(peso(r.paidLater)) + '</dd>' : '') +
+        '<dt>Payment</dt><dd>' + paid + '</dd>' +
+        (r.marketer ? '<dt>Referred by</dt><dd>' + esc(r.marketer) + '</dd>' : '');
+      return '<div class="dd-card" style="border-left-color:' + col + '"><h4>' + esc(r.name || 'Guest') + ' <small>Invoice ' + esc(r.invoiceNo) + '</small></h4>' +
+             typeChip_(t, r) + '<dl class="dd-grid">' + rows + '</dl>' + (r.notes ? '<div class="dd-notes">' + esc(r.notes) + '</div>' : '') + '</div>';
+    }
+    function openDay(M, ds, signedIn) {
+      var cell = null; M.cells.forEach(function(c){ if (c.ds === ds) cell = c; });
+      if (!cell) return;
+      var d = pdate(ds + ' 00:00'), list = cell.list, groups = [];
+      list.forEach(function(x){ var g = null; groups.forEach(function(q){ if (q.n === x.resort) g = q; }); if (!g) groups.push(g = { n: x.resort, l: [] }); g.l.push(x); });
+      groups.sort(function(a, b){ return M.ord.indexOf(a.n) - M.ord.indexOf(b.n); });
+      $('dayTitle').textContent = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+      $('daySub').textContent = (groups.length === 1 ? groups[0].n : 'All resorts') + ' · ' + (list.length ? list.length + ' booking' + (list.length > 1 ? 's' : '') + ' on this date' : 'No bookings on this date');
+      var dh = $('dayHol');
+      dh.innerHTML = (cell.hol || []).map(function(h){ return '<div><b>' + esc(h.n) + '</b><small>' + esc(HOL_TYPE_TXT[h.t] || HOL_TYPE_TXT.O) + '</small></div>'; }).join('');
+      dh.hidden = !(cell.hol && cell.hol.length);
+      $('dayBar').innerHTML = '<span class="noon"></span>' + list.map(function(x){
+        var h = dayHours_(x, ds) || [0, 0], r = M.R[x.resort] || info(x.resort, null, M.ord);
+        return '<i style="left:' + (h[0] / 24 * 100).toFixed(2) + '%;width:' + ((h[1] - h[0]) / 24 * 100).toFixed(2) + '%;background:' + r.c + '" title="' + ea(x.resort + ': ' + hrTxt_(h[0]) + ' - ' + hrTxt_(h[1])) + '"></i>';
+      }).join('');
+      $('dayBg').style.display = 'flex';
+      if (!list.length) { $('dayList').innerHTML = '<div class="dd-empty">This date is open all day' + (Object.keys(M.off).length ? ' (for the resorts shown)' : '') + '.</div>'; return; }
+      $('dayList').innerHTML = groups.map(function(g, gi){
+        var r = M.R[g.n] || info(g.n, null, M.ord);
+        return '<div class="mv-grp"><h5><i style="background:' + r.c + '"></i>' + esc(g.n) + ' · ' + g.l.length + ' booking' + (g.l.length > 1 ? 's' : '') + '</h5><div id="mvg' + gi + '">' +
+          (signedIn ? skelCards(1) : g.l.map(function(x){ return '<div class="dd-card" style="border-left-color:' + r.c + '">' + typeChip_(x.type, x) + '<dl class="dd-grid">' + timeRows_(x, ds) + '</dl></div>'; }).join('')) + '</div></div>';
+      }).join('') + (signedIn ? '' : '<div class="dd-empty" style="padding:8px 0;font-size:12.5px">Guest names and payment details are shown after you sign in with your PIN.</div>');
+      if (!signedIn) return;
+      var req = ++dayReq;
+      groups.forEach(function(g, gi){
+        RUN.withSuccessHandler(function(rows){
+            if (req !== dayReq) return;
+            var box = $('mvg' + gi); if (!box) return; rows = rows || [];
+            box.innerHTML = rows.length ? rows.map(function(r){ return card_(r, ds, (M.R[g.n] || info(g.n, null, M.ord)).c); }).join('') : '<div class="dd-empty">No active bookings were found for this date.</div>';
+          })
+          .withFailureHandler(function(e){ if (req !== dayReq) return; if (authFail(e)) return; var box = $('mvg' + gi); if (box) box.innerHTML = '<div class="dd-empty">Could not load the details: ' + esc(e.message) + '</div>'; })
+          .getDayDetails(TOKEN, g.n, ds);
+      });
+    }
+    function rr_(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r); g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h); g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r); g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath(); }
+    function fit_(g, t, w) { if (g.measureText(t).width <= w) return t; while (t.length > 1 && g.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
+    /* Download Image in Multi View: the month with every bar (full resort names), the resort colours as the legend. No guest details. */
+    function image(M, logo, msgId) {
+      var SC = 2, W = 1000, pad = 28, F = 'Inter, Arial, sans-serif', cw = (W - pad * 2) / 7, dnH = 26, lnH = 22, rowH = dnH + (LANES + 1) * lnH + 8;
+      var wk = Math.ceil((M.firstDow + M.days) / 7), headH = 96, dowH = 28;
+      var mg = document.createElement('canvas').getContext('2d'), keys = M.chips.filter(function(n){ return !M.off[n]; }), lines = [[]], lw = 0;
+      mg.font = '600 13px ' + F;
+      keys.concat(['\u0000hol']).forEach(function(n){
+        var w = 24 + mg.measureText(n === '\u0000hol' ? 'Holiday' : n).width + 18;
+        if (lw + w > W - pad * 2 && lines[lines.length - 1].length) { lines.push([]); lw = 0; }
+        lines[lines.length - 1].push(n); lw += w;
+      });
+      var legendH = 26 + lines.length * 24 + 30, H = headH + dowH + wk * rowH + legendH + pad;
+      var cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC;
+      var g = cv.getContext('2d'); g.scale(SC, SC);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+      var biz = M.biz || (CFG && CFG.settings && CFG.settings.businessName) || '';
+      g.fillStyle = '#0f2f35'; g.font = '800 26px ' + F; g.fillText(fit_(g, biz || 'Booking calendar', W - pad * 2 - 90), pad, 46);
+      g.fillStyle = '#0F766E'; g.font = '700 18px ' + F; g.fillText(MONTHS[M.m] + ' ' + M.y + ' · All resorts', pad, 76);
+      drawLogo(g, logo, W - pad, 16, 66);
+      var y0 = headH; g.font = '700 12.5px ' + F; g.fillStyle = '#64748b'; g.textAlign = 'center';
+      ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(function(w, i){ g.fillText(w, pad + cw * i + cw / 2, y0 + 18); });
+      g.textAlign = 'left'; y0 += dowH;
+      for (var w = 0; w < wk; w++) {
+        var Wk = week_(M, w), d0 = Wk.d0, top = y0 + w * rowH;
+        g.strokeStyle = '#E2E8F0'; g.lineWidth = 1; g.beginPath(); g.moveTo(pad, top + .5); g.lineTo(W - pad, top + .5); g.stroke();
+        for (var k = 0; k < 7; k++) {
+          var d = d0 + k, inM = d >= 1 && d <= M.days, x0 = pad + cw * k;
+          if (k) { g.beginPath(); g.moveTo(x0 + .5, top); g.lineTo(x0 + .5, top + rowH); g.stroke(); }
+          g.font = (inM ? '700 ' : '500 ') + '13px ' + F; g.fillStyle = inM ? '#0f172a' : '#94a3b8'; g.textAlign = 'center';
+          g.fillText(String(new Date(M.y, M.m, d).getDate()), x0 + cw / 2, top + 18); g.textAlign = 'left';
+          if (inM && M.cells[d - 1].hol) { g.strokeStyle = '#dc2626'; g.lineWidth = 2.5; g.strokeRect(x0 + 2, top + 2, cw - 4, rowH - 4); g.lineWidth = 1; g.strokeStyle = '#E2E8F0'; }
+        }
+        Wk.ev.forEach(function(e){
+          var bx = pad + cw * e.a + 3, bw = cw * (e.z - e.a + 1) - 6, by = top + dnH + e.ln * lnH, txt, bg, fg;
+          if (e.hol) { txt = e.hol; bg = HOL_C; fg = '#ffffff'; }
+          else { var r = M.R[e.x.resort] || info(e.x.resort, null, M.ord); txt = e.x.resort + ' · ' + barTxt(e.x); bg = r.c; fg = r.t; }
+          g.fillStyle = bg; rr_(g, bx, by, bw, lnH - 3, 5); g.fill();
+          g.fillStyle = fg; g.font = '600 11.5px ' + F; g.fillText(fit_(g, txt, bw - 10), bx + 5, by + 13.5);
+        });
+        Wk.hid.forEach(function(n, k3){ if (n) { g.fillStyle = '#475569'; g.font = '700 11.5px ' + F; g.fillText('+' + n + ' more', pad + cw * k3 + 6, top + dnH + LANES * lnH + 13); } });
+      }
+      var ly = y0 + wk * rowH + 22;
+      g.strokeStyle = '#E2E8F0'; g.beginPath(); g.moveTo(pad, ly - 12); g.lineTo(W - pad, ly - 12); g.stroke();
+      lines.forEach(function(L, li){
+        var x = pad, yy = ly + li * 24;
+        L.forEach(function(n){
+          var hol = n === '\u0000hol', r = hol ? { c: HOL_C } : (M.R[n] || info(n, null, M.ord)), t = hol ? 'Holiday (red border)' : n;
+          g.fillStyle = r.c; rr_(g, x, yy, 16, 16, hol ? 3 : 8); g.fill();
+          g.fillStyle = '#0f172a'; g.font = '600 13px ' + F; g.fillText(t, x + 22, yy + 13); x += 24 + g.measureText(t).width + 18;
+        });
+      });
+      g.fillStyle = '#5b6f75'; g.font = '500 12.5px ' + F;
+      g.fillText('Each bar is one booking in its resort’s colour, with its dates and times. No guest details are shown.', pad, ly + lines.length * 24 + 12);
+      var file = 'Calendar_All-resorts_' + M.y + '-' + pad2(M.m + 1) + '.png';
+      canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, file); })
+        .catch(function(e){ var el = $(msgId || 'calMsg'); if (el) el.textContent = 'Could not save the calendar picture: ' + e.message; });
+    }
+    return { PAL: PAL, PAL_N: PAL_N, live: live, remember: remember, wasOn: wasOn, order: order, info: info, initials: initials, toggle: toggle,
+             model: model, html: html, chipsHtml: chipsHtml, keyHtml: keyHtml, chipName: chipName, openDay: openDay, image: image, ea: ea };
+  })();
+  function mvCalModel_(list) { return MV.model(list, { y: calY, m: calM, hol: HOLS, rs: (CFG.calView || {}).rs, resorts: (CFG.resorts || []).filter(function(r){ return r.active; }).map(function(r){ return r.name; }) }); }
+  $('calMvChips').addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-mvi]'); if (!b || !calModel || !calModel.multi) return;
+    MV.toggle(MV.chipName(calModel, b)); renderCalendar(calList_ || []);
+  });
+  var PC_LAST = null;      // the PIN-page answer shown last (the chips draw it again)
+  $('pcMvChips').addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-mvi]'); if (!b || !pcModel || !pcModel.multi || !PC_LAST) return;
+    MV.toggle(MV.chipName(pcModel, b)); pcShow_(PC_LAST.r, PC_LAST.y, PC_LAST.m);
+  });
+
+  /* Admin Settings > Business > Calendar (update 86): the switch, a colour and a short name per resort; saved with saveCalView (Admin PIN). */
+  var CMV = null;
+  function cmvNames_() { return MV.order(); }
+  function cmvRender_() {
+    var p = $('cmvPanel'), v = CFG.calView, names = cmvNames_();
+    p.hidden = !v || names.length < 2;      // an older server, or one resort
+    if (p.hidden) return;
+    CMV = { rs: {} };
+    names.forEach(function(n){ var i = MV.info(n, v.rs, names), o = (v.rs || {})[n] || {}; CMV.rs[n] = { c: i.c, s: o.s || '' }; });
+    $('cmvOn').checked = v.on === true;
+    var act = (CFG.resorts || []).filter(function(r){ return r.active; }).length;
+    $('cmvAct').hidden = act > 1;
+    cmvList_(); admMsg('cmvMsg', '');
+  }
+  function cmvList_() {
+    var names = cmvNames_(), ea = MV.ea;
+    $('cmvList').innerHTML = names.map(function(n, i){
+      var o = CMV.rs[n];
+      return '<div class="cmv-rs"><span class="cmv-dot" style="background:' + o.c + '"></span><span class="cmv-n"><b>' + esc(n) + '</b><small>Short name (phones)</small></span>' +
+        '<input class="cmv-tag" type="text" maxlength="4" autocomplete="off" data-cmvt="' + i + '" placeholder="' + ea(MV.initials(n)) + '" aria-label="' + ea('Short name for ' + n) + '">' +
+        '<div class="cmv-sws" role="group" aria-label="' + ea('Colour for ' + n) + '">' + MV.PAL.map(function(c, ci){
+          return '<button type="button" style="background:' + c + '" data-cmvc="' + i + '" data-v="' + c + '" aria-pressed="' + (c.toLowerCase() === o.c.toLowerCase()) + '" aria-label="' + MV.PAL_N[ci] + '" title="' + MV.PAL_N[ci] + '"></button>';
+        }).join('') + '</div></div>';
+    }).join('');
+    [].forEach.call($('cmvList').querySelectorAll('[data-cmvt]'), function(inp){ inp.value = CMV.rs[names[+inp.getAttribute('data-cmvt')]].s || ''; });
+  }
+  $('cmvList').addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-cmvc]'); if (!b) return;
+    var names = cmvNames_(), n = names[+b.getAttribute('data-cmvc')]; if (!n || !CMV) return;
+    CMV.rs[n].c = b.getAttribute('data-v');
+    var row = b.closest('.cmv-rs');
+    row.querySelector('.cmv-dot').style.background = CMV.rs[n].c;
+    [].forEach.call(row.querySelectorAll('[data-cmvc]'), function(x){ x.setAttribute('aria-pressed', String(x === b)); });
+  });
+  $('cmvList').addEventListener('input', function(e){
+    var i = e.target.getAttribute && e.target.getAttribute('data-cmvt'); if (i === null || !CMV) return;
+    var n = cmvNames_()[+i]; if (!n) return;
+    var v = e.target.value.replace(/[^\p{L}\p{N}&' .-]/gu, '').toUpperCase().slice(0, 4);
+    if (v !== e.target.value) e.target.value = v;
+    CMV.rs[n].s = v.trim();
+  });
+  $('btnSaveCmv').addEventListener('click', function(){
+    if (!CMV) return;
+    var b = this; setBusy(b, true, 'Saving...'); admMsg('cmvMsg', '');
+    RUN.withSuccessHandler(function(r){
+        setBusy(b, false);
+        if (!r || !r.ok) { admMsg('cmvMsg', (r && r.message) || 'Could not save.', 'err'); return; }
+        CFG.calView = r.calView; MV.remember(MV.live());
+        cmvRender_(); admMsg('cmvMsg', 'Calendar settings saved.', 'ok');
+        if (calY) { if ($('calGrid').classList.contains('mv-grid') !== MV.live()) loadCalendar(); else if (calList_) renderCalendar(calList_); }
+      })
+      .withFailureHandler(function(e){ setBusy(b, false); if (admFail(e)) return; admMsg('cmvMsg', 'Could not save: ' + e.message, 'err'); })
+      .saveCalView(TOKEN, ADMIN_TOKEN, { on: $('cmvOn').checked, rs: CMV.rs });
+  });
 
   /* Required fields: validate() runs when Save / Review changes is pressed. Every empty required field is outlined in red
    * (the agent percentage choice as a group) and the page scrolls to the first one; an outline clears once that field changes. */
@@ -2579,7 +2892,7 @@
     recountUpcoming_();
     if (res.row && Array.isArray(calList_) && calModel) {
       calList_ = calList_.filter(function(b){ return b.id !== res.row; });
-      if (data.resort === $('calResort').value && cin && cout) calList_.push({ id: res.row, checkIn: cin, checkOut: cout, bookType: data.bookType });
+      if ((calModel.multi || data.resort === $('calResort').value) && cin && cout) calList_.push({ id: res.row, checkIn: cin, checkOut: cout, bookType: data.bookType, resort: data.resort });      // update 86: Multi View keeps every resort
       renderCalendar(calList_);
     }
   }
@@ -3730,6 +4043,7 @@
     showBusinessLogo();
     $('bz_name').value = s.businessName; $('bz_cur').value = s.currency; $('bz_prefix').value = s.invoicePrefix;
     $('bz_calendar').checked = s.pinCalendar !== false;
+    cmvRender_();      // update 86
     $('bz_upcoming').checked = s.showUpcomingBanner !== false; $('bz_inhouse').checked = s.showInHouseBanner !== false; $('bz_referral').checked = s.showReferralBanner !== false;
     $('bz_agent').checked = s.agentEnabled; $('bz_pcts').value = s.agentOptions.join(', '); $('bz_pctdef').value = s.agentDefault;
     $('bz_modes').value = (s.paymentModes || []).join(', '); $('bz_proof').value = (s.proofModes || []).join(', ');
@@ -4022,6 +4336,7 @@
   }
   function calPubSync_() {
     var el = $('calPub'), sel = $('calResort'); if (!el || !sel) return;
+    if (MV.live()) { el.hidden = true; return; }      // update 86
     var u = pubLink_(sel.value);
     el.innerHTML = u ? pubChip_(sel.value) + '<span class="cal-pub-u">' + esc(u.replace(/^https?:\/\//, '')) + '</span>' : '';
     el.hidden = !u;
@@ -6472,8 +6787,20 @@
     if (!r || !r.ok) { $('pcStatus').textContent = r && r.busy ? 'Please wait a minute, then refresh. You can still sign in below.' : 'Calendar unavailable. Refresh to try again, or sign in below.'; return; }
     try {
       $('pcStatus').textContent = ''; $('pcResort').innerHTML = r.resorts.map(function(nm){return '<option>' + esc(nm) + '</option>';}).join(''); $('pcResort').value = r.resort;
-      pcPubSync_(r);      // update 68
       $('pcHeading').textContent = r.business ? r.business + ' · Booking calendar' : 'Booking calendar'; bizSave_(r.business);
+      var pmv = !!(r.multi && r.multi.on);      // update 86: Calendar Multi View
+      $('pcResort').hidden = pmv; $('pcMvChips').hidden = !pmv; $('pcLegend').classList.toggle('mvon', pmv); $('pcGrid').classList.toggle('mv-grid', pmv);
+      PC_LAST = { r: r, y: year, m: month };
+      if (pmv) {
+        $('pcResort').value = ''; pcPubSync_(null);
+        pcModel = MV.model(r.list || [], { y: year, m: month, hol: holMap_(r.holidays), rs: r.multi.rs, order: r.resorts, resorts: r.resorts, pin: true }); pcModel.biz = r.business;
+        $('pcGrid').innerHTML = MV.html(pcModel);
+        $('pcMvChips').innerHTML = MV.chipsHtml(pcModel); $('pcKey').innerHTML = MV.keyHtml(pcModel);
+        $('pcLegend').hidden = false;
+        pcRemember_(r, year, month);
+        return;
+      }
+      pcPubSync_(r);      // update 68
       var times = (r.types || {})[r.resort] || defaultTimes();
       pcModel = buildCalModel(r.list || [], {y:year, m:month, resort:r.resort, types:times, shades:r.shades || null, hol:holMap_(r.holidays)}); pcModel.types = times;
       $('pcGrid').innerHTML = calendarHtml(pcModel);
@@ -6508,7 +6835,7 @@
   }
   $('pcPrev').onclick = function(){pcDate.setMonth(pcDate.getMonth()-1); loadPinCalendar();}; $('pcNext').onclick = function(){pcDate.setMonth(pcDate.getMonth()+1); loadPinCalendar();}; $('pcResort').onchange = loadPinCalendar; $('pcRefresh').onclick = loadPinCalendar;
   $('pcToday').onclick = function(){ var now = new Date(); pcDate = new Date(now.getFullYear(), now.getMonth(), 1); loadPinCalendar(); };
-  $('pcDownload').onclick = function(){ if (pcModel && !pcLoading) drawCalendarImage(null,pcModel); };
+  $('pcDownload').onclick = function(){ if (pcModel && !pcLoading) { if (pcModel.multi) MV.image(pcModel, null, 'pcStatus'); else drawCalendarImage(null,pcModel); } };
   /* ---------- DAY DETAILS: tap a date on either calendar ----------
    * Signed in: guest names, exact times, type, payment status and notes come from getDayDetails.
    * PIN-page calendar (not signed in): only the booked times and types are shown, never guest details. */
@@ -6528,6 +6855,7 @@
   }
   function typeChip_(t, b) { t = TYPE_COLORS[t] ? t : 'custom'; return '<span class="dd-type" style="background:' + TYPE_COLORS[t] + ';color:' + TYPE_TEXT[t] + '">' + esc(b ? bookingTypeName({bookType:t, checkIn:b.checkIn, checkOut:b.checkOut}, b.resort) : TYPE_LABELS[t]) + '</span>'; }
   function openDayDetails(model, ds, signedIn) {
+    if (model && model.multi) { MV.openDay(model, ds, signedIn); return; }      // update 86
     if (model && model.shades) applyShades(model.shades);
     var cell = null; (model && model.cells || []).forEach(function(c){ if (c.ds === ds) cell = c; });
     if (!cell) return;
@@ -6579,7 +6907,7 @@
   }
   function wireDayCells_(gridId, getModel, signedIn) {
     var grid = $(gridId); if (!grid) return;
-    function go(e) { var c = e.target.closest && e.target.closest('.cal-cell[data-ds]'); if (c && grid.contains(c)) openDayDetails(getModel(), c.getAttribute('data-ds'), signedIn()); }
+    function go(e) { var c = e.target.closest && e.target.closest('.cal-cell[data-ds], .mv-hit[data-ds], .mv-bar[data-ds], .mv-more[data-ds]'); if (c && grid.contains(c)) openDayDetails(getModel(), c.getAttribute('data-ds'), signedIn()); }
     grid.addEventListener('click', go);
     grid.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
   }

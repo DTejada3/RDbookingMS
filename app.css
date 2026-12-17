@@ -1578,6 +1578,44 @@
   .rep-filters > div > .msf-in { margin-top:2px; }
   #upStatusW, #upResortW { flex:1 1 100%; min-width:0; }
   #btnToggleCanceled { display:none !important; }
+  /* ===== UPDATE 86: Calendar Multi View (every resort in one calendar) and its settings ===== */
+  .cal-grid.mv-grid { display:block; padding:6px 8px 4px; container:mvc / inline-size; }
+  .cal-grid.mv-grid.loading { opacity:.55; }
+  .mv-dow { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center; font-size:12px; font-weight:700; color:#64748b; padding:4px 0; }
+  .mv-wk { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-auto-rows:min-content; border-top:1px solid #E2E8F0; min-height:92px; padding-bottom:5px; }
+  .mv-dn { grid-row:1; text-align:center; font-size:13px; font-weight:700; padding:5px 0 3px; border-left:1px solid #E2E8F0; cursor:pointer; color:#0f172a; min-height:30px; }
+  .mv-dn:first-child { border-left:0; }
+  .mv-dn.out { color:#94a3b8; font-weight:500; cursor:default; }
+  .mv-dn span { display:inline-block; min-width:24px; line-height:24px; border-radius:12px; }
+  .mv-dn.today span { background:#1d4ed8; color:#fff; }
+  .mv-dn.hol span { box-shadow:0 0 0 2px #DC2626; border-radius:6px; }
+  .mv-dn.offc span { box-shadow:0 0 0 2px #e11d48; }
+  .mv-dn:focus-visible { outline:3px solid #2DD4BF; outline-offset:-3px; }
+  .mv-bar { margin:1px 2px; border-radius:5px; font:600 11px/1.25 Inter,system-ui,sans-serif; padding:3px 5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; min-width:0; }
+  .mv-more { font-size:11px; font-weight:700; color:#475569; padding:1px 5px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .mv-l { display:none; }
+  @container mvc (min-width:600px) { .mv-l { display:inline; } .mv-s { display:none; } .mv-bar { font-size:12px; } }
+  .mv-chips { display:flex; gap:8px; overflow-x:auto; padding:2px 14px 8px; scrollbar-width:none; }
+  .mv-chips[hidden], .pc-tools select[hidden], .cal-head select[hidden] { display:none !important; }
+  .mv-chip { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:99px; white-space:nowrap; flex:none; border:1px solid #E2E8F0; background:#fff; color:#0f172a; font:600 13px Inter,system-ui,sans-serif; min-height:36px; cursor:pointer; position:relative; }
+  .mv-chip::after { content:""; position:absolute; left:0; right:0; top:-4px; bottom:-4px; }
+  .mv-chip[aria-pressed="false"] { opacity:.5; text-decoration:line-through; }
+  .mv-chip i, .mv-key i, .mv-grp h5 i, .cmv-dot { width:12px; height:12px; border-radius:50%; flex:none; display:inline-block; }
+  .cal-legend.mvon .cl-txt, .cal-legend:not(.mvon) .mv-txt { display:none; }
+  .mv-key { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13px; margin-bottom:6px; }
+  .mv-key span { display:inline-flex; align-items:center; gap:6px; }
+  .mv-grp { margin:4px 0 12px; } .mv-grp h5 { display:flex; align-items:center; gap:8px; margin:0 0 6px; font-size:14px; }
+  #cmvPanel .chk-row small { display:block; font-weight:400; color:#64748b; }
+  .cmv-rs { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; padding:10px 0; border-top:1px solid #E2E8F0; }
+  .cmv-n b { font-weight:600; overflow-wrap:anywhere; } .cmv-n small { display:block; color:#64748b; font-size:12.5px; font-weight:400; }
+  #cmvList input.cmv-tag { width:76px; min-width:0; text-align:center; font-weight:700; text-transform:uppercase; margin:0; }
+  .cmv-sws { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:10px; }
+  #cmvList .cmv-sws button { width:32px; height:32px; min-height:0; min-width:0; border-radius:50%; border:2px solid transparent; cursor:pointer; position:relative; padding:0; margin:0; box-shadow:none; }
+  #cmvList .cmv-sws button::after { content:""; position:absolute; inset:-6px; }
+  #cmvList .cmv-sws button[aria-pressed="true"] { border-color:#0f172a; box-shadow:inset 0 0 0 2px #fff; }
+  .cmv-note { background:#ccfbf1; border-radius:10px; padding:10px 12px; color:#134e4a; font-size:13.5px; margin:12px 0 0; }
+  html.dark #cmvList .cmv-sws button[aria-pressed="true"] { border-color:#e5edf7 !important; box-shadow:inset 0 0 0 2px #0f172a !important; }
+  html.dark .mv-dn.today span { background:#1d4ed8 !important; color:#fff !important; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="/app.css?v=ad9fdff3c0">
+<link rel="stylesheet" href="/app.css?v=8930e8a3ba">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -451,10 +451,11 @@
     <h2 id="pcHeading">Booking calendar</h2>
     <p class="hint">View day and overnight availability, then sign in below. Guest and payment details stay private.</p>
     <div class="pc-tools"><select id="pcResort" aria-label="Resort"></select><button id="pcPrev" type="button" aria-label="Previous month">‹</button><strong id="pcMonth"></strong><button id="pcNext" type="button" aria-label="Next month">›</button><button id="pcToday" type="button">Today</button><button id="pcRefresh" type="button">Refresh</button><button id="pcDownload" type="button" disabled>Download image</button></div>
+    <div class="mv-chips" id="pcMvChips" role="group" aria-label="Show resorts" hidden></div>
     <div class="cal-pub" id="pcPub" hidden></div>
     <div id="pcStatus" role="status" aria-live="polite">Loading calendar…</div>
     <div id="pcGrid" class="cal-grid"></div>
-    <div class="cal-legend" id="pcLegend" hidden><div id="pcKey"></div>Each date is split in two: <b>upper-left = AM</b>, <b>lower-right = PM</b>. Custom bookings shade the Day Tour (AM) or Overnight (PM) slot their hours overlap; stripes mean two bookings share a half. G# numbers identify bookings without revealing names. Tap a date to see its booked times.</div>
+    <div class="cal-legend" id="pcLegend" hidden><div id="pcKey"></div><span class="mv-txt">Each bar is one booking in its resort&rsquo;s colour, with its dates and times; no guest details. Tap a date to see its booked times.</span><span class="cl-txt">Each date is split in two: <b>upper-left = AM</b>, <b>lower-right = PM</b>. Custom bookings shade the Day Tour (AM) or Overnight (PM) slot their hours overlap; stripes mean two bookings share a half. G# numbers identify bookings without revealing names. Tap a date to see its booked times.</span></div>
   </section>
   <div class="pin-card">
     <div class="pin-lock">&#128274;</div>
@@ -749,6 +750,18 @@
         <div class="adm-btns"><button class="ghost" id="btnDlChange" type="button">Change folder</button><button class="ghost" id="btnDlUseBrowser" type="button">Use the browser&rsquo;s Downloads folder</button></div>
         <div class="adm-msg" id="dlSetMsg"></div>
       </div>
+      <div class="panel" id="cmvPanel" hidden>
+        <h3>Calendar <span style="font-weight:600;font-size:13px;color:var(--muted)">(every device and user)</span></h3>
+        <p class="adm-hint">Saved for the whole account with your Admin PIN.</p>
+        <label class="chk-row" for="cmvOn"><input type="checkbox" id="cmvOn"><span>Calendar Multi View<small>All resorts in one calendar, each in its own colour. Off: each resort has its own calendar (Single View), as before.</small></span></label>
+        <p class="adm-hint" id="cmvAct" hidden>Multi View shows when two or more resorts are active.</p>
+        <h4 style="margin:14px 0 2px;font-size:15px">Resort colours</h4>
+        <p class="adm-hint" style="margin-top:0">Each resort&rsquo;s colour and short name on the calendar. The short name shows on narrow screens; wider screens show the full name.</p>
+        <div id="cmvList"></div>
+        <p class="cmv-note">In Multi View the resort colour replaces the booking type colours. The type still shows when you tap a date. Single View keeps the booking type colours.</p>
+        <div class="adm-btns"><button class="primary" id="btnSaveCmv" type="button">Save calendar settings</button></div>
+        <div class="adm-msg" id="cmvMsg"></div>
+      </div>
       <div class="panel adm-sec">
         <h3>Business settings</h3>
         <p class="hint">These apply to every resort.</p>
@@ -962,14 +975,16 @@
       <button class="ghost" id="calNext" type="button">&rsaquo;</button>
       <button class="ghost" id="calToday" type="button">Today</button>
     </div>
+    <div class="mv-chips" id="calMvChips" role="group" aria-label="Show resorts" hidden></div>
     <div class="cal-pub" id="calPub" hidden></div>
     <div class="cal-msg" id="calMsg"></div>
     <div class="list" style="padding:0 0 4px"><div class="cal-grid" id="calGrid"></div></div>
-    <div class="cal-legend">
+    <div class="cal-legend" id="calLeg">
       <div id="calKey"></div>
-      Each date box is split in two: <b>upper-left = AM</b>, <b>lower-right = PM</b>. Day Tour fills AM, Overnight fills PM, <span data-tname="morning22">22 Hours (Morning slot)</span> fills the whole date,
+      <span class="mv-txt">Multi View: each bar is one booking in its resort&rsquo;s colour, with its dates and times. Tap a resort above to hide or show it on this device. <b>Tap a date</b> to see its bookings, grouped by resort.</span>
+      <span class="cl-txt">Each date box is split in two: <b>upper-left = AM</b>, <b>lower-right = PM</b>. Day Tour fills AM, Overnight fills PM, <span data-tname="morning22">22 Hours (Morning slot)</span> fills the whole date,
       and <span data-tname="evening22">22 Hours (Evening slot)</span> fills PM on check-in and AM on check-out. Custom fills each Day Tour (AM) or Overnight (PM) slot its hours overlap. Stripes mean two bookings share a half.
-      G# = guest number in check-in order for the month. <b>Tap a date</b> to see its bookings.
+      G# = guest number in check-in order for the month. <b>Tap a date</b> to see its bookings.</span>
     </div>
   </div>
 </div>
@@ -1587,7 +1602,7 @@
   </div>
 </div>
 
-<script src="/app.js?v=6cc7bfd58d"></script>
+<script src="/app.js?v=1bda111a39"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
