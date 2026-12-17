@@ -1616,6 +1616,23 @@
   .cmv-note { background:#ccfbf1; border-radius:10px; padding:10px 12px; color:#134e4a; font-size:13.5px; margin:12px 0 0; }
   html.dark #cmvList .cmv-sws button[aria-pressed="true"] { border-color:#e5edf7 !important; box-shadow:inset 0 0 0 2px #0f172a !important; }
   html.dark .mv-dn.today span { background:#1d4ed8 !important; color:#fff !important; }
+  /* ===== UPDATE 87: today's date (a soft moving colour border on its box and around its number), automatic settlement switches ===== */
+  @keyframes rdToday { 0%,100% { border-color:#0F766E; box-shadow:0 0 0 2px rgba(15,118,110,.22); } 33% { border-color:#06B6D4; box-shadow:0 0 0 3px rgba(6,182,212,.28); } 66% { border-color:#F59E0B; box-shadow:0 0 0 3px rgba(245,158,11,.28); } }
+  html .cal-cell.today { outline:none !important; }
+  .cal-cell .td-ring { position:absolute; inset:0; border:3px solid #0F766E; border-radius:inherit; pointer-events:none; z-index:3; animation:rdToday 3s ease-in-out infinite; }
+  .cal-cell.today.hol .td-ring { inset:3px; }
+  .cal-cell.today .cnum { display:inline-grid; place-items:center; box-sizing:border-box; min-width:21px; height:21px; padding:0 2px; left:2px; top:2px; line-height:1; border:2px solid #0F766E; border-radius:999px; background:#fff !important; color:#0f172a !important; text-shadow:none !important; z-index:4; animation:rdToday 3s ease-in-out infinite; }
+  #pcGrid .cal-cell.today .cnum { min-width:25px; height:25px; }
+  .mv-dn.today span { background:#fff !important; color:#0f172a !important; border:2px solid #0F766E; box-sizing:border-box; line-height:20px; animation:rdToday 3s ease-in-out infinite; }
+  .mv-td { position:relative; z-index:2; pointer-events:none; border:2px solid #0F766E; border-radius:8px; margin:0 1px; animation:rdToday 3s ease-in-out infinite; }
+  html.dark .cal-cell.today .cnum, html.dark .mv-dn.today span { background:#0f172a !important; color:#fff !important; }
+  @media (prefers-reduced-motion:reduce) { .cal-cell .td-ring, .cal-cell.today .cnum, .mv-dn.today span, .mv-td { animation:none; border-color:#0F766E; } }
+  .as-sw { display:inline-flex; align-items:center; gap:10px; margin-top:8px; font-size:14px; font-weight:600; color:#0f172a; cursor:pointer; min-height:32px; }
+  .as-sw input { flex:none; margin:0; }
+  .res-info .as-h { font-size:12.5px; }
+  .bk.al .as-note { color:#92400e; background:#fef3c7; border-radius:8px; padding:4px 8px; margin:6px 0 2px; display:inline-block; }
+  html.dark .as-sw { color:#e2e8f0 !important; }
+  html.dark .bk.al .as-note { color:#fde68a !important; background:#422006 !important; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

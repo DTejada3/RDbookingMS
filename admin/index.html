@@ -190,6 +190,10 @@
   .tool .tl { flex:1 1 200px; min-width:0; }
   .tool .tl b { display:block; } .tool .tl span { display:block; color:var(--muted); font-size:12px; }
   .tool select { flex:1 1 220px; width:auto; }
+  /* update 20: the Remembered copies list fits a phone (long client names end with ...) */
+  .tool select, #cacheKey { min-width:0; max-width:100%; box-sizing:border-box; text-overflow:ellipsis; overflow:hidden; white-space:nowrap; }
+  .tool .tl { min-width:0; overflow-wrap:break-word; }
+  @media (max-width:600px) { .tool #cacheKey { flex:1 1 100%; width:100%; max-width:calc(100vw - 2rem); } .tool #cacheKey + .btn { flex:1 1 100%; } }
   .perf { margin-top:10px; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
   .perf .ph { display:flex; align-items:center; gap:8px; padding:8px 10px; background:var(--head); border-bottom:1px solid var(--line); }
   .perf .ph b { flex:1; }
@@ -1171,7 +1175,7 @@
     <h3 id="dbTitle">Open dashboard</h3>
     <p class="hint" id="dbWho" style="font-size:13.5px"></p>
     <p style="margin:14px 0"><a class="btnlink" id="dbLink" target="_blank" rel="noopener noreferrer">Open the dashboard</a></p>
-    <p class="hint">This link works once and for 5 minutes. It opens the client's booking app in a new tab without their PIN, with their Admin Settings unlocked, even if their subscription has ended. Your access stops after 1 hour without use, or when you close the tab. The client's PIN is not changed.</p>
+    <p class="hint" id="dbHint">This link works once and for 5 minutes. It opens the client's booking app in a new tab without their PIN, with their Admin Settings unlocked, even if their subscription has ended. Your access stops after 1 hour without use, or when you close the tab. The client's PIN is not changed.</p>
     <div class="foot"><button class="btn pri" data-close type="button">Done</button></div>
   </div>
 </div>
@@ -2434,9 +2438,14 @@
     var text = $('tText').value, changed = text !== ((S.terms || {}).text || '');
     saveConfig('termsMsg', 'Terms saved.', !changed ? null : function () { call('adminSaveTerms', [text], function () { toast('Terms saved. Last updated: today.'); }, 'termsMsg'); });
   }
+  var DB_HINT = '';
   function openDash(c) {
     call('adminOpenDashboard', [c.key], function (v) {
-      $('dbWho').textContent = v.name + ' - you will see and can change their bookings, reports and settings.';
+      var mk = isMk(c), h = $('dbHint'); if (!DB_HINT) DB_HINT = h.textContent;      // update 20: a Marketer opens the Marketer page
+      $('dbTitle').textContent = mk ? 'Open Marketer page' : 'Open dashboard';
+      $('dbLink').textContent = mk ? 'Open the Marketer page' : 'Open the dashboard';
+      h.textContent = mk ? 'This link works once and for 5 minutes. It opens their Marketer page (rdbookingms.com/marketer/) in a new tab as this marketer, without their PIN, even if their plan has ended. Nothing is remembered on this device. Your access stops after 1 hour without use, or when you close the tab.' : DB_HINT;
+      $('dbWho').textContent = v.name + (mk ? ' - you will see and can change their profile, public link details, resorts and photos.' : ' - you will see and can change their bookings, reports and settings.');
       $('dbLink').href = v.url; show('dbBg', true);
     });
   }

@@ -270,7 +270,7 @@
   function dpBar() {
     if (!D || D.dpOn === false) return '';
     var fil = dpFil();
-    var link = '<span class="mk-form" role="button" tabindex="0" data-dpcopy title="' + (fil ? 'Kopyahin ang guest details form' : 'Copy the guest details form') + '" aria-label="' + (fil ? 'form (kopyahin ang guest details template)' : 'form (copy the guest details template)') + '">form' + DP_COPY_SVG + '</span>';
+    var link = '<span class="mk-form" role="button" tabindex="0" aria-haspopup="dialog" data-dpform title="' + (fil ? 'Buksan ang guest details form' : 'Open the guest details form') + '" aria-label="' + (fil ? 'form (buksan ang guest details form)' : 'form (open the guest details form)') + '">form' + DP_FORM_SVG + '</span>';      // 2026-12-17
     return '<div class="mk-dp" role="note"' + (fil ? ' lang="fil"' : '') + '><div class="mk-dp-in"><span class="i" aria-hidden="true">\uD83D\uDCDD</span>' +
       '<span class="t">' + (fil ? 'Para sa mas maayos na transaksyon, sagutan ang ' + link + ' na ito.' : 'For a smoother transaction, fill out this ' + link + '.') + '</span></div></div>';
   }
@@ -283,6 +283,69 @@
     document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); return ok;
   }
   var dpT = 0;
+/* ---------- 2026-12-17: the guest details form ----------
+   * The marketer's template (or the default) becomes a form: a line "Label:" (label up to 30 letters) is a field, any other line
+   * stays as it is. Send buttons show only for the contacts the marketer added: Messenger / Facebook (copies the filled form,
+   * then opens the link: a link cannot type into Messenger), Text (message ready), Email (subject and body ready); Copy is always there. */
+  var FV = {}, ZOOM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>';
+  var DP_FORM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><rect x="5" y="6" width="14" height="15" rx="2"/><path d="M9 11h6M9 15h4"/></svg>';
+  function linkify(t) {
+    return esc(t).replace(/\b((?:https?:\/\/|www\.)[^\s<]+?)(?=[.,;:!?)\]'"]*(?:\s|$|<))/gi, function (u) {
+      var href = /^www\./i.test(u) ? 'https://' + u : u;
+      if (!/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(href.replace(/&amp;/g, '&'))) return u;
+      return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + u + '</a>';
+    });
+  }
+  function dpLines() {
+    return dpText().split('\n').map(function (ln) {
+      var m = /^[ \t]*([^:\n]{1,30}?)[ \t]*:[ \t]*(.*)$/.exec(ln);
+      if (!m || !/[A-Za-z0-9#]/.test(m[1]) || /^[-=_\s]+$/.test(m[1])) return { t: ln };
+      return { l: m[1], v: m[2] };
+    });
+  }
+  function dpFilled() {
+    return dpLines().map(function (x) { return x.l === undefined ? x.t : x.l + ': ' + (FV[x.l] !== undefined ? FV[x.l] : x.v).trim(); }).join('\n').replace(/\s+$/, '');
+  }
+  function dpSubject() { return 'Guest details' + (CUR ? ': ' + CUR.name : ''); }
+  function dpHrefs() {
+    var t = dpFilled();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fsms]'), function (a) { a.href = smsHref(a.getAttribute('data-fsms'), t); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fem]'), function (a) { a.href = 'mailto:' + a.getAttribute('data-fem') + '?subject=' + encodeURIComponent(dpSubject()) + '&body=' + encodeURIComponent(t); });
+  }
+  function dpForm() {
+    if (!D) return;
+    var fil = dpFil(), c = D.contacts || {}, nums = phones(c), t = dpFilled(), i = 0, h = '<div class="mk-ff">';
+    dpLines().forEach(function (x) {
+      if (x.l === undefined) { if (x.t.trim() && !/^[-=_\s]+$/.test(x.t)) h += '<p class="mk-ff-t">' + esc(x.t) + '</p>'; return; }
+      var id = 'mkFf' + (i++), v = FV[x.l] !== undefined ? FV[x.l] : x.v;
+      h += '<label class="mk-ff-r" for="' + id + '"><span>' + esc(x.l) + '</span><input id="' + id + '" type="text" data-fl="' + esc(x.l) + '" value="' + esc(v) + '" autocomplete="off" enterkeyhint="next"></label>';
+    });
+    h += '</div><div class="mk-fsend">';
+    if (c.fb) { var ms = /m\.me|messenger\.com/i.test(c.fb); h += '<button type="button" class="mk-fs ms" data-fms>' + (ms ? ICON.msgr : ICON.fb) + '<span>' + (ms ? 'Send via Messenger' : 'Send via Facebook') + '</span></button>'; }
+    nums.slice(0, 3).forEach(function (n) { h += '<a class="mk-fs sms" data-fsms="' + esc(n) + '" href="' + esc(smsHref(n, t)) + '" target="_top">' + ICON.text + '<span>Send via Text (SMS)' + (nums.length > 1 ? ' \u00b7 ' + esc(n) : '') + '</span></a>'; });
+    if (c.email) h += '<a class="mk-fs em" data-fem="' + esc(c.email) + '" href="mailto:' + esc(c.email) + '?subject=' + encodeURIComponent(dpSubject()) + '&amp;body=' + encodeURIComponent(t) + '">' + ICON.mail + '<span>Send via Email</span></a>';
+    h += '<button type="button" class="mk-fs cp" data-fcp>' + CP_SVG + '<span>Copy Filled Form</span></button></div>' +
+      (c.fb ? '<p class="mk-cfoot">' + (fil ? 'Messenger: kinokopya muna ang form, saka i-paste sa chat.' : 'Messenger: the form is copied first, then paste it in the chat.') + '</p>' : '');
+    var l = sheet(fil ? 'Guest details form' : 'Guest details', (fil ? 'Sagutan ito, saka ipadala kay ' : 'Fill this in, then send it to ') + D.name + '.', h);
+    l.className = 'mk-ffl';
+  }
+  document.addEventListener('input', function (e) {
+    var f = e.target && e.target.getAttribute && e.target.getAttribute('data-fl'); if (f === null || f === undefined) return;
+    FV[f] = e.target.value; dpHrefs();
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-fcp],[data-fms]') : null; if (!b) return;
+    var t = dpFilled(), fb = (D && D.contacts && D.contacts.fb) || '', fil = dpFil();
+    if (b.hasAttribute('data-fms') && fb) { try { window.open(fb, '_blank', 'noopener'); } catch (e2) {} }
+    copyText(t).then(function (ok) {
+      if (!ok) { window.prompt(fil ? 'Kopyahin ang mga detalyeng ito:' : 'Copy these details:', t); return; }
+      toast(b.hasAttribute('data-fms') ? (fil ? 'Nakopya na ang form. I-paste ito sa Messenger at ipadala.' : 'Form copied. Paste it in Messenger and send.') : (fil ? 'Nakopya na ang form.' : 'Filled form copied.'));
+    });
+  });
+  document.addEventListener('click', function (e) {      // 2026-12-17: the profile photo, full size
+    var b = e.target.closest ? e.target.closest('[data-avzoom]') : null; if (!b || !D || !D.photo) return;
+    e.preventDefault(); lbOpen({ n: D.name, av: 1, p: [[D.photo, D.photoFull || D.photo]] }, 0);
+  });
   function dpCopy(b) {
     copyText(dpText()).then(function (ok) {
       if (!ok) { window.prompt(dpFil() ? 'Kopyahin ang mga detalyeng ito:' : 'Copy these details:', dpText()); return; }
@@ -292,13 +355,13 @@
     });
   }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('[data-dpcopy]') : null; if (!b) return;
-    e.preventDefault(); dpCopy(b);
+    var b = e.target.closest ? e.target.closest('[data-dpform]') : null; if (!b) return;
+    e.preventDefault(); dpForm();
   });
   document.addEventListener('keydown', function (e) {      // role=button: Enter and Space copy too
     if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
-    var b = e.target && e.target.closest ? e.target.closest('[data-dpcopy]') : null; if (!b) return;
-    e.preventDefault(); dpCopy(b);
+    var b = e.target && e.target.closest ? e.target.closest('[data-dpform]') : null; if (!b) return;
+    e.preventDefault(); dpForm();
   });
 
   /* ---------- page ---------- */
@@ -331,8 +394,8 @@
   function header() {
     var n = D.resorts.length, area = baseArea();
     return '<header class="mk-top">' + dpBar() + '<div class="mk-top-in">' +      // 2026-12-11: down-payment bar
-      '<div class="mk-id"><div class="mk-av">' + (D.photo ? imgTag(D.photo, D.name) : esc(initials(D.name))) + '</div>' +
-      '<div class="mk-who"><div class="mk-badges">' + (D.ver === 'v' ? '<span class="mk-ver">' + ICON.badge + 'Verified</span>' : '') + '<span class="mk-tag">Resort Marketer</span></div>' +
+      '<div class="mk-id">' + (D.photo ? '<button type="button" class="mk-av mk-avz" data-avzoom aria-label="' + esc('Enlarge the profile photo of ' + D.name) + '">' + imgTag(D.photo, D.name) + '<span class="mk-avz-i" aria-hidden="true">' + ZOOM_SVG + '</span></button>' : '<div class="mk-av">' + esc(initials(D.name)) + '</div>') +      // 2026-12-17: tap to enlarge
+      '<div class="mk-who">' + (D.ver === 'v' ? '<div class="mk-badges"><span class="mk-ver">' + ICON.badge + 'Verified</span></div>' : '') +      // 2026-12-17: no "Resort Marketer" label
       '<h1>' + esc(D.name) + '</h1><p class="mk-meta">' + (area ? '<span>' + ICON.pin + esc(area) + '</span>' : '') + '<span>' + plural(n, 'resort') + '</span><span id="mkRate"></span></p></div></div>' +      // update 56: rating badge
       '<div class="mk-acts"><nav class="mk-ct" aria-label="Contact ' + esc(D.name) + '">' + contacts(D.contacts || {}) + '</nav>' +
       '<button class="mk-share" type="button" data-share aria-label="Share this page">' + ICON.share + '</button></div>' +
@@ -340,7 +403,7 @@
   }
   function tools() {
     var p = pillList(), n = D.resorts.length;
-    return (D.bio ? '<p class="mk-bio">' + esc(D.bio) + '</p>' : '') +
+    return (D.bio ? '<p class="mk-bio">' + linkify(D.bio) + '</p>' : '') +      // 2026-12-17: web addresses are links
       (n > 1 ? '<div class="mk-tools"><label class="mk-search">' + ICON.search + '<input id="mkQ" type="search" placeholder="Search resorts..." aria-label="Search resorts" autocomplete="off" value="' + esc(Q) + '"></label>' +
         '<div class="mk-pills" role="group" aria-label="Filter resorts"><button type="button" data-tag=""' + (TAG ? '' : ' class="on" aria-pressed="true"') + '>All (' + n + ')</button>' +
         p.map(function (x) { return '<button type="button" data-tag="' + esc(x[0]) + '"' + (TAG === x[0] ? ' class="on" aria-pressed="true"' : '') + '>' + esc(tagLabel(x[0])) + ' (' + x[1] + ')</button>'; }).join('') + '</div></div>' : '') +
@@ -650,7 +713,10 @@
   }
   /* update 66: opening the viewer adds a history step, so the phone's Back button closes only the viewer
    * (the resort page stays); a second Back goes to the list. Closing with the close button, Escape or a swipe down takes the step back. */
+  var LB_CAP = '';
   function lbOpen(sec, i) {
+    var cap = LB.querySelector('.mk-lb-cap'); if (cap) { if (!LB_CAP) LB_CAP = cap.textContent; cap.textContent = sec && sec.av ? 'Tap outside the photo to close \u00b7 pinch or double-tap to zoom' : LB_CAP; }      // 2026-12-17
+    LB.classList.toggle('av', !!(sec && sec.av));
     noKb(); SEC = sec; IDX = i; SLIDING = false; LB.hidden = false; document.body.style.overflow = 'hidden'; lbShow(); $('mkLbX').focus();
     if (!LB_PUSHED) { try { history.pushState({ mkLb: 1 }, '', location.href); LB_PUSHED = true; } catch (e) {} }
   }
@@ -681,7 +747,12 @@
     trSet(-d * STAGE.clientWidth, true);
   }
   $('mkLbStr').addEventListener('click', function (e) { var b = e.target.closest('[data-lj]'); if (!b || !SEC) return; var j = +b.getAttribute('data-lj'); go(j === (IDX + 1) % SEC.p.length ? 1 : -1); });
-  $('mkLbX').onclick = function () { lbClose(); }; $('mkLbP').onclick = function () { go(-1); }; $('mkLbNx').onclick = function () { go(1); };
+  $('mkLbX').onclick = function () { lbClose(); };
+  LB.addEventListener('click', function (e) {      // 2026-12-17: the profile photo closes with a tap outside it
+    if (!SEC || !SEC.av || Z.s > 1) return;
+    if (e.target === IMG || (e.target.closest && e.target.closest('button, .mk-lb-top'))) return;
+    lbClose();
+  }); $('mkLbP').onclick = function () { go(-1); }; $('mkLbNx').onclick = function () { go(1); };
   document.addEventListener('keydown', function (e) {
     if (LB.hidden) return;
     if (e.key === 'Escape') lbClose(); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);

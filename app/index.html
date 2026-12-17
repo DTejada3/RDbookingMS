@@ -57,7 +57,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="/app.css?v=8930e8a3ba">
+<link rel="stylesheet" href="/app.css?v=84de965658">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -1206,6 +1206,7 @@
         <div><label>Name shown at the top of the receipt</label><input id="re_header" maxlength="80" placeholder="Same as the resort name"></div>
       </div>
       <div class="radios"><label class="rd"><input type="checkbox" id="re_active"> Active (available for new bookings)</label></div>
+      <div class="radios" id="re_autoW"><label class="rd"><input type="checkbox" id="re_autoSettle"> Automatic settlement (a fully paid booking is settled 48 hours after check-out; off = you confirm it in the ended bookings list)</label></div>
 
       <h2>Ownership</h2>
       <label style="margin-top:0">Do you own this resort, or is it rented from another owner? *</label>
@@ -1489,7 +1490,7 @@
 <div class="modal-bg" id="alBg" style="z-index:55">
   <div class="modal">
     <header><h3>Ended bookings needing attention</h3><button class="x" id="btnAlClose" type="button">&times;</button></header>
-    <div class="alert-tools"><p>Unsettled bookings are automatically marked paid after 48 hours. Settlement locks extra charges, so log any charges first.</p><button class="primary sm" id="btnMarkAllPaid" type="button" disabled>Mark All as Paid</button></div>
+    <div class="alert-tools"><p>Unsettled bookings are automatically marked paid after 48 hours, except at resorts with Automatic settlement turned off (Admin Settings &gt; Resorts). Settlement locks extra charges, so log any charges first.</p><button class="primary sm" id="btnMarkAllPaid" type="button" disabled>Mark All as Paid</button></div>
     <div class="upmsg" id="alMsg"></div>
     <div class="list" id="alList"></div>
   </div>
@@ -1602,7 +1603,7 @@
   </div>
 </div>
 
-<script src="/app.js?v=1bda111a39"></script>
+<script src="/app.js?v=6d90860d6e"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

@@ -26,6 +26,21 @@
   var SUGGEST = ['Dining Area', 'Living Room', 'Pool Area', 'Bedrooms', 'Kitchen', 'Bathrooms', 'Outdoor Area', 'Amenities'];
   var BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
   try { TOKEN = sessionStorage.getItem('rd_mk_tok') || ''; KEY = localStorage.getItem('rd_mk_key') || ''; } catch (e) {}
+  /* 2026-12-17 (Index 87): "Open dashboard" in the License Admin hands a provider session to this tab (sessionStorage rd_mk_prov
+   * {t, k, n}). Provider view: nothing is remembered on this device (key, quick sign-in, biometrics, language), and a strip says so. */
+  var PROV = null;
+  try { PROV = JSON.parse(sessionStorage.getItem('rd_mk_prov') || 'null'); } catch (e) { PROV = null; }
+  if (PROV && PROV.t) {
+    TOKEN = PROV.t; KEY = PROV.k || '';
+    (function () {
+      var bar = document.createElement('div'); bar.id = 'provBar'; bar.setAttribute('role', 'status');
+      bar.textContent = 'Provider view: ' + (PROV.n || 'marketer') + ' - opened without the marketer\'s PIN. Close this tab when you are done.';
+      bar.style.cssText = 'position:sticky;top:0;z-index:9000;background:#7c2d12;color:#fff;font:600 13px/1.4 Inter,system-ui,sans-serif;padding:8px 14px;text-align:center';
+      function put() { document.body.insertBefore(bar, document.body.firstChild); }
+      if (document.body) put(); else document.addEventListener('DOMContentLoaded', put);
+      document.documentElement.classList.add('mk-prov');
+    })();
+  } else PROV = null;
 
   /* 2026-12-12 (speed): round-trip timings. Each call's time here and the server's own time (o.ms) are queued; 5 or more ride
    * along with the next call (ct) and the rest go when the page is hidden. showPerfLog lists them under "SEEN BY THE APP"
@@ -252,6 +267,7 @@
     go.then(function () { $('siPin').value = ''; }, function (err) { msg('siMsg', err.message, 'err'); if (err.pin) $('siPin').value = ''; }).then(function () { $('siGo').disabled = false; });
   });
   function signOut(why) {
+    if (PROV) { try { sessionStorage.removeItem('rd_mk_prov'); } catch (e) {} PROV = null; TOKEN = ''; KEY = ''; try { KEY = localStorage.getItem('rd_mk_key') || ''; } catch (e) {} var pb = document.getElementById('provBar'); if (pb) pb.remove(); why = why || 'Provider view ended. You can close this tab.'; }      // 2026-12-17
     TOKEN = ''; D = null; ED = null; try { sessionStorage.removeItem('rd_mk_tok'); sessionStorage.removeItem('rd_mk_last'); } catch (e) {}
     $('app').hidden = true; $('edBg').hidden = true; $('crBg').hidden = true; $('baBg').hidden = true; $('instCard').hidden = true;
     $('siScreen').hidden = false; LD.reset(); Nav.disarm(); document.body.style.overflow = '';
@@ -264,7 +280,7 @@
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
   function meGet() { try { var m = JSON.parse(ls('rd_mk_me') || 'null'); return m && m.k && m.k === KEY ? m : null; } catch (e) { return null; } }
   function meSave() {
-    if (!D || !KEY) return;
+    if (!D || !KEY || PROV) return;
     var m = meGet() || {}, P = D.profile;
     m.k = KEY; m.n = P.name || ''; m.s = P.slug || '';
     if (!P.photo) delete m.av;
@@ -429,7 +445,8 @@
       Nav.arm();      // 2026-12-11 (back button)
       meSave();
       if (again) return;      // a quiet refresh: no pop-ups again
-      if (!hasLink()) { FL_PIN = FROM_PIN; flOpen(); }      // 2026-12-12: the public link is required first
+      if (PROV) { flBg.hidden = true; }      // 2026-12-17: provider view - no link step, biometric offer or install card
+      else if (!hasLink()) { FL_PIN = FROM_PIN; flOpen(); }      // 2026-12-12: the public link is required first
       else { flBg.hidden = true; Bio.afterLoad(FROM_PIN); Install.later(); }
       FROM_PIN = false;
     })();
@@ -438,13 +455,13 @@
    * The newer choice wins: one made on this device later than the saved one is sent with mkSaveLang; a newer saved one
    * (another device) is shown here. Older servers (before Code update 67) send no lang and refuse mkSaveLang: nothing breaks. */
   function langSave(l, t) {
-    if (!TOKEN || !window.MKL) return;
+    if (!TOKEN || !window.MKL || PROV) return;
     api('mkSaveLang', [TOKEN, l, t]).then(function (r) {
       if (r && r.kept && r.lang && r.lang !== MKL.lang()) MKL.set(r.lang, r.langAt, false);
     }, function () {});
   }
   function langSync(r) {
-    if (!window.MKL) return;
+    if (!window.MKL || PROV) return;
     var loc = MKL.saved(), sl = r && (r.lang === 'en' || r.lang === 'fil') ? r.lang : '', st = (r && Number(r.langAt)) || 0;
     if (sl && (!loc || st > loc.t)) MKL.set(sl, st, false);
     else if (loc && loc.t && (!sl || loc.t > st || (loc.t === st && loc.l !== sl))) langSave(loc.l, loc.t);

@@ -2333,7 +2333,7 @@
         (fU ? '<div class="tri tri-day tri-fill" style="background:' + fU + '"></div>' : '') +
         (fL ? '<div class="tri tri-night tri-fill" style="background:' + fL + '"></div>' : '') +
         '<div class="diag"></div><span class="cnum" style="color:' + c.numTxt + ';text-shadow:0 0 2px ' + nh + ',0 0 2px ' + nh + '">' + c.d + '</span>' +
-        labs(c.lab.C, 'ccenter', c.U.length > 1) + labs(c.lab.U, 'cday', c.U.length > 1) + labs(c.lab.L, 'cnight', c.L.length > 1) +
+        labs(c.lab.C, 'ccenter', c.U.length > 1) + labs(c.lab.U, 'cday', c.U.length > 1) + labs(c.lab.L, 'cnight', c.L.length > 1) + (isToday ? '<i class="td-ring" aria-hidden="true"></i>' : '') +      // update 87
         '</div>';
     });
     return html;
@@ -2561,6 +2561,7 @@
           var lbl = inM ? MONTHS[M.m] + ' ' + d + ', ' + M.y + ': ' + (c.list.length ? c.list.length + ' booking' + (c.list.length > 1 ? 's' : '') + ' (' + c.list.map(function(x){ return x.resort; }).filter(function(n, i, a){ return a.indexOf(n) === i; }).join(', ') + ')' : 'open all day') + (holTxt ? '. Holiday: ' + holTxt : '') + '. Tap for details.' : '';
           row += '<div class="mv-dn' + (inM ? ' mv-hit' : ' out') + (today ? ' today' : '') + (holTxt ? ' hol' : '') + (inM && OFF.confDay(c.ds, '') ? ' offc' : '') + '" style="grid-column:' + (k + 1) + '"' +
                  (inM ? ' role="button" tabindex="0" data-ds="' + c.ds + '" aria-label="' + ea(lbl) + '"' : ' aria-hidden="true"') + '><span>' + dn + '</span></div>';
+          if (today) row += '<i class="mv-td" aria-hidden="true" style="grid-column:' + (k + 1) + ';grid-row:1 / span ' + (LANES + 2) + '"></i>';      // update 87
         }
         W.ev.forEach(function(e){
           var ds = dstr(M.y, M.m, d0 + e.a), body, style, tip;
@@ -3541,6 +3542,7 @@
       }).join('');
       return '<div class="bk al' + (due ? '' : ' paid') + '" data-inv="' + attr(b.invoiceNo) + '"><b>' + esc(b.name) + '</b><span class="chip">' + esc(b.resort) + '</span>' +
         (due ? '<span class="badge pending">Balance due: ' + esc(peso(b.balance)) + '</span>' : '<span class="badge paid">Fully paid</span>') +
+        (b.manual ? '<div class="dt as-note">Automatic settlement is off for this resort. Confirm it when everything is paid.</div>' : '') +      // update 87
         '<div class="dt">' + esc(b.invoiceNo) + (b.pax ? ' &middot; ' + esc(b.pax) + ' pax' : '') + '</div>' +
         '<div class="dt">In: ' + esc(fmtDateTime(b.checkIn.replace(' ', 'T'))) + '</div>' +
         '<div class="dt">Out: ' + esc(fmtDateTime(b.checkOut.replace(' ', 'T'))) + ' &middot; ended ' + esc(agoText(b.checkOut)) + '</div>' +
@@ -3885,13 +3887,20 @@
     if (r.ownership !== 'Rented') return 'Owned by you';
     return 'Rented from another owner: ' + peso(r.rentTotal) + ' for ' + termText(r.rentTermValue, r.rentTermUnit) + (r.rentStart ? ', starting ' + fmtDate(r.rentStart) : '');
   }
+  /* update 87: Automatic settlement per resort (Code 79 saveAutoSettle). Hidden with an older server (no autoSettle in the resort). */
+  function asSwitch_(r) {
+    if (!('autoSettle' in r)) return '';
+    var on = r.autoSettle !== false, n = esc(r.name).replace(/"/g, '&quot;');
+    return '<label class="as-sw"><input type="checkbox" class="rdsw" role="switch" aria-checked="' + on + '" data-as="' + n + '"' + (on ? ' checked' : '') + ' aria-label="Automatic settlement for ' + n + '"><span>Automatic settlement</span></label>' +
+      '<div class="dt as-h">' + (on ? 'On: a fully paid booking is settled 48 hours after check-out.' : 'Off: ended bookings wait in the ended bookings list (bell) until you confirm them.') + '</div>';
+  }
   function renderResortList() {
     $('resList').innerHTML = CFG.resorts.map(function(r){
       return '<div class="res-row"><div class="res-logo">' + logoHTML(r) + '</div>' +
         '<div class="res-info"><b>' + esc(r.name) + '</b> <span class="chip">' + esc(rcName_(r.style)) + '</span> ' +
         '<span class="badge ' + (r.active ? 'paid' : 'canceled') + '">' + (r.active ? 'Active' : 'Inactive') + '</span>' + pubChip_(r.name) +
         '<div class="dt">' + esc([r.contactPerson, r.phone].filter(Boolean).join(' / ') || 'No contact set') + '</div><div class="dt">' + esc(r.address || '') + '</div>' +
-        '<div class="dt">' + esc(ownershipText(r)) + '</div></div>' +
+        '<div class="dt">' + esc(ownershipText(r)) + '</div>' + asSwitch_(r) + '</div>' +
         '<div class="res-btns"><button type="button" class="btn-edit" data-edit="' + esc(r.name).replace(/"/g, '&quot;') + '">Edit</button>' +
         '<button type="button" class="btn-cancel" data-del="' + esc(r.name).replace(/"/g, '&quot;') + '">Delete</button></div></div>';
     }).join('') || '<div class="empty">No resorts yet.</div>';
@@ -4123,7 +4132,7 @@
                   ownership:'Owned', rentTotal:0, rentTermValue:0, rentTermUnit:'Months', rentStart:''};
     resEd = {orig: name || '', logo: {pending: null, remove: false, cur: r ? (r.logo || BUILTIN_LOGOS[r.name] || '') : ''}, bg: {pending: null, remove: false, cur: r ? (r.bg || BUILTIN_BG[r.name] || '') : ''}};
     $('resEdTitle').textContent = name ? 'Edit resort: ' + name : 'Add a resort';
-    $('re_name').value = d.name; $('re_header').value = d.headerName === d.name ? '' : d.headerName; $('re_active').checked = d.active;
+    $('re_name').value = d.name; $('re_header').value = d.headerName === d.name ? '' : d.headerName; $('re_active').checked = d.active; $('re_autoSettle').checked = d.autoSettle !== false; $('re_autoW').hidden = !!(r && !('autoSettle' in r));      // update 87
     $('re_style').value = rcStyle_(d.style); rcHint_(); $('re_title').value = d.title; $('re_c1').value = d.c1; $('re_c2').value = d.c2;
     $('re_person').value = d.contactPerson; $('re_phone').value = d.phone; $('re_address').value = d.address; $('re_web').value = d.web;
     pubFill_(name, d);      // update 65: public page
@@ -4237,7 +4246,7 @@
       invoiceMode: $('re_invMode').value, invoicePrefix: $('re_invPrefix').value.trim(), invoiceNext: Number($('re_invNext').value),
       hide: Array.prototype.filter.call(document.querySelectorAll('[data-re-field]'), function(el){return !el.checked;}).map(function(el){return el.getAttribute('data-re-field');}),
       optional: Array.prototype.filter.call(document.querySelectorAll('[data-re-required]'), function(el){return !el.checked;}).map(function(el){return el.getAttribute('data-re-required');}),
-      name: name, active: $('re_active').checked, style: $('re_style').value, headerName: $('re_header').value.trim() || name, title: $('re_title').value.trim(),
+      name: name, active: $('re_active').checked, autoSettle: $('re_autoSettle').checked, style: $('re_style').value, headerName: $('re_header').value.trim() || name, title: $('re_title').value.trim(),
       contactPerson: $('re_person').value.trim(), phone: $('re_phone').value.trim(), address: $('re_address').value.trim(), web: $('re_web').value.trim(),
       c1: $('re_c1').value, c2: $('re_c2').value, terms: $('re_terms').value, notes: $('re_notes').value, deposit: $('re_deposit').value.trim(),
       bullets: {terms:{on:$('re_tbOn').checked, style:$('re_tbStyle').value}, notes:{on:$('re_nbOn').checked, style:$('re_nbStyle').value}},
@@ -5444,6 +5453,18 @@
       })
       .withFailureHandler(function(e){ setBusy(btn, false); if (admFail(e)) return; admMsg('resLimMsg', 'Could not send the request: ' + e.message, 'err'); })
       .requestExtraResort(TOKEN, ADMIN_TOKEN);
+  });
+  $('resList').addEventListener('change', function(e){      // update 87: Automatic settlement switch
+    var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-as')) return;
+    var name = t.getAttribute('data-as'), on = t.checked;
+    function back(m) { t.disabled = false; t.checked = !on; t.setAttribute('aria-checked', String(!on)); notify(m || 'Could not save the automatic settlement setting.', 'err'); }
+    t.disabled = true;
+    google.script.run.withSuccessHandler(function(res){
+      if (!res || !res.ok) { back(res && res.message); return; }
+      CFG.resorts.forEach(function(x){ if (x.name === name) x.autoSettle = on; });
+      if (typeof RESORTS === 'object' && RESORTS[name]) RESORTS[name].autoSettle = on;
+      renderResortList(); notify('Automatic settlement turned ' + (on ? 'on' : 'off') + ' for ' + name + '.', 'ok');
+    }).withFailureHandler(function(err){ back(err && err.message === 'ADMIN_EXPIRED' ? 'Your Admin session ended. Open Admin Settings again.' : (err && err.message)); }).saveAutoSettle(TOKEN, ADMIN_TOKEN, name, on);
   });
   $('resList').addEventListener('click', function(e){
     var ed = e.target.getAttribute && e.target.getAttribute('data-edit'), del = e.target.getAttribute && e.target.getAttribute('data-del');
@@ -6689,6 +6710,10 @@
           bootLicense(false);
           setTimeout(function(){ licMsg((res && res.message) || 'This provider link could not be opened.'); }, 1500);
           return;
+        }
+        if (res.state && res.state.role === 'Marketer') {      // update 87: a Marketer's dashboard is the Marketer page (this tab only)
+          try { sessionStorage.setItem('rd_mk_prov', JSON.stringify({ t: res.token, k: res.key || '', n: res.state.business || '' })); } catch (eP) {}
+          location.replace('/marketer/'); return;
         }
         PROVIDER = true; LKEY = res.key || '';                  // kept in memory only: this device's own key is not replaced
         LIC = res.state; $('licScreen').style.display = 'none'; renderSub(LIC);
