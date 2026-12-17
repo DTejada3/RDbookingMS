@@ -400,7 +400,7 @@
     if (ct.msgr) b.push('<a class="ct" href="' + esc(ct.msgr) + '" target="_blank" rel="noopener">' + ICON.msgr + (/facebook\.com|fb\.com/i.test(ct.msgr) ? 'Facebook' : 'Messenger') + '</a>');
     if (ct.email) b.push('<a class="ct" href="mailto:' + esc(ct.email) + '?subject=' + encodeURIComponent('Booking inquiry: ' + resort + (day ? ', ' + nice(day) : '')) + '&body=' + encodeURIComponent(q) + '">' + ICON.mail + 'Email</a>');
     var out = lines + (b.length ? '<div class="cts">' + b.join('') + '</div>' : '');
-    if (ct.addr) out += '<div class="addr">' + ICON.pin + '<span>' + esc(ct.addr) + '</span><a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ct.addr) + '" target="_blank" rel="noopener">Map</a></div>';
+    if (ct.addr) out += '<div class="addr">' + ICON.pin + '<span>' + esc(ct.addr) + '</span><a href="' + esc(/^https:\/\//.test(ct.map || '') ? ct.map : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ct.map || ct.addr)) + '" target="_blank" rel="noopener">Map</a></div>';
     return out;
   }
   function details(d, r, holName) {
