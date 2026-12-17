@@ -895,6 +895,7 @@
     try { res = $('calResort').value || localStorage.getItem('rd_cal_res') || ''; } catch (e) {}
     if (MV.wasOn()) res = '*';      // update 86: Multi View (the server answers one resort when it is off)
     o.cal = { resort: res, from: r.from, to: r.to };
+    try { o.dev = ADMS.dev(); } catch (e) {}      // update 88: signed-in devices
     return o;
   }
   function imgHydrate_(cfg) {
@@ -951,7 +952,7 @@
   function applyConfig(cfg) {
     imgHydrate_(cfg);
     if (cfg.license) renderSub(cfg.license);
-    CFG = cfg; CUR = cfg.settings.currency || '₱'; applyBoxFs();
+    CFG = cfg; CUR = cfg.settings.currency || '₱'; applyBoxFs(); smallApply_();      // update 88
     HOLS = holMap_(cfg.holidays);      // update 51
     RESORTS = {};
     cfg.resorts.forEach(function(r){ RESORTS[r.name] = r; });
@@ -1471,7 +1472,8 @@
   var hasConflict = false;
   var SAVE_BTNS = ['btnDownload', 'btnSaveRecord', 'btnSaveChanges', 'btnSaveGen', 'btnSaveOnly'];
   function datesUnchanged_() { return !!(editing && editing.original && editing.original.checkIn === $('checkIn').value && editing.original.checkOut === $('checkOut').value); }
-  function conflictBlocks_() { return hasConflict && !datesUnchanged_(); }
+  function dblWarn_() { var r = RESORTS[$('resort').value] || {}; return r.dblWarn === true; }      // update 88: this resort is set to Warn only
+  function conflictBlocks_() { return hasConflict && !datesUnchanged_() && !dblWarn_(); }
   var CONFLICT_MSG = 'These dates overlap another booking at this resort. Change the check-in or check-out before saving.';
   function syncSaveLock_() {
     var block = conflictBlocks_();
@@ -1490,7 +1492,7 @@
     var hits = upcoming.filter(overlaps);
     if (hits.length) {
       hasConflict = true;
-      w.innerHTML = '<b>Date conflict</b>' + (datesUnchanged_() ? ' (already saved this way; you can still save other changes)' : ' &mdash; saving is blocked until the dates are changed') + ': ' + hits.map(function(b){
+      w.innerHTML = '<b>Date conflict</b>' + (datesUnchanged_() ? ' (already saved this way; you can still save other changes)' : dblWarn_() ? ' &mdash; this resort is set to Warn only, so you can still save' : ' &mdash; saving is blocked until the dates are changed') + ': ' + hits.map(function(b){
         return esc(b.name) + ' &middot; ' + esc(b.invoiceNo) + ' (' + fmtDateTime(b.checkIn.replace(' ','T')) + ' to ' + fmtDateTime(b.checkOut.replace(' ','T')) + ')';
       }).join('; ');
       w.style.display = 'block';
@@ -2860,6 +2862,7 @@
   function tmark_(label, ms) { try { if (window.RD_TIMING_MARK) window.RD_TIMING_MARK(label, ms); } catch (e) {} }
   // "Saved" no longer waits for the lists (about 1 s): the Dashboard, Upcoming list and agents refresh in one background call.
   function refreshAfterSave_(data, res) {
+    try { if (res && res.ok !== false) ADMS.chime(); } catch (e) {}      // update 88
     try { if (data && res && res.ok !== false) patchAfterSave_(data, res); } catch (e) {}      // update 63
     if (!(window.google && google.script) || !TOKEN) return;
     var token = TOKEN, fallback = function(){ if (token !== TOKEN) return; dashLoadedAt = 0; loadUpcoming(); loadMarketers(); };
@@ -3276,6 +3279,7 @@
   window.addEventListener('resize', fitPreview);
   /* ---------- screens: menu / form / report ---------- */
   function showScreen(n) {
+    setTimeout(function(){ try { ADMS.bar(); } catch (e) {} }, 0);      // update 88
     $('menuScreen').style.display = (n === 'menu') ? '' : 'none';
     $('app').style.display = (n === 'form') ? '' : 'none';
     $('reportScreen').style.display = (n === 'report') ? '' : 'none';
@@ -3814,6 +3818,436 @@
   }
   function renderAdmin() {
     renderResortList(); renderTimesAndFees(); renderBiz(); renderSec(); renderHol(true);
+    ADMS.after();      // update 88: settings by scope
+  }
+  /* ---------- update 88: Admin Settings by scope ----------
+   * The five tabs become two scopes: Whole account (global, plus "This device" items) and Per resort (a resort pill bar).
+   * The existing panels and the resort editor's sections are moved (same ids, same save functions) into collapsible
+   * sections; a sticky bar counts unsaved changes and saves them with the existing Save buttons (now hidden).
+   * Copy settings uses the existing calls (saveResort, saveTypeTimes, saveFeesForResort). */
+  var ADMS = (function(){
+    var built = false, SCOPE = 'g', SEL = '', NEWRES = false, DIRTY = {}, OPEN = {}, Q = '';
+    var LS_ACC = 'rd_adm_acc', LS_SCOPE = 'rd_adm_scope', LS_RES = 'rd_adm_res';
+    var SAVE_BTN = { biz: 'btnSaveBiz', hol: 'btnSaveHol', cmv: 'btnSaveCmv', times: 'btnSaveTimes', fees: 'btnSaveFees', res: 'btnResSave' };
+    var MSG = { biz: 'bizMsg', hol: 'admHolMsg', cmv: 'cmvMsg', times: 'admTimesMsg', fees: 'admFeesMsg', res: 'resEdMsg' };
+    var PART_NAME = { biz: 'business settings', hol: 'holidays', cmv: 'calendar view', times: 'times', fees: 'add-ons and amenities', res: 'resort details' };
+    var RES_PARTS = { res: 1, times: 1, fees: 1 };
+    var CHEV = '<svg class="as-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+    function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+    function badge(kind, name) {
+      if (kind === 'g') return '<span class="as-b as-bg">Global</span>';
+      if (kind === 'd') return '<span class="as-b as-bd">This device</span>';
+      return '<span class="as-b as-br" data-asr>Per-resort: ' + esc(name || SEL || '') + '</span>';
+    }
+    function card(node, kind) {      // a moved panel gets its scope badge at the top
+      if (!node || node.__as) return node; node.__as = 1;
+      node.classList.add('as-card'); node.setAttribute('data-as-scope', kind);
+      var b = el('div', 'as-bl', badge(kind)); node.insertBefore(b, node.firstChild);
+      return node;
+    }
+    function acc(id, title, sub, kind) {
+      var d = el('details', 'as-acc'); d.setAttribute('data-acc', id);
+      d.innerHTML = '<summary><span class="as-t"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span>' + badge(kind) + CHEV + '</summary><div class="as-in"></div>';
+      var o = OPEN[id]; d.open = o === undefined ? /^(g-acct|r-prof)$/.test(id) : !!o;
+      d.addEventListener('toggle', function(){ if (d.__q) return; OPEN[id] = d.open ? 1 : 0; ls(LS_ACC, JSON.stringify(OPEN)); if (d.open && id === 'g-acct') sesLoad(); });
+      return d;
+    }
+    function inner(d) { return d.querySelector('.as-in'); }
+    function panelOf(id) { var n = $(id); return n ? (n.closest('.panel') || n) : null; }
+    function hideBtn(id) { var b = $(id); if (b) b.classList.add('as-hid'); }
+    // The resort editor (#resEdBg .list) split at each h2: {Basics: [nodes], ...}
+    function edGroups() {
+      var list = document.querySelector('#resEdBg .list'), out = {}, cur = null;
+      if (!list) return out;
+      Array.prototype.slice.call(list.childNodes).forEach(function(n){
+        if (n.nodeType === 1 && n.tagName === 'H2') { cur = n.textContent.trim(); out[cur] = { h: n, nodes: [] }; return; }
+        if (cur) out[cur].nodes.push(n);
+      });
+      return out;
+    }
+    function group(g, name, kind) {
+      var x = g[name]; if (!x) return null;
+      var c = el('div', 'panel as-card as-grp'); c.setAttribute('data-as-scope', kind || 'r');
+      c.appendChild(el('div', 'as-bl', badge(kind || 'r')));
+      c.appendChild(x.h); x.nodes.forEach(function(n){ c.appendChild(n); });
+      return c;
+    }
+    function devLabel() {
+      var u = navigator.userAgent || '', os = /iPhone/.test(u) ? 'iPhone' : /iPad|Macintosh.*Mobile/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Mac OS X/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : 'Device';
+      var br = /Edg\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /FxiOS|Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'Browser';
+      return os + ' · ' + br + (window.matchMedia && matchMedia('(display-mode: standalone)').matches ? ' (app)' : '');
+    }
+    function ago(ms) {
+      var m = Math.round((Date.now() - ms) / 60000);
+      return !ms ? '' : m < 2 ? 'now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+    }
+    // ---------- build once ----------
+    function build() {
+      if (built) return; built = true;
+      try { OPEN = JSON.parse(ls(LS_ACC) || '{}') || {}; } catch (e) { OPEN = {}; }
+      SCOPE = ls(LS_SCOPE) === 'r' ? 'r' : 'g';
+      var tabs = $('admTabs'), wrap = tabs.parentNode;
+      tabs.classList.add('as-hid');
+      var head = el('div', 'as-head',
+        '<div class="as-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="asQ" type="search" placeholder="Search settings..." aria-label="Search settings" autocomplete="off"></div>' +
+        '<div class="as-seg" role="tablist" aria-label="Settings scope"><button type="button" role="tab" data-as-scope-btn="g">Whole account<small>Global · all resorts</small></button><button type="button" role="tab" data-as-scope-btn="r">Per resort<small id="asSegR"></small></button></div>');
+      wrap.insertBefore(head, tabs.nextSibling);
+      var G = el('div', 'as-scope'); G.id = 'asG';
+      var R = el('div', 'as-scope'); R.id = 'asR';
+      head.parentNode.insertBefore(R, head.nextSibling); head.parentNode.insertBefore(G, head.nextSibling);
+      G.appendChild(el('p', 'as-lead', badge('g') + ' These apply to your whole account and every resort. Items marked ' + badge('d') + ' change only this phone or computer.'));
+      // ---- Whole account: Account, security & access
+      var A = acc('g-acct', 'Account, security & access', 'Business name, PINs, signed-in devices, this device', 'g'); G.appendChild(A);
+      var bizP = panelOf('bz_name');
+      var nameIn = $('bz_name'), nameLb = nameIn.previousElementSibling && nameIn.previousElementSibling.tagName === 'LABEL' ? nameIn.previousElementSibling : null;
+      if (nameLb) nameLb.setAttribute('for', 'bz_name');
+      var nameCard = el('div', 'panel as-card'); nameCard.setAttribute('data-as-scope', 'g'); nameCard.appendChild(el('div', 'as-bl', badge('g'))); nameCard.appendChild(el('h2', '', 'Business'));
+      if (nameLb) nameCard.appendChild(nameLb); nameCard.appendChild(nameIn); inner(A).appendChild(nameCard);
+      var pinCard = el('div', 'panel as-card', '<div class="as-bl">' + badge('g') + '</div><h2>Booking PIN</h2><p class="adm-hint">The 6-digit PIN that opens the app on every device. Changing it also removes biometric login on all devices.</p>' +
+        '<div class="row"><div><label for="asPinOld">Current PIN</label><input id="asPinOld" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password"></div><div><label for="asPin1">New PIN</label><input id="asPin1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div><label for="asPin2">Confirm new PIN</label><input id="asPin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>' +
+        '<div class="adm-btns"><button type="button" class="primary" id="asPinGo">Change booking PIN</button></div><div class="adm-msg" id="asPinMsg"></div>');
+      pinCard.setAttribute('data-as-scope', 'g'); inner(A).appendChild(pinCard);
+      inner(A).appendChild(card(panelOf('secEmail') || document.querySelector('#tab_sec .panel'), 'g'));
+      var ses = el('div', 'panel as-card', '<div class="as-bl">' + badge('g') + '</div><h2>Signed-in devices</h2><p class="adm-hint">Devices signed in to this account. Devices signed in before this update show after their next sign-in.</p><div class="as-ses" id="asSes"><p class="adm-hint">Loading...</p></div>' +
+        '<div class="adm-btns"><button type="button" class="ghost" id="asSesOut">Sign out all other devices</button></div><div class="adm-msg" id="asSesMsg"></div>');
+      ses.id = 'asSesCard'; ses.setAttribute('data-as-scope', 'g'); inner(A).appendChild(ses);
+      inner(A).appendChild(el('h3', 'as-sub', 'This device only'));
+      ['bioPanel', 'uiPanel', 'instPanel', 'dlPanel'].forEach(function(id){ if ($(id)) inner(A).appendChild(card($(id), 'd')); });
+      // ---- Subscription
+      var S = acc('g-sub', 'Subscription & billing', 'Plan, renewal and payment, cancel', 'g'); G.appendChild(S);
+      var sub = el('div', 'panel as-card', '<div class="as-bl">' + badge('g') + '</div><h2>Your plan</h2><p class="as-plan" id="asPlan"></p><p class="adm-hint">Renew with the QR payment, see the renewal details, refresh discounts or cancel in the subscription window (also the ⏳ button at the top of the Dashboard).</p>' +
+        '<div class="adm-btns"><button type="button" class="primary" id="asSubGo">Open subscription &amp; renewal</button></div>');
+      sub.setAttribute('data-as-scope', 'g'); inner(S).appendChild(sub);
+      // ---- Defaults
+      var D = acc('g-def', 'Booking & display defaults', 'Calendar, offline, alerts, money, receipts, holidays, data', 'g'); G.appendChild(D);
+      var sw = function(id, t, h){ return '<div class="as-sw"><span><b>' + t + '</b><small>' + h + '</small></span><input type="checkbox" class="rdsw" role="switch" id="' + id + '" aria-label="' + attr(t) + '"></div>'; };
+      var small = el('div', 'panel as-card', '<div class="as-bl">' + badge('g') + '</div><h2>Calendar, offline and alerts</h2>' +
+        sw('bz_todayAnim', 'Animated border on today’s date', 'Off: a still teal border.') +
+        sw('bz_offline', 'Offline booking safeguard', 'Save bookings on this device when there is no internet and send them later. Off: the form waits for the internet.') +
+        sw('bz_bell', 'Bell for ended bookings', 'The Dashboard bell listing ended bookings that need attention.') +
+        sw('bz_sound', 'Sound when a booking is saved', 'A short chime on the device that saves it.') +
+        '<p class="adm-hint as-old" id="asSmallOld" hidden>These switches need the server update 80.</p>');
+      small.id = 'asSmall'; small.setAttribute('data-as-scope', 'g'); inner(D).appendChild(small);
+      if ($('cmvPanel')) inner(D).appendChild(card($('cmvPanel'), 'g'));
+      inner(D).appendChild(card(bizP, 'g'));
+      inner(D).appendChild(card(panelOf('admHol'), 'g'));
+      var data = el('div', 'panel as-card', '<div class="as-bl">' + badge('g') + '</div><h2>Data &amp; sync</h2><p class="adm-hint">Your bookings are kept in your Google Sheet. Use these to get a fresh copy now or to send bookings saved while offline.</p>' +
+        '<div class="adm-btns"><button type="button" class="ghost" id="asRefresh">Refresh all data</button><button type="button" class="ghost" id="asSync">Sync offline bookings now</button></div><div class="adm-msg" id="asDataMsg"></div>');
+      data.setAttribute('data-as-scope', 'g'); inner(D).appendChild(data);
+      // ---- Per resort
+      R.appendChild(el('div', 'as-rbar',
+        '<div class="as-pills" role="tablist" aria-label="Resort" id="asPills"></div>' +
+        '<div class="as-ed"><span class="as-b as-br" data-asr id="asEdB"></span><span class="as-edt">Changes here affect only this resort.</span><button type="button" class="ghost as-copy" id="asCopy">⧉ Copy settings…</button></div>'));
+      R.appendChild($('resEdMsg'));
+      var g = edGroups(), gk = function(n){ return Object.keys(g).filter(function(k){ return k.toLowerCase().indexOf(n.toLowerCase()) === 0; })[0] || n; }, P1 = acc('r-prof', 'Resort profile & identity', 'Name, active, ownership, contact, map, public page', 'r'), P2 = acc('r-rule', 'Booking rules & automation', 'Automatic settlement, double booking, times, numbering, fields', 'r'),
+          P3 = acc('r-add', 'Add-ons & amenities', 'Chargeable add-ons and free amenities', 'r'), P4 = acc('r-rcpt', 'Receipts & guest templates', 'Template, colours, terms, field names, preview', 'r');
+      [P1, P2, P3, P4].forEach(function(p){ R.appendChild(p); });
+      var basics = group(g, 'Basics'); if (basics) inner(P1).appendChild(basics);
+      ['Ownership', 'Contact on the receipt', 'Public page', 'Calendar colors'].forEach(function(n){ var c = group(g, gk(n)); if (c) inner(P1).appendChild(c); });
+      var contact = inner(P1).querySelector('#re_web'); contact = contact ? contact.closest('.panel') : null;
+      if (contact) contact.appendChild(el('div', 'as-map', '<label for="re_map">Google Maps link (optional)</label><input id="re_map" maxlength="300" placeholder="https://maps.app.goo.gl/..."><p class="hint">Used for the Map button on the resort’s public page. Paste the Share link from Google Maps.</p>'));
+      var del = el('div', 'adm-btns as-del', '<button type="button" class="btn-cancel" id="asDel">Delete this resort</button>'); inner(P1).appendChild(del);
+      var rules = el('div', 'panel as-card as-grp', '<div class="as-bl">' + badge('r') + '</div><h2>Automation</h2>'); rules.setAttribute('data-as-scope', 'r');
+      if ($('re_autoW')) rules.appendChild($('re_autoW'));
+      rules.appendChild(el('div', 'as-dbl', '<div class="as-dblh"><b>Double-booking protection</b><small>Block: a booking that overlaps another at this resort cannot be saved. Warn only: it shows the overlap but lets you save (for resorts that take several groups).</small></div>' +
+        '<div class="as-chips" role="radiogroup" aria-label="Double-booking protection"><label><input type="radio" name="re_dbl" id="re_dblB" value="block"> Block</label><label><input type="radio" name="re_dbl" id="re_dblW" value="warn"> Warn only</label></div>'));
+      inner(P2).appendChild(rules);
+      inner(P2).appendChild(card(panelOf('admTimes'), 'r'));
+      ['Invoice numbering', 'Required booking fields', 'Custom booking fields', 'Fields on booking confirmations'].forEach(function(n){ var c = group(g, gk(n)); if (c) inner(P2).appendChild(c); });
+      inner(P3).appendChild(card(panelOf('admFees'), 'r')); inner(P3).appendChild(card(panelOf('admAmen'), 'r'));
+      ['Receipt look', 'Terms, notes and extras', 'Field names'].forEach(function(n){ var c = group(g, gk(n)); if (c) inner(P4).appendChild(c); });
+      Object.keys(g).forEach(function(n){ if (g[n].h.parentNode && g[n].h.parentNode.classList && !g[n].h.parentNode.classList.contains('as-grp')) { var c = group(g, gk(n)); if (c) inner(P4).appendChild(c); } });      // any other section
+      var pv = el('div', 'adm-btns'); pv.appendChild($('btnResPreview')); inner(P4).appendChild(pv);
+      // the old tab panels that are now empty or replaced
+      var tfFirst = panelOf('admResort'); if (tfFirst) tfFirst.classList.add('as-hid');
+      ['tab_resorts', 'tab_tf', 'tab_hol', 'tab_biz', 'tab_sec'].forEach(function(id){ if ($(id)) $(id).classList.add('as-hid'); });
+      Object.keys(SAVE_BTN).forEach(function(k){ hideBtn(SAVE_BTN[k]); });
+      // events
+      head.addEventListener('click', function(e){ var b = e.target.closest('[data-as-scope-btn]'); if (b) scope(b.getAttribute('data-as-scope-btn')); });
+      $('asQ').addEventListener('input', function(){ Q = this.value.trim().toLowerCase(); search(); });
+      $('asPills').addEventListener('click', function(e){
+        var b = e.target.closest('[data-asp]'); if (!b) return;
+        var n = b.getAttribute('data-asp');
+        if (n === '+') return want('+');
+        if (n !== SEL || NEWRES) want(n);
+      });
+      $('asPills').addEventListener('keydown', function(e){
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        var bs = Array.prototype.slice.call(this.querySelectorAll('[data-asp]')), i = bs.indexOf(document.activeElement); if (i < 0) return;
+        e.preventDefault(); bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length].focus();
+      });
+      $('asCopy').addEventListener('click', copyOpen);
+      $('asDel').addEventListener('click', function(){ var b = document.querySelector('#resList [data-del="' + (window.CSS && CSS.escape ? CSS.escape(SEL) : SEL) + '"]'); if (b) b.click(); });
+      $('asPinGo').addEventListener('click', pinChange);
+      $('asSesOut').addEventListener('click', sesOut);
+      $('asSubGo').addEventListener('click', function(){ var b = $('btnSub'); if (b) b.click(); });
+      $('asRefresh').addEventListener('click', function(){ admMsg('asDataMsg', 'Refreshing...'); loadAdmin(); try { if (typeof loadDashboard === 'function') loadDashboard(true); } catch (e) {} setTimeout(function(){ admMsg('asDataMsg', 'Refreshed from your Google Sheet.', 'ok'); }, 1500); });
+      $('asSync').addEventListener('click', function(){ try { OFF.sync(); admMsg('asDataMsg', 'Sending bookings saved offline (if any)...', 'ok'); } catch (e) { admMsg('asDataMsg', 'Nothing to send.', 'ok'); } });
+      // dirty tracking
+      var watch = function(node, part){ if (!node) return; ['input', 'change'].forEach(function(t){ node.addEventListener(t, function(e){ if (e.target && e.target.id === 'asQ') return; mark(part); }); }); };
+      watch(bizP, 'biz'); watch(nameCard, 'biz'); watch(small, 'biz'); watch(panelOf('admHol'), 'hol'); watch($('cmvPanel'), 'cmv');
+      watch(panelOf('admTimes'), 'times'); watch(panelOf('admFees'), 'fees'); watch(panelOf('admAmen'), 'fees');
+      [P1, P2, P4].forEach(function(p){ watch(inner(p), 'res'); });
+      ['admTimes', 'admFees', 'admAmen', 'admHol'].forEach(function(id){ var n = panelOf(id); if (n) n.addEventListener('click', function(e){ if (e.target.closest('button') && !/^btnSave/.test(e.target.closest('button').id || '')) setTimeout(function(){ mark(id === 'admTimes' ? 'times' : id === 'admFees' ? 'fees' : id === 'admAmen' ? 'fees' : 'hol'); }, 0); }); });
+      inner(P1).addEventListener('click', function(e){ if (e.target.closest('button') && e.target.closest('#re_logoBox, #re_bgBox, .pub-box')) setTimeout(function(){ mark('res'); }, 0); });
+      var bar = el('div', 'as-bar', '<div class="as-barm"><b><i class="as-dot"></i><span id="asBarN"></span></b><span id="asBarW"></span></div><button type="button" class="ghost" id="asBarX">Discard</button><button type="button" class="primary" id="asBarS">Save</button>');
+      bar.id = 'asBar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Unsaved changes'); document.body.appendChild(bar);
+      $('asBarS').addEventListener('click', saveAll); $('asBarX').addEventListener('click', discard);
+      var sh = el('div', 'modal-bg as-sheet', '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="asShT"><header><h3 id="asShT"></h3><button class="x" type="button" data-as-x aria-label="Close">&times;</button></header><div class="list" id="asShB"></div></div>');
+      sh.id = 'asShBg'; document.body.appendChild(sh);
+      sh.addEventListener('click', function(e){ if (e.target === sh || e.target.closest('[data-as-x]')) sheet(false); });
+      scope(SCOPE, true);
+    }
+    // ---------- scope, search ----------
+    function scope(s, quiet) {
+      SCOPE = s === 'r' ? 'r' : 'g'; ls(LS_SCOPE, SCOPE);
+      Array.prototype.forEach.call(document.querySelectorAll('[data-as-scope-btn]'), function(b){ var on = b.getAttribute('data-as-scope-btn') === SCOPE; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+      search();
+      if (!quiet) { var w = document.querySelector('#adminScreen .as-head'); if (w && w.getBoundingClientRect().top < 0) w.scrollIntoView({ block: 'start' }); }
+    }
+    function search() {
+      var G = $('asG'), R = $('asR'); if (!G) return;
+      Array.prototype.forEach.call(document.querySelectorAll('.as-qhide'), function(n){ n.classList.remove('as-qhide'); });
+      if (!Q) {
+        G.hidden = SCOPE !== 'g'; R.hidden = SCOPE !== 'r';
+        Array.prototype.forEach.call(document.querySelectorAll('#adminScreen details.as-acc'), function(d){ var o = OPEN[d.getAttribute('data-acc')]; d.__q = 1; d.open = o === undefined ? /^(g-acct|r-prof)$/.test(d.getAttribute('data-acc')) : !!o; setTimeout(function(){ d.__q = 0; }); });
+        $('asNoHit') && $('asNoHit').remove(); return;
+      }
+      G.hidden = R.hidden = false; var hits = 0;
+      Array.prototype.forEach.call(document.querySelectorAll('#adminScreen details.as-acc'), function(d){
+        var any = 0;
+        Array.prototype.forEach.call(d.querySelectorAll('.as-in > .as-card, .as-in > .panel'), function(c){
+          var ok = c.textContent.toLowerCase().indexOf(Q) >= 0 || Array.prototype.some.call(c.querySelectorAll('input[placeholder]'), function(i){ return i.placeholder.toLowerCase().indexOf(Q) >= 0; });
+          c.classList.toggle('as-qhide', !ok); if (ok) any++;
+        });
+        d.classList.toggle('as-qhide', !any); d.__q = 1; d.open = !!any; setTimeout(function(){ d.__q = 0; }); hits += any;
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('#asG > .as-lead, #asR > .as-rbar'), function(n){ n.classList.toggle('as-qhide', !hits); });
+      if (!hits && !$('asNoHit')) { var p = el('p', 'as-nohit', 'No settings match. Try another word.'); p.id = 'asNoHit'; $('asR').parentNode.insertBefore(p, $('asR').nextSibling); }
+      if (hits && $('asNoHit')) $('asNoHit').remove();
+    }
+    // ---------- resorts ----------
+    function names() { return ((CFG && CFG.resorts) || []).map(function(r){ return r.name; }); }
+    function pills() {
+      var list = (CFG && CFG.resorts) || [];
+      $('asPills').innerHTML = list.map(function(r){
+        var on = !NEWRES && r.name === SEL, c = (CFG.calView && CFG.calView.rs && CFG.calView.rs[r.name] && CFG.calView.rs[r.name].c) || '';
+        return '<button type="button" role="tab" class="as-pill" data-asp="' + attr(r.name) + '" aria-selected="' + on + '"' + (on ? '' : ' tabindex="-1"') + '>' + (c ? '<i style="background:' + attr(c) + '"></i>' : '') + esc(r.name) + (r.active === false ? ' <small>inactive</small>' : '') + '</button>';
+      }).join('') + (NEWRES ? '<button type="button" role="tab" class="as-pill" aria-selected="true">New resort</button>' : '') + '<button type="button" class="as-pill add" data-asp="+">+ Add resort</button>';
+      var nm = NEWRES ? 'New resort' : SEL;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-asr]'), function(b){ b.textContent = 'Per-resort: ' + nm; });
+      $('asSegR').textContent = nm; $('asCopy').hidden = NEWRES || list.length < 2; $('asDel').parentNode.hidden = NEWRES;
+    }
+    function select(n) {
+      var ns = names();
+      if (n === '+') { NEWRES = true; openResortEditor(''); }
+      else {
+        NEWRES = false; SEL = ns.indexOf(n) >= 0 ? n : (ns.indexOf(ls(LS_RES)) >= 0 ? ls(LS_RES) : ns[0] || '');
+        if (SEL) { ls(LS_RES, SEL); openResortEditor(SEL); if ($('admResort')) { $('admResort').value = SEL; admLastResort = SEL; admDirty.times = admDirty.fees = false; renderTimesAndFees(); } }
+      }
+      ['res', 'times', 'fees'].forEach(function(k){ delete DIRTY[k]; });
+      pills(); bar(); edExtras();
+    }
+    function resDirty() { return Object.keys(DIRTY).some(function(k){ return RES_PARTS[k]; }); }
+    function want(n) {
+      if (!resDirty()) { select(n); return; }
+      var from = NEWRES ? 'the new resort' : SEL;
+      sheet(true, 'Save changes to ' + from + ' first?', '<p class="adm-hint">You changed settings for ' + esc(from) + '. Switching now would lose them.</p><div class="adm-btns as-two"><button type="button" class="ghost" id="asSwD">Discard &amp; switch</button><button type="button" class="primary" id="asSwS">Save &amp; switch</button></div>');
+      $('asSwD').onclick = function(){ sheet(false); select(n); };
+      $('asSwS').onclick = function(){ sheet(false); saveAll(function(ok){ if (ok) select(n); }); };
+    }
+    function edExtras() {      // the fields this update adds to the resort form
+      var r = NEWRES ? null : RESORTS[SEL], has = (CFG.resorts || []).some(function(x){ return 'dblWarn' in x; });
+      var m = $('re_map'); if (m) { m.value = (r && r.mapLink) || ''; m.closest('.as-map').hidden = !has; }
+      var dw = !!(r && r.dblWarn); $('re_dblB').checked = !dw; $('re_dblW').checked = dw; document.querySelector('.as-dbl').hidden = !has;
+    }
+    // ---------- dirty / save bar ----------
+    function mark(p) { if (!built) return; DIRTY[p] = 1; bar(); }
+    function bar() {
+      var ks = Object.keys(DIRTY), b = $('asBar'); if (!b) return;
+      var vis = ks.length > 0 && $('adminScreen').style.display !== 'none';
+      b.classList.toggle('show', vis); document.documentElement.classList.toggle('as-dirty', vis);
+      if (!ks.length) return;
+      $('asBarN').textContent = ks.length + ' unsaved change' + (ks.length === 1 ? '' : 's');
+      var rs = ks.some(function(k){ return RES_PARTS[k]; }), gs = ks.some(function(k){ return !RES_PARTS[k]; }), nm = NEWRES ? 'the new resort' : SEL;
+      $('asBarW').textContent = rs && gs ? 'Whole account + ' + nm : rs ? 'Only ' + nm : 'Whole account (all resorts)';
+    }
+    function saveAll(done) {
+      var order = ['biz', 'hol', 'cmv', 'times', 'fees', 'res'].filter(function(k){ return DIRTY[k]; }), bad = [];
+      if (!order.length) { if (typeof done === 'function') done(true); return; }
+      var sb = $('asBarS'); setBusy(sb, true, 'Saving...');
+      (function next(i){
+        if (i >= order.length) {
+          setBusy(sb, false); bar();
+          if (bad.length) notify('Not saved: ' + bad.join(', ') + '. See the message in that section.', 'err');
+          else { notify('Saved.', 'ok'); chime(); }
+          if (typeof done === 'function') done(!bad.length); return;
+        }
+        var k = order[i], btn = $(SAVE_BTN[k]);
+        if (k === 'res' && !resValid()) { bad.push(PART_NAME[k]); next(i + 1); return; }
+        if (!btn) { delete DIRTY[k]; next(i + 1); return; }
+        var m = $(MSG[k]); if (m) { m.textContent = ''; m.className = 'adm-msg'; }
+        btn.click();
+        var t0 = Date.now();
+        (function wait(){
+          if (btn.disabled && Date.now() - t0 < 90000) { setTimeout(wait, 250); return; }
+          setTimeout(function(){
+            var mm = $(MSG[k]), err = mm && /err/.test(mm.className);
+            if (err) { bad.push(PART_NAME[k]); var a = mm.closest('details'); if (a) a.open = true; } else delete DIRTY[k];
+            next(i + 1);
+          }, 200);
+        })();
+      })(0);
+    }
+    function resValid() {
+      var m = $('re_map'), v = m && !m.closest('.as-map').hidden ? m.value.trim() : '';
+      if (v && !/^https:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)[^\s<>"']*$/i.test(v) && !/^-?\d{1,2}(\.\d+)?\s*,\s*-?\d{1,3}(\.\d+)?$/.test(v)) {
+        admMsg('resEdMsg', 'The map link must be a Google Maps link (https://maps.app.goo.gl/...) or coordinates.', 'err'); m.focus(); return false;
+      }
+      return true;
+    }
+    function discard() {
+      var ks = Object.keys(DIRTY); DIRTY = {};
+      if (ks.some(function(k){ return k === 'biz' || k === 'cmv'; })) { renderBiz(); }
+      if (ks.indexOf('hol') >= 0) renderHol(true);
+      if (ks.some(function(k){ return RES_PARTS[k]; })) select(NEWRES ? '' : SEL);
+      bar(); notify('Changes discarded.', 'ok');
+    }
+    function chime() {
+      if (!(CFG && CFG.settings && CFG.settings.soundOn)) return;
+      try { var A = window.AudioContext || window.webkitAudioContext, c = new A(), o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(880, c.currentTime); o.frequency.setValueAtTime(1320, c.currentTime + .09);
+        g.gain.setValueAtTime(.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(.18, c.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + .32);
+        o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .34); setTimeout(function(){ try { c.close(); } catch (e) {} }, 600); } catch (e) {}
+    }
+    // ---------- sheets ----------
+    function sheet(on, title, html) {
+      var bg = $('asShBg'); if (!on) { bg.style.display = 'none'; return; }
+      $('asShT').textContent = title; $('asShB').innerHTML = html; bg.style.display = 'flex';
+      var f = bg.querySelector('button.primary, button'); if (f) setTimeout(function(){ try { f.focus(); } catch (e) {} }, 30);
+    }
+    // ---------- Copy settings ----------
+    var COPY_RECEIPT = ['style', 'title', 'c1', 'c2', 'terms', 'notes', 'deposit', 'termsHeading', 'exclHeading', 'thanks', 'sigLeft', 'sigRight', 'labels', 'bullets', 'addonMode', 'amenTitle'];
+    var COPY_RULES = ['autoSettle', 'dblWarn', 'optional', 'hide', 'custom', 'invoiceMode'];
+    function copyOpen() {
+      if (resDirty()) { notify('Save or discard your changes to ' + SEL + ' first.', 'err'); return; }
+      var others = names().filter(function(n){ return n !== SEL; });
+      sheet(true, 'Copy settings from ' + SEL,
+        '<p class="adm-hint">Pick the resorts to copy to, then what to copy. A resort’s own name, logo, photo, contacts, map, public page, ownership and invoice prefix and next number are never copied.</p>' +
+        '<p class="as-shh">Copy to</p><div class="as-tochips">' + others.map(function(n){ return '<button type="button" class="as-pill" aria-pressed="false" data-cpto="' + attr(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
+        '<p class="as-shh">What to copy</p>' +
+        '<label class="as-sw"><span><b>Booking rules</b><small>Automatic settlement, double booking, check-in / check-out times, booking fields, numbering style</small></span><input type="checkbox" class="rdsw" role="switch" id="cpRules" checked></label>' +
+        '<label class="as-sw"><span><b>Receipt look &amp; terms</b><small>Template, colours, title, terms, notes, deposit, field names, thank-you and signature lines</small></span><input type="checkbox" class="rdsw" role="switch" id="cpRcpt"></label>' +
+        '<label class="as-sw"><span><b>Add-ons &amp; amenities</b><small>Replaces the other resort’s list</small></span><input type="checkbox" class="rdsw" role="switch" id="cpAdd"></label>' +
+        '<div class="adm-msg" id="cpMsg"></div><div class="adm-btns as-two"><button type="button" class="ghost" data-as-x>Cancel</button><button type="button" class="primary" id="cpGo">Copy</button></div>');
+      if (window.SWX) try { SWX.turn(); } catch (e) {}
+      $('asShB').querySelector('.as-tochips').addEventListener('click', function(e){ var b = e.target.closest('[data-cpto]'); if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); });
+      $('cpGo').addEventListener('click', copyGo);
+    }
+    function copyTimes_(res) {      // the shape saveTimes sends
+      var T = admData && admData.types && admData.types[res]; if (!T) return null;
+      var t = {}; TYPE_KEYS.forEach(function(k){ var c = T[k] || {}; t[k] = { inT: c.inT, outT: c.outT, days: c.days ? 1 : 0, enabled: c.enabled !== false, label: c.label || '' }; });
+      t.custom = { label: (T.custom && T.custom.label) || '' }; return t;
+    }
+    function copyFees_(res) {      // the shape saveFees sends (add-ons and free amenities)
+      return ((admData && admData.fees) || []).filter(function(f){ return f.resort === res; }).map(function(f){ return { name: f.name, amount: Number(f.amount) || 0, desc: f.desc || '', active: f.active !== false }; });
+    }
+    function copyGo() {
+      var to = Array.prototype.map.call(document.querySelectorAll('[data-cpto][aria-pressed=true]'), function(b){ return b.getAttribute('data-cpto'); });
+      var pr = { rules: $('cpRules').checked, rcpt: $('cpRcpt').checked, add: $('cpAdd').checked };
+      if (!to.length) { admMsg('cpMsg', 'Pick at least one resort to copy to.', 'err'); return; }
+      if (!pr.rules && !pr.rcpt && !pr.add) { admMsg('cpMsg', 'Turn on at least one thing to copy.', 'err'); return; }
+      var src = RESORTS[SEL] || {}, jobs = [], go = $('cpGo');
+      var srcTimes = copyTimes_(SEL);
+      to.forEach(function(n){
+        var tgt = RESORTS[n]; if (!tgt) return;
+        if (pr.rules || pr.rcpt) jobs.push(function(cb){
+          var o = JSON.parse(JSON.stringify(tgt)); delete o.row; o.origName = n;
+          (pr.rules ? COPY_RULES : []).concat(pr.rcpt ? COPY_RECEIPT : []).forEach(function(k){ if (k in src) o[k] = JSON.parse(JSON.stringify(src[k])); });
+          RUN.withSuccessHandler(function(r){ cb(r && r.ok === false ? n + ': ' + r.message : ''); }).withFailureHandler(function(e){ cb(n + ': ' + e.message); }).saveResort(TOKEN, ADMIN_TOKEN, n, o);
+        });
+        if (pr.rules && srcTimes) jobs.push(function(cb){
+          RUN.withSuccessHandler(function(r){ cb(r && r.ok === false ? n + ' times: ' + r.message : ''); }).withFailureHandler(function(e){ cb(n + ' times: ' + e.message); }).saveTypeTimes(TOKEN, ADMIN_TOKEN, n, srcTimes);
+        });
+        if (pr.add) jobs.push(function(cb){
+          var items = copyFees_(SEL);
+          RUN.withSuccessHandler(function(r){ cb(r && r.ok === false ? n + ' add-ons: ' + r.message : ''); }).withFailureHandler(function(e){ cb(n + ' add-ons: ' + e.message); }).saveFeesForResort(TOKEN, ADMIN_TOKEN, n, items);
+        });
+      });
+      setBusy(go, true, 'Copying...'); admMsg('cpMsg', '');
+      var errs = [];
+      (function run(i){
+        if (i >= jobs.length) {
+          setBusy(go, false);
+          if (errs.length) { admMsg('cpMsg', 'Some parts were not copied: ' + errs.join(' · '), 'err'); loadAdmin(); return; }
+          sheet(false); notify('Copied from ' + SEL + ' to ' + to.join(', ') + '.', 'ok'); chime(); loadAdmin(); return;
+        }
+        jobs[i](function(err){ if (err) errs.push(err); run(i + 1); });
+      })(0);
+    }
+    // ---------- account cards ----------
+    function pinChange() {
+      var o = $('asPinOld').value, n1 = $('asPin1').value, n2 = $('asPin2').value, b = $('asPinGo');
+      if (!/^\d{6}$/.test(o)) { admMsg('asPinMsg', 'Enter your current 6-digit PIN.', 'err'); return; }
+      if (!/^\d{6}$/.test(n1)) { admMsg('asPinMsg', 'The new PIN must be exactly 6 digits.', 'err'); return; }
+      if (n1 !== n2) { admMsg('asPinMsg', 'The new PIN and the confirmation do not match.', 'err'); return; }
+      if (n1 === o) { admMsg('asPinMsg', 'The new PIN must be different from the current PIN.', 'err'); return; }
+      setBusy(b, true, 'Saving...');
+      RUN.withSuccessHandler(function(res){
+        setBusy(b, false);
+        if (res && res.ok) { try { OFF.pinSet(n1); } catch (e) {} ['asPinOld', 'asPin1', 'asPin2'].forEach(function(id){ $(id).value = ''; }); admMsg('asPinMsg', 'Booking PIN changed. Use the new PIN from now on.', 'ok'); }
+        else admMsg('asPinMsg', (res && res.message) || 'The PIN was not changed.', 'err');
+      }).withFailureHandler(function(e){ setBusy(b, false); admMsg('asPinMsg', 'Could not change the PIN: ' + e.message, 'err'); }).changePin(o, n1, LKEY);
+    }
+    function sesLoad() {
+      var box = $('asSes'); if (!box || PROVIDER) { if ($('asSesCard')) $('asSesCard').hidden = !!PROVIDER; return; }
+      RUN.withSuccessHandler(function(r){
+        if (!r || !r.list) { $('asSesCard').hidden = true; return; }
+        box.innerHTML = r.list.length ? r.list.map(function(x){ return '<div class="as-sesr"><span>' + esc(x.d || 'Device') + (x.me ? ' <b class="as-me">This device</b>' : '') + '</span><small>' + esc(ago(x.s || x.at)) + '</small></div>'; }).join('') : '<p class="adm-hint">No other devices are listed yet.</p>';
+        $('asSesOut').disabled = !r.list.some(function(x){ return !x.me; });
+      }).withFailureHandler(function(e){ if (/not a function|Unknown|not found/i.test(e.message || '')) { $('asSesCard').hidden = true; return; } box.innerHTML = '<p class="adm-hint">Could not load the list.</p>'; })
+        .listSessions(TOKEN, ADMIN_TOKEN, devLabel());
+    }
+    function sesOut() {
+      var b = $('asSesOut');
+      if (!confirm('Sign out every other device? They go back to the PIN screen. This device stays signed in.')) return;
+      setBusy(b, true, 'Signing out...');
+      RUN.withSuccessHandler(function(r){ setBusy(b, false); if (r && r.ok) { admMsg('asSesMsg', r.count ? 'Signed out ' + r.count + ' other device' + (r.count === 1 ? '' : 's') + '.' : 'No other devices were signed in.', 'ok'); sesLoad(); } else admMsg('asSesMsg', (r && r.message) || 'Not done.', 'err'); })
+        .withFailureHandler(function(e){ setBusy(b, false); admMsg('asSesMsg', e.message, 'err'); }).signOutOthers(TOKEN, ADMIN_TOKEN);
+    }
+    function plan() {
+      var p = $('asPlan'); if (!p) return;
+      var b = $('btnSub'), t = b && b.textContent ? b.textContent.replace(/^\s*⏳\s*/, '') : '';
+      p.textContent = t || (LIC && LIC.lifetime ? 'Lifetime license' : 'See the subscription window for your plan and end date.');
+      $('asSubGo').hidden = !b;
+    }
+    function smallFill() {
+      var s = (CFG && CFG.settings) || {}, has = 'todayAnim' in s;
+      if (!$('bz_todayAnim')) return;
+      $('bz_todayAnim').checked = s.todayAnim !== false; $('bz_offline').checked = s.offlineOn !== false; $('bz_bell').checked = s.bellOn !== false; $('bz_sound').checked = s.soundOn === true;
+      ['bz_todayAnim', 'bz_offline', 'bz_bell', 'bz_sound'].forEach(function(id){ $(id).disabled = !has; $(id).setAttribute('aria-checked', String($(id).checked)); });
+      $('asSmallOld').hidden = has;
+    }
+    // ---------- after every Admin Settings load ----------
+    function after() {
+      build();
+      var keep = NEWRES ? '+' : SEL || (resEd && resEd.orig) || '';
+      DIRTY = {}; smallFill(); plan(); select(keep); bar();
+      if ($('asSesCard') && document.querySelector('details[data-acc="g-acct"]').open) sesLoad();
+      if (window.SWX) try { SWX.turn(); } catch (e) {}
+      try { if (typeof Bio !== 'undefined') Bio.panel(true); } catch (e) {}
+      if (Q) search();
+    }
+    function saved(n) { NEWRES = false; if (n) { SEL = n; ls(LS_RES, n); } }      // after Save resort (a new or renamed resort stays selected)
+    return { after: after, saved: saved, inline: function(){ return built; }, mark: mark, bar: bar, chime: chime, smallFill: smallFill, dev: devLabel, saveAll: saveAll };
+  })();
+  // update 88: the account switches (Settings sheet, server update 80) that change how the app looks or behaves
+  function asOpt_(id) { var e = $(id); return e && !e.disabled ? e.checked : undefined; }      // update 88: left out = kept by the server
+  function smallApply_() {
+    var s = (CFG && CFG.settings) || {}, h = document.documentElement;
+    h.classList.toggle('td-still', s.todayAnim === false);
+    h.classList.toggle('no-bell', s.bellOn === false);
   }
 
   // ----- holidays (update 51): one list for all resorts, shown one year at a time; Save sends the whole list -----
@@ -4053,6 +4487,7 @@
     $('bz_name').value = s.businessName; $('bz_cur').value = s.currency; $('bz_prefix').value = s.invoicePrefix;
     $('bz_calendar').checked = s.pinCalendar !== false;
     cmvRender_();      // update 86
+    try { ADMS.smallFill(); } catch (e) {}      // update 88
     $('bz_upcoming').checked = s.showUpcomingBanner !== false; $('bz_inhouse').checked = s.showInHouseBanner !== false; $('bz_referral').checked = s.showReferralBanner !== false;
     $('bz_agent').checked = s.agentEnabled; $('bz_pcts').value = s.agentOptions.join(', '); $('bz_pctdef').value = s.agentDefault;
     $('bz_modes').value = (s.paymentModes || []).join(', '); $('bz_proof').value = (s.proofModes || []).join(', ');
@@ -4107,7 +4542,7 @@
         pinCalendar:$('bz_calendar').checked, agentEnabled:$('bz_agent').checked, agentOptions:$('bz_pcts').value, agentDefault:parseFloat($('bz_pctdef').value),
         showUpcomingBanner:$('bz_upcoming').checked,showInHouseBanner:$('bz_inhouse').checked,showReferralBanner:$('bz_referral').checked,
         taggedWords:$('bz_words').value, tagColor:$('bz_color').value, boxFontSize:boxFs,
-        paymentModes:$('bz_modes').value, proofModes:$('bz_proof').value}, { withConfig: 1 });
+        paymentModes:$('bz_modes').value, proofModes:$('bz_proof').value, todayAnim: asOpt_('bz_todayAnim'), offlineOn: asOpt_('bz_offline'), bellOn: asOpt_('bz_bell'), soundOn: asOpt_('bz_sound')}, { withConfig: 1 });
   }
 
   // ----- security -----
@@ -4166,7 +4601,7 @@
     $('re_lblRent').textContent = 'Total rent amount (' + CUR + ') *';
     showRentBox();
     admMsg('resEdMsg', '');
-    $('resEdBg').style.display = 'flex';
+    if (!ADMS.inline()) $('resEdBg').style.display = 'flex';      // update 88: shown inline under Per resort
   }
   // ----- booking details table layout (kept for both receipt styles; the list shows the style chosen above) -----
   function tableLayoutEditorName(key) {
@@ -4246,6 +4681,7 @@
       invoiceMode: $('re_invMode').value, invoicePrefix: $('re_invPrefix').value.trim(), invoiceNext: Number($('re_invNext').value),
       hide: Array.prototype.filter.call(document.querySelectorAll('[data-re-field]'), function(el){return !el.checked;}).map(function(el){return el.getAttribute('data-re-field');}),
       optional: Array.prototype.filter.call(document.querySelectorAll('[data-re-required]'), function(el){return !el.checked;}).map(function(el){return el.getAttribute('data-re-required');}),
+      mapLink: $('re_map') && !$('re_map').closest('.as-map').hidden ? $('re_map').value.trim() : undefined, dblWarn: $('re_dblW') && !$('re_dblW').closest('.as-dbl').hidden ? $('re_dblW').checked : undefined,      // update 88
       name: name, active: $('re_active').checked, autoSettle: $('re_autoSettle').checked, style: $('re_style').value, headerName: $('re_header').value.trim() || name, title: $('re_title').value.trim(),
       contactPerson: $('re_person').value.trim(), phone: $('re_phone').value.trim(), address: $('re_address').value.trim(), web: $('re_web').value.trim(),
       c1: $('re_c1').value, c2: $('re_c2').value, terms: $('re_terms').value, notes: $('re_notes').value, deposit: $('re_deposit').value.trim(),
@@ -4308,7 +4744,7 @@
         });
         (function run(i){
           if (i >= jobs.length) {
-            setBusy($('btnResSave'), false); $('resEdBg').style.display = 'none';
+            setBusy($('btnResSave'), false); $('resEdBg').style.display = 'none'; ADMS.saved(o.name);      // update 88
             loadAdmin(); admMsg('resMsg', 'Saved "' + o.name + '".', 'ok'); return;
           }
           jobs[i](function(res){ if (res && res.ok === false) { setBusy($('btnResSave'), false); admMsg('resEdMsg', res.message, 'err'); return; } run(i + 1); });
@@ -7339,7 +7775,8 @@
       }).withFailureHandler(function(){}).offlinePrep(tok, d);
     }
     /* ---- the prompt ---- */
-    function canOff() { return !PROVIDER && !!snap && snap.k === LKEY && !!snap.cfg && (realTok_() || TOKEN === 'offline' || !!pinRec()); }
+    function canOff() { var st = (CFG && CFG.settings) || (snap && snap.cfg && snap.cfg.settings) || {}; if (st.offlineOn === false) return false;      // update 88: Offline booking safeguard off
+      return !PROVIDER && !!snap && snap.k === LKEY && !!snap.cfg && (realTok_() || TOKEN === 'offline' || !!pinRec()); }
     function ask(why) {
       if (!tried && readyP) { readyP.then(function(){ ask(why); }); return true; }
       if (on || asked || !canOff()) return false;
