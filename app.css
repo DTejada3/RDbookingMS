@@ -1764,6 +1764,51 @@
   .mv-sg.mv-in.cr, .mv-sg.mv-mid.cr { padding-right:0; } .mv-sg.mv-out.cl, .mv-sg.mv-mid.cl { padding-left:0; }
   .mv-ls.many .mv-sg s.mv-cn { display:none; }
   @container mvc (min-width:600px) { .mv-sg { font-size:11px; padding:0 5px; letter-spacing:0; } .mv-sg s.mv-cn ~ b, .mv-sg b ~ s.mv-cn { margin-left:4px; } .mv-sg .mv-tw { display:inline; } .mv-sg .mv-tn { display:none; } }
+  /* UPDATE 92: checkbox drop-down filters, Clear filters and removable tags (Upcoming, Closed bookings, Expenses); both looks */
+  .toolbar > #upSearch { flex:1 1 100%; width:100%; }
+  .toolbar > #upResortW, .toolbar > #upStatusW { flex:1 1 140px; min-width:0; }
+  .msf-chk .msf-btn { min-height:44px; padding:6px 12px; border-radius:12px; font-size:15px; }
+  .msf-chk .msf-tx { flex:1; min-width:0; display:block; }
+  .msf-chk .msf-l { display:block; font-size:12px; line-height:1.15; font-weight:600; color:#64748B; }
+  .msf-chk .msf-v { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .msf-chk .msf-btn.on { background:#F0FDFA; border-color:#0F766E; box-shadow:inset 0 0 0 1px #0F766E; }
+  .msf-chk .msf-btn.on .msf-v { color:#0F766E; }
+  .msf-chk .msf-pop { z-index:9050; padding:6px; border-radius:14px; box-shadow:0 12px 30px rgba(15,23,42,.18); min-width:220px; overflow:auto; }
+  .msf-ol { display:flex; flex-direction:column; }
+  .msf-o { display:flex; align-items:center; gap:12px; width:100%; min-height:44px; padding:0 10px; margin:0; border:0; border-radius:10px; background:none; color:#1E293B; font:inherit; font-size:15px; font-weight:500; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .msf-o:hover { background:#F1F5F9; }
+  .msf-o:focus-visible { outline:2px solid #0F766E; outline-offset:-2px; }
+  .msf-o .msf-ot { flex:1; min-width:0; }
+  .msf-o i { font-style:normal; font-size:12px; font-weight:700; color:#475569; background:#F1F5F9; border-radius:999px; padding:1px 8px; }
+  .msf-oall { font-weight:700; border-bottom:1px solid #E2E8F0; border-radius:10px 10px 0 0; margin-bottom:4px; }
+  .msf-bx { width:20px; height:20px; flex:none; border:2px solid #94A3B8; border-radius:5px; background:#fff; display:grid; place-items:center; }
+  .msf-o[aria-checked="true"] .msf-bx { background:#0F766E; border-color:#0F766E; }
+  .msf-o[aria-checked="true"] .msf-bx::after { content:''; width:5px; height:10px; border:solid #fff; border-width:0 2.5px 2.5px 0; transform:translateY(-1px) rotate(45deg); }
+  .msf-chk .msf-ft { margin-top:4px; padding:6px 4px 2px; bottom:-6px; }
+  .msf-chk .msf-ft button { flex:1; min-height:42px; justify-content:center; border-radius:10px; }
+  .msf-chk .msf-ft .msf-x { border:1px solid #E2E8F0; text-decoration:none; color:#1E293B; }
+  .msf-reset { border:0; background:none; color:#BE123C; min-height:44px; padding:0 6px; margin-top:0; }
+  .msf-reset b { background:#FFE4E6; color:#BE123C; }
+  .msf-tags { display:flex; flex-wrap:wrap; gap:6px; flex:1 1 100%; width:100%; }
+  .msf-tags[hidden] { display:none; }
+  .msf-tag { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:0 6px 0 10px; margin:0; border:0; border-radius:999px; background:#CCFBF1; color:#0F766E; font:inherit; font-size:13px; font-weight:600; cursor:pointer; width:auto; }
+  .msf-tag span { font-size:17px; line-height:1; }
+  .msf-tag:focus-visible, .msf-reset:focus-visible { outline:2px solid #0F766E; outline-offset:2px; }
+  .rep-filters > .msf-tags { flex:1 1 100%; }
+  .rep-filters > .msf-reset { align-self:center; flex:none; }
+  html.dark .msf-chk .msf-l { color:#94A3B8 !important; }
+  html.dark .msf-chk .msf-btn.msf-btn.on { background:#042F2E !important; }
+  html.dark .msf-chk .msf-btn.on .msf-v { color:#5EEAD4 !important; }
+  html.dark .msf-o.msf-o { color:#E2E8F0 !important; background:none !important; }
+  html.dark .msf-o.msf-o:hover { background:#1E293B !important; }
+  html.dark .msf-o i { background:#1E293B !important; color:#CBD5E1 !important; }
+  html.dark .msf-oall.msf-oall { border-color:#334155 !important; }
+  html.dark .msf-bx.msf-bx { background:#0F172A !important; border-color:#64748B !important; }
+  html.dark .msf-o[aria-checked="true"] .msf-bx.msf-bx { background:#14B8A6 !important; border-color:#14B8A6 !important; }
+  html.dark .msf-chk .msf-ft .msf-x.msf-x { color:#E2E8F0 !important; border-color:#334155 !important; }
+  html.dark .msf-reset.msf-reset { color:#FDA4AF !important; background:none !important; }
+  html.dark .msf-reset.msf-reset b { background:#4C0519 !important; color:#FDA4AF !important; }
+  html.dark .msf-tag.msf-tag { background:#134E4A !important; color:#99F6E4 !important; }
   /* UPDATE 91: crop window for the resort logo and background photo; both looks */
   #rcBg { position:fixed; inset:0; z-index:9100; display:none; align-items:flex-end; justify-content:center; background:rgba(15,23,42,.6); }
   #rcBg .rc-card { background:#fff; color:#1E293B; width:100%; max-width:560px; max-height:100vh; max-height:100dvh; display:flex; flex-direction:column; border-radius:18px 18px 0 0; padding-bottom:env(safe-area-inset-bottom); font-family:Inter, Arial, sans-serif; }

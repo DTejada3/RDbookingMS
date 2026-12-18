@@ -15,7 +15,7 @@
       var p = m.s.previousElementSibling; if (p && p.tagName === 'LABEL') return p.textContent.trim();
       return m.s.getAttribute('aria-label') || 'Filter';
     }
-    function inline(m) { var n = opts(m.s).length; return m.cfg.inline === true || (m.cfg.inline !== false && n <= (m.cfg.max || INLINE_MAX)); }
+    function inline(m) { if (m.cfg.check) return false; var n = opts(m.s).length; return m.cfg.inline === true || (m.cfg.inline !== false && n <= (m.cfg.max || INLINE_MAX)); }
     function chip(m, o, on) {
       var n = m.n[o.v];
       return '<button type="button" class="msf-c' + (on ? ' on' : '') + '" data-msv="' + h(o.v) + '" aria-pressed="' + on + '">' +
@@ -26,6 +26,13 @@
       return '<button type="button" class="msf-c msf-all' + (m.on.length ? '' : ' on') + '" data-msv="" aria-pressed="' + !m.on.length + '">' + h(allTxt(m)) + '</button>' +
         list.map(function (o) { return chip(m, o, m.on.indexOf(o.v) >= 0); }).join('') +
         (m.on.length ? '<button type="button" class="msf-x" data-msclr="1">Clear<b>' + m.on.length + '</b></button>' : '');
+    }
+    function checks(m) {      // update 92: checkbox rows (cfg.check)
+      var list = opts(m.s);
+      return '<button type="button" class="msf-o msf-oall" role="menuitemcheckbox" aria-checked="' + !m.on.length + '" data-msv=""><span class="msf-bx" aria-hidden="true"></span><span class="msf-ot">' + h(allTxt(m)) + '</span></button>' +
+        list.map(function (o) { var on = m.on.indexOf(o.v) >= 0, n = m.n[o.v];
+          return '<button type="button" class="msf-o" role="menuitemcheckbox" aria-checked="' + on + '" data-msv="' + h(o.v) + '"><span class="msf-bx" aria-hidden="true"></span><span class="msf-ot">' + h(o.t) + '</span>' + (n != null ? '<i>' + h(n) + '</i>' : '') + '</button>';
+        }).join('');
     }
     function btnText(m) {
       if (!m.on.length) return allTxt(m);
@@ -39,19 +46,39 @@
         m.w.className = 'msf msf-in' + (m.cfg.cls ? ' ' + m.cfg.cls : '');
         m.w.innerHTML = '<div class="msf-row" role="group" aria-label="' + lab + ' (choose one or more)">' + chips(m) + '</div>';
       } else {
-        m.w.className = 'msf msf-dd' + (m.open ? ' open' : '') + (m.cfg.cls ? ' ' + m.cfg.cls : '');
+        m.w.className = 'msf msf-dd' + (m.cfg.check ? ' msf-chk' : '') + (m.open ? ' open' : '') + (m.cfg.cls ? ' ' + m.cfg.cls : '');
+        if (m.cfg.check) {      // update 92: one button (label + choice), a checkbox list, Clear and Done
+          m.w.innerHTML = '<button type="button" class="msf-btn' + (m.on.length ? ' on' : '') + '" aria-haspopup="true" aria-expanded="' + m.open + '" data-msbtn="1" aria-label="' + lab + ': ' + h(btnText(m)) + '">' +
+            '<span class="msf-tx">' + (m.cfg.lab ? '<span class="msf-l">' + lab + '</span>' : '') + '<span class="msf-v">' + h(btnText(m)) + '</span></span>' +
+            '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
+            '<div class="msf-pop"' + (m.open ? '' : ' hidden') + ' role="group" aria-label="' + lab + ' (choose one or more)"><div class="msf-ol">' + checks(m) + '</div>' +
+            '<div class="msf-ft"><button type="button" class="msf-x" data-msclr="1">Clear</button><button type="button" class="msf-done" data-msdone="1">Done</button></div></div>';
+          if (m.open) place(m);
+        } else
         m.w.innerHTML = '<button type="button" class="msf-btn' + (m.on.length ? ' on' : '') + '" aria-haspopup="true" aria-expanded="' + m.open + '" data-msbtn="1">' +
           '<span class="msf-v">' + h(btnText(m)) + '</span>' + (m.on.length ? '<b class="msf-n" aria-label="' + m.on.length + ' chosen">' + m.on.length + '</b>' : '') +
           '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>' +
           '<div class="msf-pop"' + (m.open ? '' : ' hidden') + ' role="group" aria-label="' + lab + ' (choose one or more)"><div class="msf-row">' + chips(m) + '</div>' +
           '<div class="msf-ft"><button type="button" class="msf-x" data-msclr="1">All / Clear</button><button type="button" class="msf-done" data-msdone="1">Done</button></div></div>';
-        if (m.open) place(m);
+        if (m.open && !m.cfg.check) place(m);
       }
       if (foc !== null) { var b = m.w.querySelector('[data-msv="' + foc.replace(/["\\]/g, '\\$&') + '"]'); if (b) b.focus(); }
       bars();
     }
     function place(m) {
       var p = m.w.querySelector('.msf-pop'); if (!p) return;
+      if (m.cfg.check) {      // update 92: fixed to the screen, so a pop-up or a scrolling panel never cuts it off
+        var br = m.w.querySelector('[data-msbtn]').getBoundingClientRect(), vw0 = document.documentElement.clientWidth, vh = window.innerHeight;
+        p.style.position = 'fixed'; p.style.right = 'auto'; p.style.minWidth = Math.max(220, Math.round(br.width)) + 'px';
+        var below = vh - br.bottom - 12, above = br.top - 12, up = below < 220 && above > below;
+        p.style.maxHeight = Math.max(160, Math.min(420, up ? above - 6 : below - 6)) + 'px';
+        p.style.left = '0px'; var pw = p.getBoundingClientRect().width;
+        var wl = Math.max(8, Math.min(br.left, vw0 - 8 - pw)), wt = up ? Math.max(8, br.top - 6 - p.getBoundingClientRect().height) : br.bottom + 6;
+        p.style.left = wl + 'px'; p.style.top = wt + 'px';
+        var pr = p.getBoundingClientRect();      // a moved or animated parent (the pop-up window) shifts fixed boxes: correct by what really happened
+        if (Math.abs(pr.left - wl) > 1 || Math.abs(pr.top - wt) > 1) { p.style.left = (2 * wl - pr.left) + 'px'; p.style.top = (2 * wt - pr.top) + 'px'; }
+        return;
+      }
       p.style.left = '0px'; p.style.right = 'auto';
       var r = p.getBoundingClientRect(), vw = document.documentElement.clientWidth;
       if (r.right > vw - 8) p.style.left = Math.min(0, vw - 8 - r.right) + 'px';
@@ -82,7 +109,7 @@
       w.addEventListener('click', function (e) {
         var t = e.target.closest ? e.target.closest('button') : null; if (!t || !w.contains(t)) return;
         e.preventDefault(); e.stopPropagation();
-        if (t.hasAttribute('data-msbtn')) { var o = !m.open; closeAll(m); m.open = o; paint(m); if (o) { var f = w.querySelector('.msf-pop .msf-c'); if (f) f.focus(); } return; }
+        if (t.hasAttribute('data-msbtn')) { var o = !m.open; closeAll(m); m.open = o; paint(m); if (o) { var f = w.querySelector('.msf-pop .msf-c, .msf-pop .msf-o'); if (f && !(m.cfg.check && matchMedia('(pointer: coarse)').matches)) f.focus(); } return; }
         if (t.hasAttribute('data-msdone')) { m.open = false; paint(m); var b = w.querySelector('[data-msbtn]'); if (b) b.focus(); return; }
         if (t.hasAttribute('data-msclr')) { m.on = []; sync(m); return; }
         if (!t.hasAttribute('data-msv')) return;
@@ -99,6 +126,7 @@
     }
     document.addEventListener('pointerdown', function (e) { Object.keys(REG).forEach(function (k) { var m = REG[k]; if (m.open && !m.w.contains(e.target)) { m.open = false; paint(m); } }); }, true);
     window.addEventListener('resize', function () { Object.keys(REG).forEach(function (k) { if (REG[k].open) place(REG[k]); }); });
+    document.addEventListener('scroll', function (e) { Object.keys(REG).forEach(function (k) { var m = REG[k]; if (m.open && m.cfg.check && !(e.target.closest && e.target.closest('.msf-pop'))) place(m); }); }, true);      // update 92
     function get(id) { var s = $e(id); return s && s._ms; }
     function vals(id) { var m = get(id); if (m) return m.on.slice(); var s = $e(id); return s && s.value ? [s.value] : []; }
     function has(id, v) { var a = vals(id); return !a.length || a.indexOf(String(v)) >= 0; }
@@ -109,7 +137,14 @@
     function bar(box, onClear) {
       box = $e(box); if (!box || box._msb) return;
       var b = document.createElement('button'); b.type = 'button'; b.className = 'msf-reset'; b.hidden = true;
-      box.appendChild(b); box._msb = { b: b, f: onClear }; BARS.push(box);
+      var t = document.createElement('div'); t.className = 'msf-tags'; t.hidden = true;      // update 92: one tag per choice, tap to remove
+      box.appendChild(b); box.appendChild(t); box._msb = { b: b, t: t, f: onClear }; BARS.push(box);
+      t.addEventListener('click', function (e) {
+        var x = e.target.closest ? e.target.closest('[data-mst]') : null; if (!x) return;
+        var m = get(x.getAttribute('data-mst')), v = x.getAttribute('data-msv'); if (!m) return;
+        m.on = m.on.filter(function (y) { return y !== v; }); sync(m);
+        if (onClear && !m.on.length) { var any = [].some.call(box.querySelectorAll('select.msf-src'), function (s) { return s._ms && s._ms.on.length; }); if (!any) onClear(); }
+      });
       b.addEventListener('click', function () {
         [].forEach.call(box.querySelectorAll('select.msf-src'), function (s) { if (s._ms && s._ms.on.length) { s._ms.on = []; sync(s._ms, true); } });
         bars(); if (onClear) onClear();
@@ -121,6 +156,11 @@
       BARS.forEach(function (box) {
         var n = 0, k = 0; [].forEach.call(box.querySelectorAll('select.msf-src'), function (s) { if (s._ms && s._ms.on.length) { n += s._ms.on.length; k++; } });
         var b = box._msb.b; b.hidden = k < 1; b.innerHTML = 'Clear filters <b>' + n + '</b>';
+        var tg = '', t = box._msb.t;
+        [].forEach.call(box.querySelectorAll('select.msf-src'), function (s) { var m = s._ms; if (!m || !m.cfg.check) return;
+          var all = opts(s); m.on.forEach(function (v) { var o = all.filter(function (x) { return x.v === v; })[0], txt = o ? o.t : v;
+            tg += '<button type="button" class="msf-tag" data-mst="' + h(s.id) + '" data-msv="' + h(v) + '" aria-label="Remove ' + h(label(m)) + ': ' + h(txt) + '">' + h(txt) + '<span aria-hidden="true">&times;</span></button>'; }); });
+        if (t) { t.innerHTML = tg; t.hidden = !tg; }
         b.setAttribute('aria-label', 'Clear filters (' + n + ' chosen)');
       });
     }
@@ -3188,7 +3228,9 @@
   /* ---------- wire up ---------- */
   /* update 82: switches for every tick box, multi-select filter chips */
   SWX.watch('rdsw', '#bioSwitch');
-  ['upResort', 'upStatus', 'clResort', 'clStatus', 'exfResort', 'exfYear', 'exfMonth', 'exfType', 'repResort'].forEach(function(id){ MSF.make(id); });
+  ['upResort', 'upStatus'].forEach(function(id){ MSF.make(id, {check: true, lab: true}); });      // update 92: checkbox drop-downs
+  ['clResort', 'clStatus', 'exfResort', 'exfYear', 'exfMonth', 'exfType'].forEach(function(id){ MSF.make(id, {check: true}); });
+  MSF.make('repResort');
   MSF.bar($('upResort').closest('.toolbar')); MSF.bar($('clResort').closest('.rep-filters')); MSF.bar($('exfResort').closest('.rep-filters'));
   $('upStatus').addEventListener('change', renderUpcoming);
   ['clResort', 'clStatus'].forEach(function(id){ $(id).addEventListener('change', renderClosed); });
