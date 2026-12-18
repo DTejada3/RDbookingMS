@@ -1122,7 +1122,7 @@
   }
   function wizPick(input, kind, txtId, boxId) {
     var f = input.files && input.files[0]; if (!f) return;
-    readPicture(f, kind, function(data){ WZ[kind] = data; $(boxId).innerHTML = '<img alt="" src="' + data + '"><span>Change</span>'; }, 'wizMsg');
+    cropPicture(f, kind, function(data){ WZ[kind] = data; $(boxId).innerHTML = '<img alt="" src="' + data + '"><span>Change</span>'; }, 'wizMsg', ($('wz_name') && $('wz_name').value || '').trim());      // update 91
     input.value = '';
   }
   (function(){
@@ -4746,6 +4746,150 @@
     };
   }
   // shrink a chosen picture in the browser before sending it
+  // ----- update 91: crop window for the resort logo (1:1, round or square frame) and background photo (Wide 16:9 or Receipt 3:4) -----
+  var RCROP = (function(){
+    var KIND = {
+      logo: { title: 'Crop logo', shapes: [['c', 'Round', 1], ['s', 'Square', 1]], out: 512 },
+      bg: { title: 'Crop background photo', shapes: [['w', 'Wide 16:9', 9 / 16], ['r', 'Receipt 3:4', 4 / 3]], out: 900 }
+    };
+    var M = 10, K = 'logo', SH = 'c', RATIO = 1, S = {base: 1, z: 1, x: 0, y: 0, rot: 0}, W = 0, H = 0, MINZ = 1, P = {}, pinch = null, url = '', done = null, liveT = 0, name = '', back = null, wired = false;
+    function el(id) { return document.getElementById(id); }
+    function touch() { try { return matchMedia('(hover: none) and (pointer: coarse)').matches; } catch (e) { return false; } }
+    function st() { return el('rcStage'); } function im() { return el('rcImg'); }
+    function dims() { var r = S.rot % 180, i = im(); return {w: r ? i.naturalHeight : i.naturalWidth, h: r ? i.naturalWidth : i.naturalHeight}; }
+    function layout() { W = st().clientWidth; H = st().clientHeight; var d = dims(); S.base = Math.max((W - 2 * M) / d.w, (H - 2 * M) / d.h); }
+    function fitZ() { var d = dims(), fw = W - 2 * M, fh = H - 2 * M; return (K === 'logo' && SH === 'c' ? fw / Math.hypot(d.w, d.h) : Math.min(fw / d.w, fh / d.h)) / S.base; }
+    function clamp() {      // a picture smaller than the frame (a zoomed-out logo) stays inside it; a bigger one always covers it
+      var d = dims(), k = S.base * S.z, ex = W - M - d.w * k, ey = H - M - d.h * k;
+      S.x = Math.min(Math.max(M, ex), Math.max(Math.min(M, ex), S.x)); S.y = Math.min(Math.max(M, ey), Math.max(Math.min(M, ey), S.y));
+    }
+    function offs(k) { var i = im(), w = i.naturalWidth * k, h = i.naturalHeight * k, r = S.rot; return {x: r === 90 ? h : r === 180 ? w : 0, y: r === 180 ? h : r === 270 ? w : 0}; }
+    function draw() {
+      clamp(); var k = S.base * S.z, o = offs(k), i = im();
+      i.style.width = i.naturalWidth + 'px'; i.style.height = i.naturalHeight + 'px';
+      i.style.transform = 'translate(' + (S.x + o.x) + 'px,' + (S.y + o.y) + 'px) rotate(' + S.rot + 'deg) scale(' + k + ')';
+      clearTimeout(liveT); liveT = setTimeout(live, 60);
+    }
+    function center() { var d = dims(), k = S.base * S.z; S.x = (W - d.w * k) / 2; S.y = (H - d.h * k) / 2; }
+    function init(keepRot) {
+      if (!keepRot) S.rot = 0;
+      layout(); if (W <= 2 * M) return;
+      if (K === 'logo') { var d = dims(), fz = fitZ(), cz = Math.min((W - 2 * M) / d.w, (H - 2 * M) / d.h) / S.base; MINZ = Math.max(0.1, Math.min(0.4, fz)); S.z = Math.max(MINZ, Math.min(1, cz)); }      // starts fitted to the frame
+      else { MINZ = 1; S.z = 1; }
+      el('rcZoom').min = MINZ.toFixed(2); el('rcZoom').value = S.z; center(); draw();
+    }
+    function zoomTo(z, cx, cy) {
+      z = Math.max(MINZ, Math.min(4, z)); if (cx == null) { cx = W / 2; cy = H / 2; }
+      var f = z / S.z; S.x = cx - (cx - S.x) * f; S.y = cy - (cy - S.y) * f; S.z = z; el('rcZoom').value = z; draw();
+    }
+    function shape(s) {
+      var sp = KIND[K].shapes.filter(function(x){ return x[0] === s; })[0] || KIND[K].shapes[0]; SH = sp[0]; RATIO = sp[2];
+      st().style.setProperty('--ar', String(1 / RATIO)); st().classList.toggle('round', K === 'logo' && SH === 'c');
+      Array.prototype.forEach.call(el('rcChips').querySelectorAll('button'), function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-rcs') === SH)); });
+      liveFrame(); requestAnimationFrame(function(){ init(true); });
+    }
+    function liveFrame() {
+      var nm = esc(name || 'Your resort');
+      el('rcLive').innerHTML = K === 'logo'
+        ? '<figure><div class="rc-lg' + (SH === 's' ? ' sq' : '') + '"><canvas id="rcLv1" width="120" height="120"></canvas></div>On receipts</figure><figure><div class="rc-sq"><canvas id="rcLv2" width="120" height="120"></canvas></div>Saved square</figure>'
+        : '<figure><div class="rc-hero"><canvas id="rcLv1" width="360" height="148"></canvas><b>' + nm + '</b></div>Public page header</figure><figure><div class="rc-rc"><canvas id="rcLv2" width="132" height="176"></canvas><i></i><u style="top:26px"></u><u style="top:36px;right:22px"></u><u style="top:46px"></u><u style="top:56px;right:30px"></u></div>Receipt</figure>';
+    }
+    function render(OUT) {      // the framed part at OUT px wide
+      var OH = Math.round(OUT * RATIO), c = document.createElement('canvas'); c.width = OUT; c.height = OH;
+      var x = c.getContext('2d'), sc = OUT / (W - 2 * M), k = S.base * S.z, o = offs(k);
+      if (K === 'bg') { x.fillStyle = '#fff'; x.fillRect(0, 0, OUT, OH); }
+      x.imageSmoothingQuality = 'high';
+      x.setTransform(sc, 0, 0, sc, (S.x - M) * sc, (S.y - M) * sc); x.translate(o.x, o.y); x.rotate(S.rot * Math.PI / 180); x.scale(k, k);
+      x.drawImage(im(), 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
+      return c;
+    }
+    function cover(dst, src) { var g = dst.getContext('2d'), s = Math.max(dst.width / src.width, dst.height / src.height), w = src.width * s, h = src.height * s; g.clearRect(0, 0, dst.width, dst.height); g.drawImage(src, (dst.width - w) / 2, (dst.height - h) / 2, w, h); }
+    function live() { if (!W || el('rcBg').style.display === 'none') return; var c = render(K === 'logo' ? 240 : 480); if (el('rcLv1')) cover(el('rcLv1'), c); if (el('rcLv2')) cover(el('rcLv2'), c); }
+    function close(res) {
+      el('rcBg').style.display = 'none'; document.body.style.overflow = ''; P = {}; pinch = null;
+      if (url) { URL.revokeObjectURL(url); url = ''; }
+      var d = done; done = null;
+      if (back && !touch()) { try { back.focus(); } catch (e) {} } back = null;
+      if (d) d(res || null);
+    }
+    function apply() {
+      if (!W || W !== st().clientWidth) init(true);
+      if (W <= 2 * M) return;
+      var c = render(KIND[K].out);
+      if (K === 'bg' && RATIO > 1) { var t = document.createElement('canvas'); t.width = Math.round(900 / RATIO); t.height = 900; t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); c = t; }      // a tall photo: 900 px on its long side
+      close(c);
+    }
+    function wire() {
+      if (wired) return; wired = true; var s = st();
+      el('rcChips').addEventListener('click', function(e){ var b = e.target.closest('button[data-rcs]'); if (b) shape(b.getAttribute('data-rcs')); });
+      el('rcZoom').addEventListener('input', function(){ zoomTo(+this.value); });
+      el('rcIn').addEventListener('click', function(){ zoomTo(S.z * 1.15); });
+      el('rcOut').addEventListener('click', function(){ zoomTo(S.z / 1.15); });
+      el('rcRot').addEventListener('click', function(){ S.rot = (S.rot + 90) % 360; init(true); });
+      el('rcReset').addEventListener('click', function(){ init(false); });
+      el('rcNo').addEventListener('click', function(){ close(null); });
+      el('rcGo').addEventListener('click', apply);
+      el('rcBg').addEventListener('click', function(e){ if (e.target === el('rcBg')) close(null); });
+      document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && el('rcBg').style.display !== 'none') { e.stopPropagation(); close(null); } }, true);
+      s.addEventListener('pointerdown', function(e){ try { s.setPointerCapture(e.pointerId); } catch (x) {} P[e.pointerId] = {x: e.clientX, y: e.clientY}; s.classList.add('moving'); pinch = null; });
+      s.addEventListener('pointermove', function(e){
+        if (!P[e.pointerId]) return;
+        var prev = P[e.pointerId]; P[e.pointerId] = {x: e.clientX, y: e.clientY}; var k = Object.keys(P);
+        if (k.length >= 2) {
+          var a = P[k[0]], b = P[k[1]], d = Math.hypot(a.x - b.x, a.y - b.y), r = s.getBoundingClientRect();
+          if (pinch) zoomTo(S.z * d / pinch, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+          pinch = d; return;
+        }
+        S.x += e.clientX - prev.x; S.y += e.clientY - prev.y; draw();
+      });
+      function up(e) { delete P[e.pointerId]; pinch = null; if (!Object.keys(P).length) s.classList.remove('moving'); }
+      s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
+      s.addEventListener('wheel', function(e){ e.preventDefault(); var r = s.getBoundingClientRect(); zoomTo(S.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+      s.addEventListener('keydown', function(e){
+        var m = {ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, 10], ArrowDown: [0, -10]}[e.key];
+        if (m) { e.preventDefault(); S.x += m[0]; S.y += m[1]; draw(); }
+        else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomTo(S.z * 1.1); }
+        else if (e.key === '-') { e.preventDefault(); zoomTo(S.z / 1.1); }
+        else if (e.key === 'Enter') { e.preventDefault(); apply(); }
+      });
+      window.addEventListener('resize', function(){ if (el('rcBg').style.display !== 'none') init(true); });
+    }
+    // open(file, 'logo' | 'bg', resort name) → Promise of a canvas (null when cancelled)
+    function open(file, kind, resortName) {
+      wire(); K = kind === 'bg' ? 'bg' : 'logo'; name = resortName || ''; var cfg = KIND[K];
+      el('rcT').textContent = cfg.title;
+      el('rcChips').innerHTML = '<span>Frame</span>' + cfg.shapes.map(function(x){ return '<button type="button" data-rcs="' + x[0] + '" aria-pressed="false">' + x[1] + '</button>'; }).join('');
+      return new Promise(function(ok, no){
+        if (done) close(null);
+        back = document.activeElement; if (back && back.blur) back.blur();      // tap only: no keyboard on phones
+        url = URL.createObjectURL(file); var i = im();
+        i.onload = function(){
+          done = ok; el('rcBusy').hidden = true; el('rcBg').style.display = 'flex'; document.body.style.overflow = 'hidden'; W = 0;
+          shape(K === 'logo' ? 'c' : 'w');
+          if (!touch()) setTimeout(function(){ try { st().focus({preventScroll: true}); } catch (e) {} }, 0);
+        };
+        i.onerror = function(){ if (url) { URL.revokeObjectURL(url); url = ''; } no(new Error('Could not read that picture. Try a JPEG or PNG.')); };
+        el('rcBusy').hidden = false; i.src = url;
+      });
+    }
+    return {open: open, close: function(){ close(null); }, shown: function(){ return el('rcBg').style.display !== 'none'; }};
+  })();
+  // the cropped canvas → saved picture, with the same limits as readPicture (logo 512 px now)
+  function picEncode_(c, kind) {
+    var g = c.getContext('2d'), out;
+    if (kind === 'logo') {
+      out = c.toDataURL('image/png');
+      if (out.length > 150000) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; out = c.toDataURL('image/jpeg', .85); }
+    } else {      // background photo: washed out so the text on top stays easy to read
+      g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', .72);
+    }
+    return out;
+  }
+  function cropPicture(file, kind, cb, messageId, resortName) {
+    RCROP.open(file, kind, resortName).then(function(c){ if (c) cb(picEncode_(c, kind)); })
+      .catch(function(e){ admMsg(messageId || 'resEdMsg', (e && e.message) || 'Could not read that picture.', 'err'); });
+  }
   function readPicture(file, kind, cb, messageId) {
     var rd = new FileReader();
     rd.onload = function(e){
@@ -6004,7 +6148,8 @@
   [['re_logoFile', 'logo'], ['re_bgFile', 'bg']].forEach(function(p){
     $(p[0]).addEventListener('change', function(){
       var f = this.files[0]; if (!f) return;
-      readPicture(f, p[1], function(data){ resEd[p[1]].pending = data; resEd[p[1]].remove = false; setImgPrev(p[1]); });
+      this.value = '';      // update 91: crop first; the same file can be picked again after Cancel
+      cropPicture(f, p[1], function(data){ resEd[p[1]].pending = data; resEd[p[1]].remove = false; setImgPrev(p[1]); }, 'resEdMsg', ($('re_name').value || '').trim());
     });
   });
   $('re_logoRm').addEventListener('click', function(){ resEd.logo.pending = null; resEd.logo.remove = true; $('re_logoFile').value = ''; setImgPrev('logo'); });
@@ -8134,7 +8279,7 @@
       sync: sync, load: load, paint: paint, editing: function(){ return editCid; }
     };
   })();
-  var BACK_CLOSERS = { rvBg: 'btnRvX', pubQrBg: 'btnPubQrX', modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
+  var BACK_CLOSERS = { rcBg: 'rcNo', rvBg: 'btnRvX', pubQrBg: 'btnPubQrX', modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
     prevBg: 'btnPrevClose', cancelBg: 'btnCancelNo', payBg: 'btnPayX', resLimBg: 'btnResLimNo', delResBg: 'btnDelResNo', exBg: 'btnExCancel',
     exPhBg: 'btnExPhClose', exDelBg: 'btnExDelNo', delBkBg: 'btnDelBkNo', alBg: 'btnAlClose', stlBg: 'btnStlNo', subBg: 'btnSubX',
     leaveBg: 'btnStay', confirmBg: 'btnKeep', editBg: 'btnBackEdit', dayBg: 'btnDayClose', shareBg: 'btnShareX', instBg: 'btnInstShX', bioAskBg: 'btnBioNo', offQBg: 'btnOffQX', offKeepBg: 'btnOffKeepNo', offBlkBg: 'btnOffBlkBack' };      // update 78
