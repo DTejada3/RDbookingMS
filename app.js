@@ -2475,13 +2475,15 @@
   /* ---------- CALENDAR MULTI VIEW (update 86) ----------
    * Admin Settings > Business > Calendar (account-wide; the server sends CFG.calView = {on, live, rs: {resort: {c, s}}}).
    * When live (on, two or more active resorts), the Booking Calendar, the PIN-page calendar and Download Image show every
-   * resort in one month: a stay is one bar across its dates in its resort's colour (3 rows a week, then "+N more").
+   * resort in one month (update 89): each date shows one line per booked resort in its colour. A resort keeps one row
+   * (lane) for a run of booked dates in a week, so a stay continues across its dates; two bookings of one resort on the same
+   * date are pieces of that line. The lines shrink to fit the date box, so there is no "+N more".
    * The resort chips hide or show a resort on this device (localStorage rd_mv_hide). Single View is unchanged.
    * rd_mv_on remembers the last answer so the sign-in can ask for every resort's month at once. */
   var MV = (function(){
     var PAL = ['#795548','#E91E63','#7CB342','#0F766E','#1E3A8A','#F59E0B','#7C3AED','#DC2626','#0EA5E9','#475569'];
     var PAL_N = ['Brown','Pink','Green','Teal','Navy','Amber','Purple','Red','Sky blue','Slate'];
-    var HOL_C = '#0d9488', LANES = 3, DARK = '#0f172a';
+    var HOL_C = '#0d9488', DARK = '#0f172a', LN_H = 52, LN_MAX = 16;
     function ea(s) { return esc(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     function hide_() { try { var a = JSON.parse(localStorage.getItem('rd_mv_hide') || '[]'); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; } catch (e) { return []; } }
     function toggle(name) {
@@ -2539,44 +2541,59 @@
       var span = x.first !== x.last;
       return (span ? Number(x.first.slice(8)) + '–' + Number(x.last.slice(8)) + ' ' : '') + tm(x.s) + '–' + tm(x.e);
     }
-    function week_(M, w) {      // the date boxes and bars of one week: {d0, ev (placed), hid [7]}
-      var d0 = w * 7 - M.firstDow + 1, ev = [];
-      for (var k = 0; k < 7; k++) { var d = d0 + k, c = d >= 1 && d <= M.days ? M.cells[d - 1] : null; if (c && c.hol) ev.push({ a: k, z: k, hol: c.hol.map(function(h){ return h.n; }).join(', ') }); }
-      M.items.forEach(function(x){ var a = Math.max(x.a, 1, d0), z = Math.min(x.z, M.days, d0 + 6); if (z >= a) ev.push({ a: a - d0, z: z - d0, x: x }); });
-      var lanes = [], hid = [0, 0, 0, 0, 0, 0, 0], out = [];
-      ev.forEach(function(e){
-        var ln = 0; while ((lanes[ln] || []).some(function(o){ return !(e.z < o.a || e.a > o.z); })) ln++;
-        if (ln >= LANES) { for (var k2 = e.a; k2 <= e.z; k2++) hid[k2]++; return; }
-        (lanes[ln] = lanes[ln] || []).push(e); e.ln = ln; out.push(e);
+    function week_(M, w) {      // update 89: lanes of one week {d0, runs [{n (resort), a, z (0-6), ln}], n (lane count)}
+      var d0 = w * 7 - M.firstDow + 1, runs = [], names = [];
+      for (var k = 0; k < 7; k++) { var c = M.cells[d0 + k - 1]; if (c) c.list.forEach(function(x){ if (names.indexOf(x.resort) < 0) names.push(x.resort); }); }
+      names.sort(function(p, q){ return M.ord.indexOf(p) - M.ord.indexOf(q); });
+      names.forEach(function(n){
+        var st = -1;
+        for (var k2 = 0; k2 <= 7; k2++) {
+          var c2 = k2 < 7 ? M.cells[d0 + k2 - 1] : null, on = !!(c2 && c2.list.some(function(x){ return x.resort === n; }));
+          if (on && st < 0) st = k2;
+          if (!on && st >= 0) { runs.push({ n: n, a: st, z: k2 - 1 }); st = -1; }
+        }
       });
-      return { d0: d0, ev: out, hid: hid };
+      runs.sort(function(p, q){ return (p.a - q.a) || (M.ord.indexOf(p.n) - M.ord.indexOf(q.n)); });
+      var end = [];
+      runs.forEach(function(u){ var i = 0; while (end[i] != null && end[i] >= u.a) i++; end[i] = u.z; u.ln = i; });
+      return { d0: d0, runs: runs, n: Math.max(end.length, 1) };
     }
+    function lanes_(M, W, k) {      // the lines of one date box: [{n, segs: [{x, cl, cr}]}] or null for an empty lane
+      var d = W.d0 + k, c = M.cells[d - 1], out = [];
+      for (var i = 0; i < W.n; i++) {
+        var u = null; W.runs.forEach(function(q){ if (q.ln === i && q.a <= k && q.z >= k) u = q; });
+        if (!u || !c) { out.push(null); continue; }
+        out.push({ n: u.n, segs: c.list.filter(function(x){ return x.resort === u.n; }).map(function(x){ return { x: x, cl: x.a < d, cr: x.z > d }; }) });
+      }
+      return out;
+    }
+    function segTip_(x) { return x.resort + ': ' + barTxt(x) + (x.type ? ' (' + typeTxt_(x) + ')' : ''); }
     function html(M) {
       var now = new Date(), h = '<div class="mv-dow" aria-hidden="true">' + ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(function(w){ return '<span>' + w + '</span>'; }).join('') + '</div>';
       var wk = Math.ceil((M.firstDow + M.days) / 7);
       for (var w = 0; w < wk; w++) {
-        var W = week_(M, w), d0 = W.d0, row = '';
+        var W = week_(M, w), d0 = W.d0, out = '', n = W.n, gap = n <= 3 ? 3 : Math.max(1, Math.round(60 / n) / 10);
         for (var k = 0; k < 7; k++) {
-          var d = d0 + k, inM = d >= 1 && d <= M.days, c = inM ? M.cells[d - 1] : null, dn = new Date(M.y, M.m, d).getDate();
+          var d = d0 + k, inM = d >= 1 && d <= M.days, c = inM ? M.cells[d - 1] : null, dn = new Date(M.y, M.m, d).getDate(), row = '';
           var today = inM && now.getFullYear() === M.y && now.getMonth() === M.m && now.getDate() === d;
           var holTxt = c && c.hol ? c.hol.map(function(x){ return x.n; }).join(', ') : '';
-          var lbl = inM ? MONTHS[M.m] + ' ' + d + ', ' + M.y + ': ' + (c.list.length ? c.list.length + ' booking' + (c.list.length > 1 ? 's' : '') + ' (' + c.list.map(function(x){ return x.resort; }).filter(function(n, i, a){ return a.indexOf(n) === i; }).join(', ') + ')' : 'open all day') + (holTxt ? '. Holiday: ' + holTxt : '') + '. Tap for details.' : '';
-          row += '<div class="mv-dn' + (inM ? ' mv-hit' : ' out') + (today ? ' today' : '') + (holTxt ? ' hol' : '') + (inM && OFF.confDay(c.ds, '') ? ' offc' : '') + '" style="grid-column:' + (k + 1) + '"' +
-                 (inM ? ' role="button" tabindex="0" data-ds="' + c.ds + '" aria-label="' + ea(lbl) + '"' : ' aria-hidden="true"') + '><span>' + dn + '</span></div>';
-          if (today) row += '<i class="mv-td" aria-hidden="true" style="grid-column:' + (k + 1) + ';grid-row:1 / span ' + (LANES + 2) + '"></i>';      // update 87
+          var names = c ? c.list.map(function(x){ return x.resort; }).filter(function(q, i, a){ return a.indexOf(q) === i; }) : [];
+          var lbl = inM ? MONTHS[M.m] + ' ' + d + ', ' + M.y + ': ' + (c.list.length ? names.length + ' resort' + (names.length > 1 ? 's' : '') + ', ' + c.list.length + ' booking' + (c.list.length > 1 ? 's' : '') + ' (' + names.join(', ') + ')' : 'open all day') + (holTxt ? '. Holiday: ' + holTxt : '') + '. Tap for details.' : '';
+          if (today) row += '<i class="mv-td" aria-hidden="true"></i>';      // update 87, inside the date box since update 89
+          row += '<span>' + dn + '</span><i class="mv-hl"' + (holTxt ? ' title="' + ea('Holiday: ' + holTxt) + '"' : ' style="visibility:hidden"') + '></i>';
+          if (inM) row += '<div class="mv-ls' + (n > 3 ? ' many' : '') + '" style="--n:' + n + ';--g:' + gap + 'px">' + lanes_(M, W, k).map(function(L){
+            if (!L) return '<div class="mv-ln"></div>';
+            var r = M.R[L.n] || info(L.n, null, M.ord);
+            return '<div class="mv-ln">' + L.segs.map(function(sg, j){
+              var cls = 'mv-sg' + (sg.cl ? ' cl' : '') + (sg.cr ? ' cr' : '') + (sg.cl && k > 0 ? ' xl' : '') + (sg.cr && k < 6 && d < M.days ? ' xr' : '');
+              var txt = j === 0 && (!sg.cl || k === 0) ? '<b class="mv-l">' + esc(L.n) + '</b><b class="mv-s">' + esc(r.s) + '</b>' : '';
+              return '<i class="' + cls + '" style="background:' + r.c + ';color:' + r.t + '" title="' + ea(segTip_(sg.x)) + '">' + txt + '</i>';
+            }).join('') + '</div>';
+          }).join('') + '</div>';
+          out += '<div class="mv-dn' + (inM ? ' mv-hit' : ' out') + (today ? ' today' : '') + (holTxt ? ' hol' : '') + (inM && OFF.confDay(c.ds, '') ? ' offc' : '') + '"' +
+                 (inM ? ' role="button" tabindex="0" data-ds="' + c.ds + '" aria-label="' + ea(lbl) + '"' : ' aria-hidden="true"') + '>' + row + '</div>';
         }
-        W.ev.forEach(function(e){
-          var ds = dstr(M.y, M.m, d0 + e.a), body, style, tip;
-          if (e.hol) { body = esc(e.hol); style = 'background:' + HOL_C + ';color:#fff'; tip = 'Holiday: ' + e.hol; }
-          else {
-            var r = M.R[e.x.resort] || info(e.x.resort, null, M.ord), t = barTxt(e.x);
-            body = '<span class="mv-l">' + esc(e.x.resort) + ' · </span><span class="mv-s">' + esc(r.s) + ' </span>' + esc(t);
-            style = 'background:' + r.c + ';color:' + r.t; tip = e.x.resort + ': ' + t + (e.x.type ? ' (' + typeTxt_(e.x) + ')' : '');
-          }
-          row += '<div class="mv-bar' + (e.hol ? ' mv-hl' : '') + '" data-ds="' + ds + '" style="grid-row:' + (e.ln + 2) + ';grid-column:' + (e.a + 1) + '/' + (e.z + 2) + ';' + style + '" title="' + ea(tip) + '" aria-hidden="true">' + body + '</div>';
-        });
-        W.hid.forEach(function(n, k3){ if (n) row += '<div class="mv-more" data-ds="' + dstr(M.y, M.m, d0 + k3) + '" style="grid-row:' + (LANES + 2) + ';grid-column:' + (k3 + 1) + '" aria-hidden="true">+' + n + ' more</div>'; });
-        h += '<div class="mv-wk">' + row + '</div>';
+        h += '<div class="mv-wk">' + out + '</div>';
       }
       return h;
     }
@@ -2648,7 +2665,7 @@
     function fit_(g, t, w) { if (g.measureText(t).width <= w) return t; while (t.length > 1 && g.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
     /* Download Image in Multi View: the month with every bar (full resort names), the resort colours as the legend. No guest details. */
     function image(M, logo, msgId) {
-      var SC = 2, W = 1000, pad = 28, F = 'Inter, Arial, sans-serif', cw = (W - pad * 2) / 7, dnH = 26, lnH = 22, rowH = dnH + (LANES + 1) * lnH + 8;
+      var SC = 2, W = 1000, pad = 28, F = 'Inter, Arial, sans-serif', cw = (W - pad * 2) / 7, dnH = 26, holH = 6, lsH = 66, rowH = dnH + holH + lsH + 10;
       var wk = Math.ceil((M.firstDow + M.days) / 7), headH = 96, dowH = 28;
       var mg = document.createElement('canvas').getContext('2d'), keys = M.chips.filter(function(n){ return !M.off[n]; }), lines = [[]], lw = 0;
       mg.font = '600 13px ' + F;
@@ -2678,14 +2695,24 @@
           g.fillText(String(new Date(M.y, M.m, d).getDate()), x0 + cw / 2, top + 18); g.textAlign = 'left';
           if (inM && M.cells[d - 1].hol) { g.strokeStyle = '#dc2626'; g.lineWidth = 2.5; g.strokeRect(x0 + 2, top + 2, cw - 4, rowH - 4); g.lineWidth = 1; g.strokeStyle = '#E2E8F0'; }
         }
-        Wk.ev.forEach(function(e){
-          var bx = pad + cw * e.a + 3, bw = cw * (e.z - e.a + 1) - 6, by = top + dnH + e.ln * lnH, txt, bg, fg;
-          if (e.hol) { txt = e.hol; bg = HOL_C; fg = '#ffffff'; }
-          else { var r = M.R[e.x.resort] || info(e.x.resort, null, M.ord); txt = e.x.resort + ' · ' + barTxt(e.x); bg = r.c; fg = r.t; }
-          g.fillStyle = bg; rr_(g, bx, by, bw, lnH - 3, 5); g.fill();
-          g.fillStyle = fg; g.font = '600 11.5px ' + F; g.fillText(fit_(g, txt, bw - 10), bx + 5, by + 13.5);
-        });
-        Wk.hid.forEach(function(n, k3){ if (n) { g.fillStyle = '#475569'; g.font = '700 11.5px ' + F; g.fillText('+' + n + ' more', pad + cw * k3 + 6, top + dnH + LANES * lnH + 13); } });
+        var n = Wk.n, gap = n <= 3 ? 3 : Math.max(1, 6 / n), lh = Math.min(18, (lsH - gap * (n - 1)) / n), by0 = top + dnH + holH;
+        for (var k2 = 0; k2 < 7; k2++) {
+          var d2 = d0 + k2, x0 = pad + cw * k2; if (d2 < 1 || d2 > M.days) continue;
+          if (M.cells[d2 - 1].hol) { g.fillStyle = HOL_C; g.fillRect(x0 + 5, top + dnH, cw - 10, 3); }
+          lanes_(M, Wk, k2).forEach(function(L, li){
+            if (!L) return;
+            var r = M.R[L.n] || info(L.n, null, M.ord), sw = (cw - 6 - 3 * (L.segs.length - 1)) / L.segs.length, by = by0 + li * (lh + gap);
+            L.segs.forEach(function(sg, j){
+              var bx = x0 + 3 + j * (sw + 3), bw = sw, rad = Math.min(5, lh / 2);
+              if (sg.cl && j === 0) { bx -= 3; bw += 3; }
+              if (sg.cr && j === L.segs.length - 1) bw += 3;
+              g.fillStyle = r.c; rr_(g, bx, by, bw, lh, rad); g.fill();
+              if (sg.cl && j === 0) g.fillRect(bx, by, rad, lh);
+              if (sg.cr && j === L.segs.length - 1) g.fillRect(bx + bw - rad, by, rad, lh);
+              if (j === 0 && (!sg.cl || k2 === 0) && lh >= 13) { g.fillStyle = r.t; g.font = '600 11px ' + F; g.fillText(fit_(g, L.n, bw - 8), bx + 4, by + lh / 2 + 4); }
+            });
+          });
+        }
       }
       var ly = y0 + wk * rowH + 22;
       g.strokeStyle = '#E2E8F0'; g.beginPath(); g.moveTo(pad, ly - 12); g.lineTo(W - pad, ly - 12); g.stroke();
@@ -2698,7 +2725,7 @@
         });
       });
       g.fillStyle = '#5b6f75'; g.font = '500 12.5px ' + F;
-      g.fillText('Each bar is one booking in its resort’s colour, with its dates and times. No guest details are shown.', pad, ly + lines.length * 24 + 12);
+      g.fillText('Each line is one resort in its colour; a stay continues across its dates and a gap separates two bookings on one date. No guest details are shown.', pad, ly + lines.length * 24 + 12);
       var file = 'Calendar_All-resorts_' + M.y + '-' + pad2(M.m + 1) + '.png';
       canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, file); })
         .catch(function(e){ var el = $(msgId || 'calMsg'); if (el) el.textContent = 'Could not save the calendar picture: ' + e.message; });
@@ -7368,7 +7395,7 @@
   }
   function wireDayCells_(gridId, getModel, signedIn) {
     var grid = $(gridId); if (!grid) return;
-    function go(e) { var c = e.target.closest && e.target.closest('.cal-cell[data-ds], .mv-hit[data-ds], .mv-bar[data-ds], .mv-more[data-ds]'); if (c && grid.contains(c)) openDayDetails(getModel(), c.getAttribute('data-ds'), signedIn()); }
+    function go(e) { var c = e.target.closest && e.target.closest('.cal-cell[data-ds], .mv-hit[data-ds]'); if (c && grid.contains(c)) openDayDetails(getModel(), c.getAttribute('data-ds'), signedIn()); }
     grid.addEventListener('click', go);
     grid.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } });
   }

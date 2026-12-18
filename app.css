@@ -1591,10 +1591,8 @@
   .mv-dn.hol span { box-shadow:0 0 0 2px #DC2626; border-radius:6px; }
   .mv-dn.offc span { box-shadow:0 0 0 2px #e11d48; }
   .mv-dn:focus-visible { outline:3px solid #2DD4BF; outline-offset:-3px; }
-  .mv-bar { margin:1px 2px; border-radius:5px; font:600 11px/1.25 Inter,system-ui,sans-serif; padding:3px 5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; min-width:0; }
-  .mv-more { font-size:11px; font-weight:700; color:#475569; padding:1px 5px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
   .mv-l { display:none; }
-  @container mvc (min-width:600px) { .mv-l { display:inline; } .mv-s { display:none; } .mv-bar { font-size:12px; } }
+  @container mvc (min-width:600px) { .mv-l { display:inline; } .mv-s { display:none; } }
   .mv-chips { display:flex; gap:8px; overflow-x:auto; padding:2px 14px 8px; scrollbar-width:none; }
   .mv-chips[hidden], .pc-tools select[hidden], .cal-head select[hidden] { display:none !important; }
   .mv-chip { display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:99px; white-space:nowrap; flex:none; border:1px solid #E2E8F0; background:#fff; color:#0f172a; font:600 13px Inter,system-ui,sans-serif; min-height:36px; cursor:pointer; position:relative; }
@@ -1738,6 +1736,22 @@
   html.dark .as-bg { background:#134E4A !important; color:#99F6E4 !important; } html.dark .as-br { background:#451A03 !important; color:#FDE68A !important; } html.dark .as-bd { background:#1E293B !important; color:#CBD5E1 !important; }
   html.dark .as-chips label { border-color:#475569 !important; } html.dark .as-chips label:has(input:checked) { background:#134E4A !important; border-color:#2DD4BF !important; color:#99F6E4 !important; }
   html.dark .as-sw, html.dark .as-ses .as-sesr, html.dark .as-dbl { border-color:#1E293B !important; }
+  /* UPDATE 89: Multi View, one line per booked resort in each date box, lines shrink to fit; both looks */
+  .mv-wk { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-auto-rows:auto; min-height:0; padding-bottom:0; }
+  .mv-dn { grid-row:auto; position:relative; display:flex; flex-direction:column; gap:3px; padding:4px 3px 6px; min-height:86px; }
+  .mv-dn > span { align-self:center; }
+  .mv-dn > .mv-td { position:absolute; inset:1px; margin:0; border-radius:8px; }
+  .mv-hl { display:block; height:3px; border-radius:2px; background:#0d9488; margin:0 1px; flex:none; }
+  .mv-ls { height:52px; display:flex; flex-direction:column; gap:var(--g,3px); flex:none; }
+  .mv-ln { flex:0 1 16px; min-height:2px; display:flex; gap:3px; }
+  .mv-sg { flex:1 1 0; min-width:0; display:flex; align-items:center; padding:0 4px; overflow:hidden; white-space:nowrap; border-radius:min(5px, calc(52px / var(--n) / 2)); font:700 10px/1 Inter,system-ui,sans-serif; cursor:pointer; position:relative; z-index:1; }
+  .mv-sg b { overflow:hidden; text-overflow:ellipsis; font-weight:700; }
+  .mv-sg.cl { border-top-left-radius:0; border-bottom-left-radius:0; }
+  .mv-sg.cr { border-top-right-radius:0; border-bottom-right-radius:0; }
+  .mv-sg.xl { margin-left:-4px; } .mv-sg.xr { margin-right:-3px; }
+  .mv-ls.many .mv-sg b { display:none; }
+  @container mvc (min-width:600px) { .mv-ls { height:60px; } .mv-ln { flex-basis:18px; } .mv-sg { font-size:11px; padding:0 6px; } .mv-dn { min-height:96px; } }
+  @media (prefers-reduced-motion:no-preference) { .mv-ln { transition:flex-basis .2s; } }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================
