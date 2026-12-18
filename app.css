@@ -1752,6 +1752,18 @@
   .mv-ls.many .mv-sg b { display:none; }
   @container mvc (min-width:600px) { .mv-ls { height:60px; } .mv-ln { flex-basis:18px; } .mv-sg { font-size:11px; padding:0 6px; } .mv-dn { min-height:96px; } }
   @media (prefers-reduced-motion:no-preference) { .mv-ln { transition:flex-basis .2s; } }
+  /* UPDATE 90: Multi View times in the lines, In / Out joined by a line, wrapping Resort colours legend; both looks */
+  .mv-chips { flex-wrap:wrap; overflow-x:visible; gap:6px; padding:0 14px 10px; }
+  .mv-chips .mv-lh { flex-basis:100%; font-size:11.5px; font-weight:700; color:#64748B; text-transform:uppercase; letter-spacing:.04em; }
+  .mv-chip { padding:3px 10px; min-height:28px; font-size:12.5px; gap:6px; }
+  .mv-sg { justify-content:center; padding:0 1px; font-size:9px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .mv-sg b { text-overflow:clip; }
+  .mv-sg .mv-tw { display:none; }
+  .mv-sg s.mv-cn { flex:1 1 0; min-width:0; height:2px; border-radius:1px; background:currentColor; opacity:.85; text-decoration:none; }
+  .mv-sg s.mv-cn ~ b, .mv-sg b ~ s.mv-cn { margin-left:2px; }
+  .mv-sg.mv-in.cr, .mv-sg.mv-mid.cr { padding-right:0; } .mv-sg.mv-out.cl, .mv-sg.mv-mid.cl { padding-left:0; }
+  .mv-ls.many .mv-sg s.mv-cn { display:none; }
+  @container mvc (min-width:600px) { .mv-sg { font-size:11px; padding:0 5px; letter-spacing:0; } .mv-sg s.mv-cn ~ b, .mv-sg b ~ s.mv-cn { margin-left:4px; } .mv-sg .mv-tw { display:inline; } .mv-sg .mv-tn { display:none; } }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

@@ -2515,6 +2515,17 @@
       return { c: c, s: o.s || initials(name), t: ink(c) };
     }
     function tm(d) { return fmtC(d) + 'm'; }
+    function tmW(d) { return fmtC(d).toUpperCase() + 'M'; }      // update 90: 8AM, 12:30PM
+    /* update 90: the text of one piece on one date. kind: 'one' (starts and ends on that date: its range), 'in' (first date
+     * of a longer booking), 'out' (its last date), 'mid' (a date between: only the joining line). shared = the resort's line
+     * holds more than one booking that date, so each piece shows just its time (half a date box is too narrow for more). */
+    function segLbl_(x, ds, shared) {
+      var one = x.first === x.last, kind = one ? 'one' : ds === x.first ? 'in' : ds === x.last ? 'out' : 'mid';
+      if (kind === 'one') return { k: kind, n: shared ? fmtC(x.s) : fmtC(x.s) + '–' + fmtC(x.e), w: shared ? tmW(x.s) : tmW(x.s) + '–' + tmW(x.e) };
+      if (kind === 'in') return { k: kind, n: shared ? fmtC(x.s) : 'In ' + fmtC(x.s), w: shared ? tmW(x.s) : 'In ' + tmW(x.s) };
+      if (kind === 'out') return { k: kind, n: shared ? fmtC(x.e) : 'Out ' + fmtC(x.e), w: shared ? tmW(x.e) : 'Out ' + tmW(x.e) };
+      return { k: kind, n: '', w: '' };
+    }
     function dayNo_(ds, y, m) { var p = ds.split('-').map(Number); return Math.round((new Date(p[0], p[1] - 1, p[2]) - new Date(y, m, 1)) / 86400000) + 1; }
     function typeTxt_(x) { try { return bookingTypeName({ bookType: x.type, checkIn: x.checkIn, checkOut: x.checkOut }, x.resort) || TYPE_LABELS[x.type] || ''; } catch (e) { return TYPE_LABELS[x.type] || ''; } }
     /* ctx: {y, m, hol, rs, order, resorts (names given a chip), pin} */
@@ -2581,12 +2592,15 @@
           var lbl = inM ? MONTHS[M.m] + ' ' + d + ', ' + M.y + ': ' + (c.list.length ? names.length + ' resort' + (names.length > 1 ? 's' : '') + ', ' + c.list.length + ' booking' + (c.list.length > 1 ? 's' : '') + ' (' + names.join(', ') + ')' : 'open all day') + (holTxt ? '. Holiday: ' + holTxt : '') + '. Tap for details.' : '';
           if (today) row += '<i class="mv-td" aria-hidden="true"></i>';      // update 87, inside the date box since update 89
           row += '<span>' + dn + '</span><i class="mv-hl"' + (holTxt ? ' title="' + ea('Holiday: ' + holTxt) + '"' : ' style="visibility:hidden"') + '></i>';
-          if (inM) row += '<div class="mv-ls' + (n > 3 ? ' many' : '') + '" style="--n:' + n + ';--g:' + gap + 'px">' + lanes_(M, W, k).map(function(L){
+          if (inM) row += '<div class="mv-ls' + (n > 4 ? ' many' : '') + '" style="--n:' + n + ';--g:' + gap + 'px">' + lanes_(M, W, k).map(function(L){
             if (!L) return '<div class="mv-ln"></div>';
             var r = M.R[L.n] || info(L.n, null, M.ord);
             return '<div class="mv-ln">' + L.segs.map(function(sg, j){
               var cls = 'mv-sg' + (sg.cl ? ' cl' : '') + (sg.cr ? ' cr' : '') + (sg.cl && k > 0 ? ' xl' : '') + (sg.cr && k < 6 && d < M.days ? ' xr' : '');
-              var txt = j === 0 && (!sg.cl || k === 0) ? '<b class="mv-l">' + esc(L.n) + '</b><b class="mv-s">' + esc(r.s) + '</b>' : '';
+              var lb = segLbl_(sg.x, c.ds, L.segs.length > 1), cn = '<s class="mv-cn" aria-hidden="true"></s>';
+              var tx = lb.k === 'mid' ? '' : '<b class="mv-tn">' + esc(lb.n) + '</b><b class="mv-tw">' + esc(lb.w) + '</b>';
+              var txt = lb.k === 'in' ? tx + cn : lb.k === 'out' ? cn + tx : lb.k === 'mid' ? cn : tx;      // update 90: times only, In → line → Out
+              if (lb.k !== 'one') cls += ' mv-' + lb.k;
               return '<i class="' + cls + '" style="background:' + r.c + ';color:' + r.t + '" title="' + ea(segTip_(sg.x)) + '">' + txt + '</i>';
             }).join('') + '</div>';
           }).join('') + '</div>';
@@ -2598,14 +2612,13 @@
       return h;
     }
     function chipsHtml(M) {
-      return M.chips.map(function(n, i){
+      return '<span class="mv-lh">Resort colours</span>' + M.chips.map(function(n, i){
         var r = M.R[n] || info(n, null, M.ord);
         return '<button type="button" class="mv-chip" data-mvi="' + i + '" aria-pressed="' + !M.off[n] + '" title="' + ea((M.off[n] ? 'Show ' : 'Hide ') + n + ' on this device') + '"><i style="background:' + r.c + '"></i>' + esc(n) + '</button>';
       }).join('');
     }
     function keyHtml(M) {
-      return '<div class="mv-key">' + M.chips.filter(function(n){ return !M.off[n]; }).map(function(n){ var r = M.R[n] || info(n, null, M.ord); return '<span><i style="background:' + r.c + '"></i>' + esc(n) + '</span>'; }).join('') +
-             '<span><i style="background:' + HOL_C + ';border-radius:3px"></i>Holiday</span></div>';
+      return '<div class="mv-key"><span><i style="background:' + HOL_C + ';border-radius:3px"></i>Holiday</span></div>';      // update 90: resort colours are in the legend above the grid
     }
     function chipName(M, el) { var i = Number(el.getAttribute('data-mvi')); return M && M.chips[i]; }
     function timeRows_(x, ds) {
@@ -2709,7 +2722,17 @@
               g.fillStyle = r.c; rr_(g, bx, by, bw, lh, rad); g.fill();
               if (sg.cl && j === 0) g.fillRect(bx, by, rad, lh);
               if (sg.cr && j === L.segs.length - 1) g.fillRect(bx + bw - rad, by, rad, lh);
-              if (j === 0 && (!sg.cl || k2 === 0) && lh >= 13) { g.fillStyle = r.t; g.font = '600 11px ' + F; g.fillText(fit_(g, L.n, bw - 8), bx + 4, by + lh / 2 + 4); }
+              if (lh >= 13) {      // update 90: times, and the line joining In and Out
+                var lb2 = segLbl_(sg.x, M.cells[d2 - 1].ds, L.segs.length > 1), t2 = lb2.k === 'mid' ? '' : fit_(g, lb2.w, bw - 8), ty = by + lh / 2;
+                g.fillStyle = r.t; g.font = '700 11px ' + F; var tw = t2 ? g.measureText(t2).width : 0;
+                if (lb2.k === 'one') g.fillText(t2, bx + (bw - tw) / 2, ty + 4);
+                else {
+                  var tx0 = lb2.k === 'out' ? bx + bw - 5 - tw : bx + 5;
+                  if (t2) g.fillText(t2, tx0, ty + 4);
+                  var l0 = lb2.k === 'in' ? tx0 + tw + 4 : bx, l1 = lb2.k === 'out' ? tx0 - 4 : bx + bw;
+                  g.globalAlpha = .85; if (l1 > l0) g.fillRect(l0, ty - 1, l1 - l0, 2); g.globalAlpha = 1;
+                }
+              }
             });
           });
         }
@@ -2725,7 +2748,7 @@
         });
       });
       g.fillStyle = '#5b6f75'; g.font = '500 12.5px ' + F;
-      g.fillText('Each line is one resort in its colour; a stay continues across its dates and a gap separates two bookings on one date. No guest details are shown.', pad, ly + lines.length * 24 + 12);
+      g.fillText('Each line is one resort in its colour: a time range for a same-day booking, In and Out for a longer one. No guest details.', pad, ly + lines.length * 24 + 12);
       var file = 'Calendar_All-resorts_' + M.y + '-' + pad2(M.m + 1) + '.png';
       canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, file); })
         .catch(function(e){ var el = $(msgId || 'calMsg'); if (el) el.textContent = 'Could not save the calendar picture: ' + e.message; });
