@@ -35,7 +35,8 @@ if (!API || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) throw new Er
 const TEMPLATE = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
 if (!/<!--RD-META-->[\s\S]*<!--\/RD-META-->/.test(TEMPLATE)) throw new Error('404.html has no <!--RD-META--> block');
 const TPL_HASH = crypto.createHash('sha256').update(TEMPLATE).digest('hex').slice(0, 16);
-const MK_TPL = TPL_HASH + '-m3';        // marketer pages: tag layout of 2026-12-11 (a new layout rewrites every page; m3 = og:updated_time, Booking App update 59)
+const MK_TPL = TPL_HASH + '-m4';      // m4 (2026-12-20): the page data (seed.json) is written into the page as window.RD_MK_SEED
+//        // marketer pages: tag layout of 2026-12-11 (a new layout rewrites every page; m3 = og:updated_time, Booking App update 59)
 const MK_PIC_MAX = 600 * 1024;          // bigger preview pictures are often left out by WhatsApp
 // width and height of a JPEG, PNG or WebP picture (null when unknown)
 function imgSize(b) {
@@ -140,7 +141,15 @@ function mkPageHtml(p, s) {
     '<meta name="twitter:description" content="' + esc(s.desc) + '">',
     '<meta name="twitter:image" content="' + esc(img) + '">'
   ]).join('\n');
-  return TEMPLATE.replace(/<!--RD-META-->[\s\S]*<!--\/RD-META-->/, () => '<!--RD-META-->\n' + meta + '\n<!--/RD-META-->');
+  // 2026-12-20 (speed): the marketer's page data, so a first visit draws at once (the showcase still asks for the fresh copy)
+  let seedTag = '';
+  try { const sd = fs.readFileSync(path.join(ROOT, p, 'resorts', 'seed.json'), 'utf8'); if (sd && sd.length < 400000) seedTag = '\n<script>window.RD_MK_SEED=' + sd.trim().replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + ';</script>'; } catch (e) {}
+  return TEMPLATE.replace(/<!--RD-META-->[\s\S]*<!--\/RD-META-->/, () => '<!--RD-META-->\n' + meta + seedTag + '\n<!--/RD-META-->');
+}
+function writeSeed(dir, p, info, now) {      // 2026-12-20: kept beside the page; rewritten only when the data changed
+  const f = path.join(dir, 'seed.json');
+  try { const old = JSON.parse(fs.readFileSync(f, 'utf8')); if (old && JSON.stringify(old.r) === JSON.stringify(info)) return false; } catch (e) {}
+  return writeIfChanged(f, JSON.stringify({ t: now, p, r: info }));
 }
 function removeMk(p) {
   const dir = path.join(ROOT, p, 'resorts');
@@ -159,13 +168,14 @@ async function marketerPages(now) {
   for (const p of Object.keys(live)) {
     const dir = path.join(ROOT, p, 'resorts'), s = state.pages[p];
     if (!s && fs.existsSync(path.join(ROOT, p))) { console.log('marketer skipped (a folder of the website already has this name)', p); continue; }
-    if (s && s.u === live[p] && s.v !== undefined && now - (s.checked || 0) < RECHECK_MS) {      // s.v missing = written before 2026-12-11: fetch again
+    if (s && s.u === live[p] && s.v !== undefined && now - (s.checked || 0) < RECHECK_MS && fs.existsSync(path.join(dir, 'seed.json'))) {      // 2026-12-20: no seed.json yet = fetch once      // s.v missing = written before 2026-12-11: fetch again
       if (state.tpl !== MK_TPL && writeIfChanged(path.join(dir, 'index.html'), mkPageHtml(p, s))) changed++;
       continue;
     }
     let info;
     try { info = await call('getMarketerPage', [p]); } catch (e) { console.log('could not check marketer', p, e.message); continue; }
     if (!info || info.found !== true) { if (s) { removeMk(p); delete state.pages[p]; changed++; console.log('marketer turned off', p); } continue; }
+    if (writeSeed(dir, p, info, now)) changed++;      // 2026-12-20
     const name = String(info.name || p).slice(0, 80), resorts = Array.isArray(info.resorts) ? info.resorts : [];
     const next = { u: live[p], name, desc: mkSummary(name, resorts), photo: '', v: '', checked: now };
     if (p in pic) next.c = pic[p];
@@ -203,6 +213,19 @@ function removePage(p) {
 // 2026-12-12 (License Admin update 20): the /marketers-list link preview picture chosen in the Admin panel. The License
 // Admin's public action 'mlog' gives the picture when it is newer than r/mklist.json; it is written as marketers-list/og.jpg and
 // every /marketers-list/og.jpg link in marketers-list/index.html gets ?v=<save time>, with og:updated_time.
+// 2026-12-20 (speed): marketers-list/data.json = the public listMarketers answer, so a first visit draws the list at once
+// (the page still asks the server for the fresh one). Rewritten only when the list changed.
+async function marketersListData(now) {
+  const f = path.join(ROOT, 'marketers-list', 'data.json');
+  if (!fs.existsSync(path.join(ROOT, 'marketers-list', 'index.html'))) return 0;
+  let r; try { r = await call('listMarketers', []); } catch (e) { console.log('marketers-list data not checked', e.message); return 0; }
+  if (!r || r.ok === false || !Array.isArray(r.list)) return 0;
+  const next = { list: r.list, off: r.off === true, ban: r.ban !== false };
+  try { const old = JSON.parse(fs.readFileSync(f, 'utf8')); if (old && JSON.stringify({ list: old.list, off: old.off, ban: old.ban }) === JSON.stringify(next)) return 0; } catch (e) {}
+  next.at = now;
+  console.log('marketers-list data', r.list.length);
+  return writeIfChanged(f, JSON.stringify(next)) ? 1 : 0;
+}
 async function marketersListOg() {
   const pageF = path.join(ROOT, 'marketers-list', 'index.html'), sf = path.join(ROOT, 'r', 'mklist.json');
   if (!fs.existsSync(pageF)) return 0;
@@ -276,6 +299,7 @@ async function marketersListOg() {
   state.tpl = TPL_HASH;
   const mk = await marketerPages(now); changed += mk.changed;
   changed += await marketersListOg();      // 2026-12-12: the /marketers-list link preview
+  changed += await marketersListData(now);      // 2026-12-20
 
   // sitemap: the site's own lines, then one line per resort page and per marketer page
   const smFile = path.join(ROOT, 'sitemap.xml');

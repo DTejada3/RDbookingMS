@@ -1860,6 +1860,12 @@
   html.dark #rcBg .rc-f button.rc-go { background:#0F766E !important; border-color:#0F766E !important; color:#fff !important; }
   html.dark #rcBg .rc-f { border-color:#24324A !important; }
   @media (prefers-reduced-motion: reduce) { #rcStage .rc-grid { transition:none; } }
+  /* UPDATE 93: "Updating" pill while the Dashboard shows the copy kept on this phone (both looks) */
+  #qkBar { position:fixed; top:calc(8px + env(safe-area-inset-top, 0px)); left:50%; transform:translateX(-50%); z-index:9000; background:#0F766E; color:#fff;
+    font:600 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif; padding:8px 14px 8px 30px; border-radius:999px; box-shadow:0 2px 8px rgba(15,23,42,.25); pointer-events:none; white-space:nowrap; }
+  #qkBar::before { content:''; position:absolute; left:11px; top:50%; width:11px; height:11px; margin-top:-6.5px; border:2px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; animation:qkSpin .8s linear infinite; }
+  @keyframes qkSpin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #qkBar::before { animation:none; } }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

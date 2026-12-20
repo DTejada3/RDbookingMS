@@ -161,6 +161,19 @@
   // an opened resort: every photo is asked for at once (small copies first, in page order, then the sharp ones), so slides
   // off to the side are ready before they are swiped to. Pictures already here are kept for the visit (PICS).
   function eager(box) { Array.prototype.forEach.call(box.querySelectorAll('img[data-id]'), fill); }
+  /* 2026-12-20 (speed): on a phone the photo grid is swiped a 3 x 3 page at a time, so only the page on screen and the next
+   * one are loaded at first (pageFill from pagesWire as pages come into view); everything outside the grid loads as before. */
+  var PHONE_PG = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
+  function phonePages() { return !!(PHONE_PG && PHONE_PG.matches); }
+  function pageFill(g, k) {
+    [k, k + 1].forEach(function (j) { var pg = g.querySelectorAll('.mk-pg')[j]; if (pg && !pg.__filled) { pg.__filled = 1; Array.prototype.forEach.call(pg.querySelectorAll('img[data-id]'), fill); } });
+  }
+  function openFill(box) {
+    var g = box.querySelector('.mk-pgrid');
+    if (!g || !phonePages()) { eager(box); return; }
+    Array.prototype.forEach.call(box.querySelectorAll('img[data-id]'), function (i) { if (!(i.closest && i.closest('.mk-pgrid'))) fill(i); });
+    pageFill(g, 0);
+  }
   function imgTag(id, alt, cls, full) { return '<img class="mk-sk' + (cls ? ' ' + cls : '') + '" data-id="' + esc(id) + '"' + (full ? ' data-full="' + esc(full) + '"' : '') + ' alt="' + esc(alt || '') + '" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">'; }
 
   /* ---------- resort facts (the optional fields come from Code update 55) ---------- */
@@ -420,7 +433,8 @@
     var f = firstPhoto(r), n = count(r), g = num(r.guests), b = num(r.beds), am = amen(r), pill = [r.hi, place(r.loc)].filter(Boolean).join(' • ');
     var checks = (n ? [plural(n, 'photo')] : []).concat(am.slice(0, 2), b ? [plural(b, 'bedroom')] : []);
     return '<a class="mk-card" href="#' + esc(encodeURIComponent(r.id)) + '" data-r="' + esc(r.id) + '">' +
-      '<div class="mk-cover' + (f ? '' : ' none') + '">' + (f ? imgTag(f[0], "", '', f[1]) : '<span class="mk-ini" aria-hidden="true">' + esc(initials(r.name)) + '</span><span class="mk-soon">Photos coming soon</span>') +
+      '<div class="mk-cover' + (f ? '' : ' none') + '">' + (f ? imgTag(f[0], "", '') :      // 2026-12-20: the small copy only (the sharp one loads when the resort opens)
+         '<span class="mk-ini" aria-hidden="true">' + esc(initials(r.name)) + '</span><span class="mk-soon">Photos coming soon</span>') +
         (pill ? '<span class="mk-hi">' + esc(pill) + '</span>' : '') +
         '<span class="mk-logo">' + (r.logo ? imgTag(r.logo, '') : esc(initials(r.name))) + '</span></div>' +
       '<div class="mk-card-b"><h3>' + esc(r.name) + '</h3>' +
@@ -475,6 +489,7 @@
     function sync() {
       var k = Math.max(0, Math.min(P - 1, Math.round(g.scrollLeft / Math.max(1, g.clientWidth)))); if (k === at) return; at = k;
       txt.textContent = 'Page ' + (k + 1) + ' of ' + P; bs[0].disabled = k === 0; bs[1].disabled = k === P - 1;
+      pageFill(g, k);      // 2026-12-20: this page and the next one
       Array.prototype.forEach.call(dots, function (d, j) { d.className = j === k ? 'on' : ''; });
     }
     g.addEventListener('scroll', sync, { passive: true }); g.__page = function (d) { g.scrollTo({ left: Math.max(0, Math.min(P - 1, at + d)) * g.clientWidth, behavior: 'smooth' }); };
@@ -619,7 +634,7 @@
     if (!was && r) LIST_Y = window.scrollY;
     main.innerHTML = r ? resortHTML(r) : tools();
     document.title = (r ? r.name + ' - ' : '') + D.name + ' · Resorts';
-    if (r) { eager(main); pagesWire(main); } else { list(); rvSection(); }
+    if (r) { openFill(main); pagesWire(main); } else { list(); rvSection(); }      // 2026-12-20: openFill (phones: the pages on screen)
     window.scrollTo(0, r ? 0 : (was ? LIST_Y : 0));
     CUR = r || null;
     if (r) rrShow(r);      // update 66: after CUR is set
@@ -672,7 +687,8 @@
     if (a) { var tr = a.parentNode.querySelector('.mk-track'), w = tr.firstElementChild.getBoundingClientRect().width + 10; tr.scrollBy({ left: w * Number(a.getAttribute('data-arr')), behavior: 'smooth' }); return; }
     var gp = t.closest('[data-gi]'); if (gp && CUR) lbOpen({ n: CUR.name, p: allPhotos(CUR) }, +gp.getAttribute('data-gi'));      // update 63
   });
-  root.addEventListener('input', function (e) { if (e.target && e.target.id === 'mkQ') { Q = e.target.value.trim(); list(); } });
+  var QT = 0;
+  root.addEventListener('input', function (e) { if (e.target && e.target.id === 'mkQ') { var v = e.target.value.trim(); clearTimeout(QT); QT = setTimeout(function () { Q = v; list(); }, 150); } });      // 2026-12-20: 150 ms after the last key
   window.addEventListener('hashchange', function () { if (D) { lbClose(true); shClose(true); rvClose(true); route(); } });      // update 66: true = no history step back
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && LB.hidden) { shClose(); rvClose(); } });
 
@@ -1096,8 +1112,13 @@
     if (RV) rvPaint();
   }
   function busyOpen() { return !!document.querySelector('.mk-lb:not([hidden]), .mk-sheet-bg:not([hidden]), .mk-rv-bg:not([hidden])') || !!(document.activeElement && document.activeElement.id === 'mkQ'); }
-  var K = kept(), RVP = api('getMarketerReviews', [SLUG]).catch(function () { return null; });
-  if (K) { show(K, true); mark('first-kept'); } else LD.show('Loading resorts...', 'Getting the photos ready');      // 2026-12-11
+  // 2026-12-20 (speed): the page job writes this marketer's page data into /<name>/resorts (window.RD_MK_SEED {t, p, r}), so a
+  // first visit draws at once too; the newer of that and the copy kept on this device is shown, and the fresh answer follows.
+  function seed() { var o = window.RD_MK_SEED; return o && o.p === SLUG && o.r && o.r.found && Date.now() - o.t < KEEP_DAYS * 86400000 ? o : null; }
+  function keptAt() { try { var o = JSON.parse(localStorage.getItem(KEEP) || 'null'); return o && o.t || 0; } catch (e) { return 0; } }
+  var K = kept(), SD = seed(); if (SD && (!K || SD.t > keptAt())) K = SD.r;
+  var RVP = api('getMarketerReviews', [SLUG]).catch(function () { return null; });
+  if (K) { show(K, true); mark(K === (SD && SD.r) ? 'first-seed' : 'first-kept'); } else LD.show('Loading resorts...', 'Getting the photos ready');      // 2026-12-11
   rvLoad();      // update 56
   api('getMarketerPage', [SLUG]).then(function (r) {
     if (!r || !r.found) { if (r && r.busy && K) return; keep(null); LD.hide(); notFound(r && r.busy ? r.message : ''); return; }

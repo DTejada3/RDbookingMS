@@ -3299,7 +3299,7 @@
   $('btnSaveOnly').addEventListener('click', function(){ commitEdit(false); });
   $('btnSaveGen').addEventListener('click', function(){ commitEdit(true); });
   $('btnBackEdit').addEventListener('click', function(){ $('editBg').style.display = 'none'; });
-  $('upSearch').addEventListener('input', renderUpcoming);
+  $('upSearch').addEventListener('input', deb_(renderUpcoming, 150));      // update 93
   $('btnToggleCanceled').addEventListener('click', function(){ var st = MSF.vals('upStatus'); MSF.set('upStatus', st.indexOf('can') >= 0 ? st.filter(function(x){ return x !== 'can'; }) : st.concat('can')); });
   $('btnKeep').addEventListener('click', function(){ pendingDelete = null; $('confirmBg').style.display = 'none'; });
   $('btnDelete').addEventListener('click', doDelete);
@@ -3676,28 +3676,31 @@
   function applyDashboardData(d) {
     DASH = d || {active:[],alerts:[]}; dashLoadedAt = Date.now();
     renderUpcomingSummary(); renderBanner(); renderBell();
+    OFF.keep();      // update 93
   }
   function applyBookingRefresh(refresh) {
     if (Array.isArray(refresh.upcoming)) { upcoming = refresh.upcoming; checkConflict(); }
     if (Array.isArray(refresh.offConf)) OFF.setConf(refresh.offConf);      // update 78
-    OFF.keep();
     if (Array.isArray(refresh.marketers)) applyMarketers(refresh.marketers);
     if (refresh.dashboard) { dashReq++; applyDashboardData(refresh.dashboard); }
+    OFF.keep();      // update 93: after the dashboard, which the copy keeps too
   }
   function applySessionBootstrap(bundle) {
     if (!bundle || !bundle.config) throw new Error('The app settings could not be loaded. Please retry.');
+    var qkHeld = QK.end();      // update 93: the fresh data replaces the copy shown while it loaded
     BOOK_TYPES_ALL = bundle.types || {};
     applyConfig(bundle.config); bizSave_(CFG.settings && CFG.settings.businessName);
     fees = bundle.fees || []; renderFeeList(currentFees(),detailOf(domRows())); update(); fitPreview();
     CAL_PRE = bundle.calendar ? { at: Date.now(), c: bundle.calendar } : null;      // update 63
     applyBookingRefresh(bundle); sessionLoading = false; renderBanner(); menuNote('');
-    OFF.slowDone(); OFF.keep(bundle); OFF.fresh(); setTimeout(function(){ OFF.prep(); OFF.sync(); }, 1500);      // update 78
+    OFF.slowDone(); OFF.keep(bundle); OFF.fresh(); setTimeout(function(){ OFF.sync(); }, 1500); setTimeout(function(){ OFF.prep(); }, 5000);      // update 78; update 93: the number prep later (it holds the save lock while it runs)
     if (TM_.unlockAt) { tmark_('@unlock:dashboard', tnow_() - TM_.unlockAt); TM_.unlockAt = 0; TM_.dash = true; }      // update 49
     else if (!TM_.dash) { TM_.dash = true; tmark_('@open:dashboard', tnow_()); }
     if (CFG && CFG.setupWizard === true && !PROVIDER) openWizard();      // first sign-in of a new business
     else if (NEW_SIGNUP) welcomeDone_(false);      // update 77
     ldFree_('boot'); Bio.afterBoot();                                    // update 59
     dashCalShow_();                                                      // update 62
+    QK.replay(qkHeld);      // update 93: the tap made while it was loading
   }
   function refreshDash() {
     if (OFF.isOn()) return;      // update 78: the figures need the server
@@ -4057,7 +4060,7 @@
       Object.keys(SAVE_BTN).forEach(function(k){ hideBtn(SAVE_BTN[k]); });
       // events
       head.addEventListener('click', function(e){ var b = e.target.closest('[data-as-scope-btn]'); if (b) scope(b.getAttribute('data-as-scope-btn')); });
-      $('asQ').addEventListener('input', function(){ Q = this.value.trim().toLowerCase(); search(); });
+      $('asQ').addEventListener('input', deb_(function(){ Q = this.value.trim().toLowerCase(); search(); }, 150));      // update 93
       $('asPills').addEventListener('click', function(e){
         var b = e.target.closest('[data-asp]'); if (!b) return;
         var n = b.getAttribute('data-asp');
@@ -5789,6 +5792,7 @@
   function lockApp(msg, deferPin) {
     if (editing && editing.closed && !editing.done && TOKEN) { editing.done = true; releaseReopen_(editing.invoiceNo); }
     clearSession_();                                  // signing out / session ended: forget it on this device too
+    QK.end();      // update 93
     TOKEN = ''; ADMIN_TOKEN = '';
     ldFree_('boot'); ldFree_('auth'); ldFree_('pc');                       // update 59
     pinAttemptSeq++; pinChecking = false; saving = false; editing = null; savedInvoice = '';
@@ -5837,7 +5841,8 @@
       // full-screen loader); buttons that need the settings wait for them (needCfg). When reopening the app, the data
       // was already asked for together with the subscription check (EARLY_BOOT), so it is usually here already.
       OFF.slow('boot');      // update 78: no answer within 8 seconds asks about an offline booking
-      var failed = function(e){ OFF.slowDone(); if (OFF.isNet(e)) setTimeout(function(){ OFF.down(e); }, 0); ldFree_('boot'); ldFree_('wiz'); NEW_SIGNUP = null; if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
+      var failed = function(e){ if (QK.on()) { QK.end(); CFG_READY = false; }      // update 93
+        OFF.slowDone(); if (OFF.isNet(e)) setTimeout(function(){ OFF.down(e); }, 0); ldFree_('boot'); ldFree_('wiz'); NEW_SIGNUP = null; if (TOKEN !== token) return; sessionLoading = false; renderBanner(); if (!authFail(e)) menuNote('Could not load the app: ' + (e && e.message ? e.message : e), true); };
       var fetchNow = function(){
         google.script.run.withSuccessHandler(function(bundle){ if (TOKEN !== token) return; try { applySessionBootstrap(bundle); } catch (x) { failed(x); } })
           .withFailureHandler(failed).getSessionBootstrap(token, bootOpts_());
@@ -5850,7 +5855,7 @@
           var msg = String((early.err && early.err.message) || early.err || '');
           if (/SESSION_EXPIRED|LICENSE_BLOCKED/.test(msg)) failed(early.err); else fetchNow();      // a network hiccup: ask once more
         };
-        if (early.done) take(); else early.wait = take;
+        if (early.done) take(); else { early.wait = take; QK.start(early, token); }      // update 93: the copy on this phone meanwhile
         return;
       }
       fetchNow();
@@ -5989,7 +5994,7 @@
   $('mnUp').addEventListener('click', function(){ if (needCfg()) return; menuNote(''); openUpcoming(); });
   $('mnClosed').addEventListener('click', function(){ if (needCfg()) return; menuNote(''); openClosed(); });
   $('btnClBack').addEventListener('click', function(){ showScreen('menu'); });
-  $('clSearch').addEventListener('input', renderClosed);
+  $('clSearch').addEventListener('input', deb_(renderClosed, 150));      // update 93
   $('clList').addEventListener('click', function(e){ var t = e.target.closest && e.target.closest('[data-inv]'); if (t) startClosedEdit(t.getAttribute('data-inv')); });
   $('btnClOtpX').addEventListener('click', closedOtpBack); $('btnClOtpBack').addEventListener('click', closedOtpBack);
   $('btnClOtpResend').addEventListener('click', function(){ sendClosedCode(true); });
@@ -6248,7 +6253,7 @@
   $('btnExBack').addEventListener('click', function(){ showScreen('menu'); });
   $('btnExAdd').addEventListener('click', function(){ openExpenseForm(''); });
   ['exfResort', 'exfYear', 'exfMonth', 'exfType'].forEach(function(id){ $(id).addEventListener('change', renderExpenses); });
-  $('exfSearch').addEventListener('input', renderExpenses);
+  $('exfSearch').addEventListener('input', deb_(renderExpenses, 150));      // update 93
   $('exList').addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('button') : null;
     if (!b) return;
@@ -7464,13 +7469,22 @@
     var sh = licShell_();
     if (!sh) { bootLicense(false); return; }
     LIC_SHELL = true; PC_WAIT = true;
+    var eb = EARLY_BOOT;      // update 93: taken before applyLicense (resuming the session uses it up)
     applyLicense(sh);
     var req = ++licReq, a = TOKEN ? null : pcArgs_();
     if (!a) PC_WAIT = false;
-    google.script.run
-      .withSuccessHandler(function(l){ if (req !== licReq) return; PC_WAIT = false; pcTake_(l, a); applyLicenseFresh_(l); })
-      .withFailureHandler(function(e){ if (req !== licReq) return; PC_WAIT = false; LIC_SHELL = false; if (isShown_($('pinScreen')) && !TOKEN) loadPinCalendar(); OFF.down(e); })
-      .getLicenseStatus(false, LKEY, a);
+    var ask = function(){
+      google.script.run
+        .withSuccessHandler(function(l){ if (req !== licReq) return; PC_WAIT = false; pcTake_(l, a); applyLicenseFresh_(l); })
+        .withFailureHandler(function(e){ if (req !== licReq) return; PC_WAIT = false; LIC_SHELL = false; if (isShown_($('pinScreen')) && !TOKEN) loadPinCalendar(); OFF.down(e); })
+        .getLicenseStatus(false, LKEY, a);
+    };
+    if (!a && eb && TOKEN && eb.token === TOKEN) {      // update 93: the reopened session's app data brings the subscription status (one call, not two)
+      eb.onLic = function(l){ if (req !== licReq) return; if (l) applyLicenseFresh_(l); else ask(); };
+      if (eb.done) earlyLic_(eb);
+      return;
+    }
+    ask();
   }
   function applyLicenseFresh_(l) {
     LIC_SHELL = false;
@@ -7696,10 +7710,12 @@
     var s = savedSession_(); if (!s || !(window.google && google.script)) return;
     var e = EARLY_BOOT = { token: String(s.t), done: false };
     google.script.run
-      .withSuccessHandler(function(b){ e.done = true; e.ok = true; e.val = b; if (e.wait) e.wait(); })
-      .withFailureHandler(function(err){ e.done = true; e.ok = false; e.err = err; if (e.wait) e.wait(); })
-      .getSessionBootstrap(e.token, bootOpts_());
+      .withSuccessHandler(function(b){ e.done = true; e.ok = true; e.val = b; if (e.wait) e.wait(); earlyLic_(e); })
+      .withFailureHandler(function(err){ e.done = true; e.ok = false; e.err = err; if (e.wait) e.wait(); earlyLic_(e); })
+      .getSessionBootstrap(e.token, (function(){ var o = bootOpts_(); o.lic = 1; return o; })());      // update 93: lic = the subscription status too (Code 82)
   }
+  /** update 93: hands the subscription status that came with the app data to bootStart_ (null = ask for it as before) */
+  function earlyLic_(e) { var f = e.onLic; if (!f) return; e.onLic = null; f(e.ok && e.val && e.val.lic && typeof e.val.lic === 'object' ? e.val.lic : null); }
   document.addEventListener('visibilitychange', function () {       // keep the "last used" time fresh while the app is in use
     if (document.visibilityState === 'hidden' && TOKEN) saveSession_();
   });
@@ -7976,9 +7992,10 @@
     var keepT = null;
     function keep(bundle) {                                  // the app data as it was last seen online
       if (!LKEY || PROVIDER || !realTok_()) return;
-      if (bundle) snap = { k: LKEY, at: Date.now(), cfg: bundle.config, types: bundle.types || {}, fees: bundle.fees || [], up: [], mk: [] };
+      if (typeof QK !== 'undefined' && QK.on()) return;      // update 93: never re-save the copy that is being shown
+      if (bundle) snap = { k: LKEY, at: Date.now(), cfg: bundle.config, types: bundle.types || {}, fees: bundle.fees || [], up: [], mk: [], cal: bundle.calendar || null };
       if (!snap) return;
-      snap.up = (upcoming || []).filter(function(b){ return !b.off; }); snap.mk = marketers || []; snap.at = Date.now();
+      snap.up = (upcoming || []).filter(function(b){ return !b.off; }); snap.mk = marketers || []; snap.dash = DASH; snap.at = Date.now();      // update 93: dash
       clearTimeout(keepT); keepT = setTimeout(function(){ var s = snap; tx(SS, 'readwrite', function(st){ return st.put(s, s.k); }).catch(function(){}); }, 400);
     }
     /* ---- PIN check value ---- */
@@ -8031,6 +8048,10 @@
       if (realTok_() && !sessionLoading && CFG_READY) { ping(); return; }
       if (realTok_() && !sessionLoading && !CFG_READY) { startApp(); return; }
       slow('retry');                                         // still waiting for the server: ask again after SLOW_MS
+    }
+    /* ---- update 93: the copy the Dashboard opens from while the fresh data loads ---- */
+    function quickSnap() {
+      return !on && !PROVIDER && snap && snap.k === LKEY && snap.cfg && snap.dash && Array.isArray(snap.up) && Date.now() - (snap.at || 0) < 7 * 864e5 ? snap : null;
     }
     /* ---- offline mode ---- */
     function applySnap() {
@@ -8318,9 +8339,51 @@
       isOn: function(){ return on; }, isNet: isNet, canOff: canOff, ask: ask, down: down, up: up, slow: slow, slowDone: slowDone,
       keep: keep, prep: prep, fresh: function(){ fromSnap = false; up(); }, setConf: setConf, confDay: confDay, pinSet: pinSet, pinForget: pinForget, pinMode: pinMode,
       pinUnlock: pinUnlock, notePin: function(p){ lastPin = String(p || ''); }, saveOffline: saveOffline, formReset: formReset,
-      sync: sync, load: load, paint: paint, editing: function(){ return editCid; }
+      sync: sync, load: load, paint: paint, editing: function(){ return editCid; },
+      quickSnap: quickSnap, applySnap: applySnap,      // update 93
+      ready: function(){ return readyP || new Promise(function(r){ document.addEventListener('DOMContentLoaded', function(){ setTimeout(function(){ (readyP || Promise.resolve()).then(r, r); }, 0); }); }); }      // the copy is read once the page is wired (DOMContentLoaded)
     };
   })();
+  /* ---------- update 93: open from the copy on this phone ----------
+   * Reopening the app with a saved session draws the Dashboard from the copy the offline module keeps (settings, lists,
+   * Dashboard figures, calendar month) while the fresh data loads, with an "Updating" pill. Until the fresh data is in,
+   * taps on the app are held (a toast says so) and the last one is done once it has arrived, so nothing is opened, saved,
+   * settled or edited from the copy. A failed load ends it (CFG_READY = false: the tiles ask to try again). */
+  var QK = (function(){
+    var on = false, held = null, bar = null;
+    function allowed(t) { return !!t.closest('#btnTheme, #btnMenuLock, #btnLock, #appNav [data-go="menu"], #appNav [data-go="lock"], #annBar, #storeNote, #instCard, #instBg, #offAskBg, #offBlkBg, #bioAskBg'); }
+    document.addEventListener('click', function(e){
+      if (!on || !e.isTrusted || !e.target || !e.target.closest) return;
+      var t = e.target.closest('button, a, input, select, textarea, summary, label, [role="button"], [data-ds], [data-inv], .cal-cell');
+      if (!t || allowed(t)) return;
+      e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      held = t; notify('Updating your data... it opens in a moment.');
+    }, true);
+    function pill(show) {
+      if (show && !bar) { bar = document.createElement('div'); bar.id = 'qkBar'; bar.setAttribute('role', 'status'); bar.textContent = 'Updating...'; document.body.appendChild(bar); }
+      if (bar) bar.hidden = !show;
+    }
+    function start(early, tok) {
+      OFF.ready().then(function(){
+        if (early.done || TOKEN !== tok || !sessionLoading || OFF.isOn() || PROVIDER) return;
+        var sn = OFF.quickSnap(); if (!sn) return;
+        on = true; held = null;
+        try {
+          OFF.applySnap();
+          upcoming = (sn.up || []).slice(); checkConflict();
+          applyDashboardData(sn.dash);
+          CAL_PRE = sn.cal ? { at: Date.now(), c: sn.cal } : null;
+        } catch (x) { on = false; return; }
+        document.documentElement.classList.add('rd-quick'); pill(true);
+        ldFree_('boot'); tmark_('@open:kept', tnow_());
+        if (sn.cal) { try { dashCalShow_(); } catch (x2) {} }      // no month in the copy: the calendar waits for the fresh data (no extra call)
+      }).catch(function(){});
+    }
+    function end() { if (!on) return null; on = false; document.documentElement.classList.remove('rd-quick'); pill(false); var h = held; held = null; return h; }
+    function replay(h) { if (h && document.contains(h)) setTimeout(function(){ try { h.click(); } catch (e) {} }, 80); }
+    return { start: start, end: end, replay: replay, on: function(){ return on; } };
+  })();
+  function deb_(fn, ms) { var t = 0; return function(){ var a = arguments, me = this; clearTimeout(t); t = setTimeout(function(){ fn.apply(me, a); }, ms || 150); }; }      // update 93: search boxes
   var BACK_CLOSERS = { rcBg: 'rcNo', rvBg: 'btnRvX', pubQrBg: 'btnPubQrX', modalBg: 'btnClose', calBg: 'btnCalClose', qdBg: 'btnQdClose', admBg: 'btnAdmCancel', resEdBg: 'btnResCancel',
     prevBg: 'btnPrevClose', cancelBg: 'btnCancelNo', payBg: 'btnPayX', resLimBg: 'btnResLimNo', delResBg: 'btnDelResNo', exBg: 'btnExCancel',
     exPhBg: 'btnExPhClose', exDelBg: 'btnExDelNo', delBkBg: 'btnDelBkNo', alBg: 'btnAlClose', stlBg: 'btnStlNo', subBg: 'btnSubX',

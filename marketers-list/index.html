@@ -12,10 +12,10 @@
 <meta property="og:site_name" content="RD Booking Management System">
 <meta property="og:url" content="https://rdbookingms.com/marketers-list/">
 <meta property="og:title" content="Community of Resort Owners and Marketers">
-<meta property="og:updated_time" content="2026-12-12T12:02:26.262Z">
+<meta property="og:updated_time" content="2026-12-12T00:00:00Z">
 <meta property="og:description" content="Browse active resort marketers, see who is Verified, their ratings, and the resorts they promote.">
-<meta property="og:image" content="https://rdbookingms.com/marketers-list/og.jpg?v=1797076946262">
-<meta property="og:image:secure_url" content="https://rdbookingms.com/marketers-list/og.jpg?v=1797076946262">
+<meta property="og:image" content="https://rdbookingms.com/marketers-list/og.jpg?v=2">
+<meta property="og:image:secure_url" content="https://rdbookingms.com/marketers-list/og.jpg?v=2">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -23,7 +23,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Community of Resort Owners and Marketers">
 <meta name="twitter:description" content="Browse active resort marketers, see who is Verified, their ratings, and the resorts they promote.">
-<meta name="twitter:image" content="https://rdbookingms.com/marketers-list/og.jpg?v=1797076946262">
+<meta name="twitter:image" content="https://rdbookingms.com/marketers-list/og.jpg?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#0F766E">
@@ -111,7 +111,7 @@
     <h1><span>Hi 👋</span><span class="l2">Welcome to our community! 😉</span></h1>
     <p>Find a resort marketer near you. Verified marketers had their identity checked by RD Booking. Open a marketer to see the resorts they promote.</p>
   </div>
-  <img src="/marketers-list/og.jpg?v=1797076946262" alt="" width="1200" height="630">
+  <img src="/marketers-list/og.jpg" alt="" width="1200" height="630">
 </div></header>
 <main>
   <div class="tools">
@@ -217,13 +217,21 @@
     if (OFF) { $('grid').innerHTML = '<div class="empty">The Marketers List is not available right now. Please come back later.</div>'; $('count').textContent = ''; return; }
     paint();
   }
-  $('q').addEventListener('input', function () { Q = this.value.trim(); paint(); });
+  var QT = 0;
+  $('q').addEventListener('input', function () { var v = this.value.trim(); clearTimeout(QT); QT = setTimeout(function () { Q = v; paint(); }, 150); });      // 2026-12-20: 150 ms after the last key
   Array.prototype.forEach.call(document.querySelectorAll('.pills [data-f]'), function (b) {
     b.addEventListener('click', function () { F = b.getAttribute('data-f'); Array.prototype.forEach.call(document.querySelectorAll('.pills [data-f]'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); paint(); });
   });
   var kept = null; try { kept = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch (e) {}
   if (kept && kept.list && Date.now() - kept.at < 864e5) show(kept.list, kept);
-  else $('grid').innerHTML = new Array(7).join('<div class="mc sk"><span class="av"></span><i></i><i style="width:45%"></i></div>');
+  else {
+    $('grid').innerHTML = new Array(7).join('<div class="mc sk"><span class="av"></span><i></i><i style="width:45%"></i></div>');
+    // 2026-12-20 (speed): a first visit draws the copy the hourly page job saves on the website, then the server answer follows
+    if (window.fetch) fetch('/marketers-list/data.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (o) {
+      if (!o || !Array.isArray(o.list) || LIST) return;
+      kept = { at: o.at, list: o.list, off: o.off === true, ban: o.ban !== false }; show(o.list, kept);
+    }).catch(function () {});
+  }
   function fetchList(n) {
     api('listMarketers', []).then(function (r) {
       if (!r || r.ok === false) throw new Error((r && r.message) || 'The list could not load.');
