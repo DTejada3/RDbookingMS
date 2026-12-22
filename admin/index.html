@@ -421,6 +421,37 @@
   .lpim { aspect-ratio:1200/630; display:grid; place-items:center; background:var(--sl); color:var(--muted); }
   .lpim img { width:100%; height:100%; object-fit:cover; display:block; }
   .lptx { padding:10px 12px; font-size:13px; } .lptx small { color:var(--muted); display:block; font-size:11.5px; } .lptx b { display:block; font-size:15px; }
+  /* update 21: link card of the main website, crop window */
+  #b_site [hidden], #scBg [hidden] { display:none !important; }
+  .sc-tabs { display:flex; background:var(--sl); border-radius:11px; padding:3px; margin-bottom:12px; }
+  .sc-tabs button { flex:1 1 0; min-width:0; min-height:44px; border:0; border-radius:9px; background:none; font:inherit; font-weight:700; font-size:13px; color:var(--muted); cursor:pointer; padding:4px; }
+  .sc-tabs button[aria-pressed=true] { background:var(--card); color:var(--ink); }
+  .sc-chat { background:var(--sl); border-radius:14px; padding:16px; min-height:300px; display:flex; flex-direction:column; justify-content:center; }
+  .sc-url { align-self:flex-end; background:#0F766E; color:#fff; border-radius:16px 16px 4px 16px; padding:8px 13px; font-size:14px; margin-bottom:8px; }
+  .sc-lk { width:100%; max-width:440px; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--card); }
+  .sc-lk img { display:block; width:100%; aspect-ratio:1200/630; object-fit:cover; background:#fff; }
+  .sc-lk > div { padding:10px 13px 12px; font-size:13px; line-height:1.4; }
+  .sc-lk small { display:block; color:var(--muted); font-size:12px; } .sc-lk b { display:block; font-size:15px; overflow-wrap:anywhere; }
+  .sc-lk span { color:var(--muted); overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .sc-chat.me .sc-lk { align-self:flex-end; max-width:340px; border-radius:18px; } .sc-chat.fb .sc-url, .sc-chat.sms .sc-lk span { display:none; } .sc-chat.sms .sc-url { background:#15803D; }
+  .sc-row { display:flex; flex-wrap:wrap; gap:8px; position:relative; } .sc-row .btn { display:inline-flex; align-items:center; min-height:44px; margin:0; font-size:14px; cursor:pointer; text-decoration:none; }
+  .sc-row label.btn, .sc-row a.btn, #b_mlog label.btn { font-weight:700; font-size:14px; border:1px solid var(--line); border-radius:10px; padding:9px 14px; background:var(--card); color:var(--ink); white-space:nowrap; }
+  .sc-row input:focus-visible + .btn { outline:2px solid var(--teal); outline-offset:2px; }
+  .sc-ln { border:0; background:none; color:var(--teal-d); font:inherit; font-size:13.5px; font-weight:700; padding:0; min-height:40px; cursor:pointer; text-align:left; display:block; }
+  .sc-f { display:flex; justify-content:space-between; font-size:13px; } .sc-f i { font-style:normal; font-weight:400; color:var(--muted); }
+  #scT, #scD { font-size:16px; } #scD { min-height:84px; resize:vertical; display:block; }
+  .sc-st { list-style:none; margin:12px 0 0; padding:0; font-size:13.5px; } .sc-st li { position:relative; padding:5px 0 5px 27px; color:var(--muted); }
+  .sc-st li::before { content:""; position:absolute; left:3px; top:8px; width:12px; height:12px; border-radius:50%; border:2px solid var(--line); }
+  .sc-st .now, .sc-st .ok { color:var(--ink); } .sc-st .now::before { border-color:var(--teal); border-right-color:transparent; animation:scSp 1s linear infinite; } .sc-st .ok::before { background:#2DD4BF; border-color:#2DD4BF; }
+  @keyframes scSp { to { transform:rotate(1turn); } } @media (prefers-reduced-motion:reduce) { .sc-st .now::before { animation:none; } }
+  .sc-fb { margin-top:16px; padding-top:14px; border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:12px; align-items:center; } .sc-fb .hint { flex:1 1 260px; margin:0; }
+  #scBg .dlg { max-width:720px; } #scBg { padding:10px; align-items:center; }
+  .sc-stage { position:relative; touch-action:none; cursor:grab; overflow:hidden; border-radius:8px; background:#0b1220; aspect-ratio:1200/630; width:min(100%, calc((100vh - 300px) * 1.905)); width:min(100%, calc((100dvh - 300px) * 1.905)); min-width:220px; margin:12px auto; -webkit-user-select:none; user-select:none; }
+  .sc-stage:active { cursor:grabbing; } .sc-stage canvas { display:block; width:100%; height:100%; } .sc-stage:focus-visible { outline:3px solid #2DD4BF; outline-offset:2px; }
+  .sc-stage::after { content:""; position:absolute; inset:0; pointer-events:none; border:2px solid #fff; border-radius:8px; background:linear-gradient(90deg, transparent 33.2%, rgba(255,255,255,.4) 33.2%, rgba(255,255,255,.4) 33.5%, transparent 33.5%, transparent 66.5%, rgba(255,255,255,.4) 66.5%, rgba(255,255,255,.4) 66.8%, transparent 66.8%), linear-gradient(transparent 33%, rgba(255,255,255,.4) 33%, rgba(255,255,255,.4) 33.5%, transparent 33.5%, transparent 66.5%, rgba(255,255,255,.4) 66.5%, rgba(255,255,255,.4) 67%, transparent 67%); }
+  .sc-zm { display:flex; gap:10px; align-items:center; } .sc-zm input { flex:1 1 0; min-width:0; height:44px; padding:0; border:0; background:none; accent-color:var(--teal); } .sc-zm .btn { width:44px; min-height:44px; padding:0; font-size:20px; flex:none; }
+  #scBg .foot .hint { flex:1 1 150px; margin:0; align-self:center; } #scBg .foot .btn { min-height:44px; }
+  @media (max-width:640px) { #scBg .foot .hint { flex-basis:100%; } #scBg .foot .btn { flex:1 1 auto; } }
   .lgbio { margin-top:10px; width:100%; display:flex; align-items:center; justify-content:center; gap:8px; }
   .lgbio svg { width:20px; height:20px; }
   .bioic { width:64px; height:64px; border-radius:50%; background:var(--tl); color:var(--teal-d); display:flex; align-items:center; justify-content:center; margin:4px auto 10px; }
@@ -577,7 +608,7 @@
     <div class="brand"><span class="lg-ic"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span></span>License Admin</div>
     <!-- update 12: purpose-based menu -->
     <button class="gb" data-g="ov" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span class="short">Overview</span><span class="long">Overview & Settings</span><span class="tb" data-gn="ov" hidden></span></button>
-    <div class="gsubs" data-gs="ov"><button data-v="ov:home" type="button">Overview</button><button data-v="ov:ann" type="button">Announcements</button><button data-v="ov:qr" type="button">Payment QR & contact</button><button data-v="ov:price" type="button">Pricing & tiers</button><button data-v="ov:ref" type="button">Referral program</button><button data-v="ov:money" type="button">Payment log & finance</button><button data-v="ov:sys" type="button">System settings</button><button data-v="ov:sec" type="button">Admin Security</button><button data-v="ov:tools" type="button">Tools & diagnostics</button></div>
+    <div class="gsubs" data-gs="ov"><button data-v="ov:home" type="button">Overview</button><button data-v="ov:ann" type="button">Announcements</button><button data-v="ov:link" type="button">Link previews</button><button data-v="ov:qr" type="button">Payment QR & contact</button><button data-v="ov:price" type="button">Pricing & tiers</button><button data-v="ov:ref" type="button">Referral program</button><button data-v="ov:money" type="button">Payment log & finance</button><button data-v="ov:sys" type="button">System settings</button><button data-v="ov:sec" type="button">Admin Security</button><button data-v="ov:tools" type="button">Tools & diagnostics</button></div>
     <button class="gb" data-g="own" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></span><span class="short">Owners</span><span class="long">Resort Owners</span><span class="tb" data-gn="own" hidden></span></button>
     <div class="gsubs" data-gs="own"><button data-v="own:acc" type="button">Owner accounts</button><button data-v="own:proof" type="button">Payment proofs<span class="tb" id="nOwnProof" hidden></span></button><button data-v="own:promo" type="button">Promo codes</button><button data-v="own:rew" type="button">Referral rewards</button></div>
     <button class="gb" data-g="mk" type="button"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg></span><span class="short">Marketers</span><span class="long">Marketers</span><span class="tb" data-gn="mk" hidden></span></button>
@@ -644,6 +675,31 @@
       <div class="srow"><div class="tx"><b>"Become a resort Marketer" banner</b><span>The sticky banner at the top of the page.</span></div><input id="dcBan" type="checkbox" aria-label="Show the banner"></div>
       <div class="msg" id="dcMsg"></div>
       <div style="margin-top:8px"><button class="btn pri" id="dcSave" type="button">Save directory settings</button></div>
+    </div>
+
+    <div class="card" id="b_site">      <!-- update 21 -->
+      <h2>Website Link Preview Card (rdbookingms.com)</h2>
+      <p class="sub">What people see when the main website link is shared.</p>
+      <div class="lpw">
+        <div>
+          <div class="sc-tabs" id="scTabs"><button type="button" data-t="me" aria-pressed="true">Messenger</button><button type="button" data-t="fb" aria-pressed="false">Facebook</button><button type="button" data-t="vb" aria-pressed="false">Viber</button><button type="button" data-t="sms" aria-pressed="false">SMS</button></div>
+          <div class="sc-chat me" id="scChat"><span class="sc-url">www.rdbookingms.com</span><div class="sc-lk"><img id="scImg" src="/og-image.jpg" alt="Link card picture"><div><small>rdbookingms.com</small><b id="scPt"></b><span id="scPd"></span></div></div></div>
+          <p class="hint">Approximate. Each app draws the card a little differently.</p>
+        </div>
+        <div>
+          <div class="sc-row"><input type="file" id="scFile" accept="image/jpeg,image/png,image/webp" style="position:absolute;width:1px;height:1px;opacity:0"><label class="btn" for="scFile">Choose picture</label><button class="btn" id="scRe" type="button" hidden>Adjust crop</button></div>
+          <p class="hint" id="scInfo">Loading the saved card...</p>
+          <button class="sc-ln" id="scLogo" type="button" hidden>Use the original logo picture</button>
+          <label class="sc-f" for="scT">Link Preview Title <i id="scTn"></i></label><input type="text" id="scT" maxlength="90" autocomplete="off">
+          <label class="sc-f" for="scD">Description <i id="scDn"></i></label><textarea id="scD" maxlength="200"></textarea>
+          <button class="sc-ln" id="scDef" type="button">Use the default text</button>
+          <button class="btn pri" id="scSave" type="button" disabled style="width:100%;min-height:44px">Save Link Card</button>
+          <div class="msg" id="scMsg" role="alert"></div>
+          <ul class="sc-st" id="scSt" hidden aria-live="polite"><li>Saved</li><li id="scSt2">Updating the website (about 2 minutes)</li><li>Live: new shares show this card</li></ul>
+          <p class="hint" id="scCur" style="overflow-wrap:anywhere"></p>
+        </div>
+      </div>
+      <div class="sc-fb"><div class="sc-row"><a class="btn" id="scFb" href="https://developers.facebook.com/tools/debug/?q=https%3A%2F%2Frdbookingms.com%2F" target="_blank" rel="noopener noreferrer">Refresh Social Cache</a></div><p class="hint">Opens Facebook's Sharing Debugger with the link filled in. Press <b>Scrape Again</b> there once the card is live. This refreshes Facebook and Messenger.</p></div>
     </div>
 
     <div class="card" id="b_mlog">      <!-- update 13 -->
@@ -1390,6 +1446,14 @@
 </div>
 
 <div id="busy"><div>Working...</div></div>
+<div class="bg" id="scBg"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="scCt"><!-- update 21 -->
+  <h3 id="scCt">Crop the link card picture</h3>
+  <p class="hint">Drag to move. Pinch, scroll or use the slider to zoom.</p>
+  <div class="sc-stage" id="scStage" tabindex="0" role="application" aria-label="Crop area. Arrow keys move, plus and minus zoom."><canvas id="scCv" width="1200" height="630"></canvas></div>
+  <div class="sc-zm"><button class="btn" id="scZo" type="button" aria-label="Zoom out">&minus;</button><input type="range" id="scZ" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><button class="btn" id="scZi" type="button" aria-label="Zoom in">+</button></div>
+  <p class="hint" id="scLow" style="color:var(--warn)" hidden>This picture is small, so the card may look soft at this zoom.</p>
+  <div class="foot"><span class="hint">1200 &times; 630 (1.91:1)</span><button class="btn" id="scRs" type="button">Reset</button><button class="btn" id="scNo" type="button">Cancel</button><button class="btn pri" id="scGo" type="button">Use this crop</button></div>
+</div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -2458,6 +2522,7 @@
   var VIEWS = {
     'ov:home': { t: 'Overview', b: ['b_ov'], kpi: 1 },
     'ov:ann': { t: 'Announcements', b: ['b_ann'] },
+    'ov:link': { t: 'Link previews', b: ['b_site', 'b_mlog'] },      // update 21: link card of the main website
     'ov:qr': { t: 'Payment QR & contact', b: ['f_contact'] },
     'ov:price': { t: 'Pricing & tiers', b: ['f_prices'] },
     'ov:ref': { t: 'Referral program', b: ['f_referrals'], part: 'set' },
@@ -2556,7 +2621,8 @@
     if (name === 'ov:ann') annFill();
     if (name === 'mk:slug') slugPaint();
     if (name === 'dir:list' || name === 'dir:set') dirLoad(false);
-    if (name === 'dir:set' && TOKEN) lpLoad();      // update 13
+    if ((name === 'dir:set' || name === 'ov:link') && TOKEN) lpLoad();      // update 13
+    if (name === 'ov:link' && TOKEN) SC.load();      // update 21
     topSize();
     if (V.b.indexOf('f_holidays') >= 0 && $('f_holidays').open) loadHolidays(false);
     try { window.scrollTo(0, 0); } catch (e) {}
@@ -3585,6 +3651,8 @@
   function viewRefresh() {
     navPaint();
     if (VIEW === HOME) ovPaint(); else if (VIEW === 'ov:ann') annFill(); else if (VIEW === 'mk:slug') slugPaint();
+    if (TOKEN && (VIEW === 'ov:link' || VIEW === 'dir:set')) lpLoad();      // update 21: also when the page opens here before the sign-in
+    if (TOKEN && VIEW === 'ov:link') SC.load();
   }
 
 
@@ -3623,6 +3691,139 @@
       toast(v.message || 'Saved.');
     }, 'lpMsg');
   });
+
+  /* ---------- update 21: link card of the main website (picture 1200 x 630, title, description) ---------- */
+  var SC = (function () {
+    var LOGO = '/og-image.jpg', DT = 'RD Booking Management System', DD = 'Online resort bookings, confirmations, availability calendar, expenses and financial reports.';
+    var W = 1200, H = 630, KB = 300, CHECK_MS = 10000, GIVE_UP = 12 * 60000;
+    var img = 'logo', src = LOGO, base = null, loaded = false, busyLoad = false, last = null, cur = null, name = '', live = 0, P = {}, back = null;
+    function T() { return $('scT').value.trim(); } function D() { return $('scD').value.trim(); }
+    function own(v, d) { return v === d ? '' : v; }      // the site's own text is saved as ''
+    function state() { return JSON.stringify([img === 'keep' || img === 'logo' ? img : img.length + img.slice(-80), own(T(), DT), own(D(), DD)]); }
+    function paint() {
+      if ($('scImg').getAttribute('src') !== src) $('scImg').src = src;
+      $('scPt').textContent = T() || DT; $('scPd').textContent = D() || DD;
+      $('scTn').textContent = $('scT').value.length + ' / 90'; $('scDn').textContent = $('scD').value.length + ' / 200';
+      $('scSave').disabled = base === null || state() === base;
+      $('scLogo').hidden = img === 'logo'; $('scRe').hidden = !(last && img.indexOf('data:') === 0);
+    }
+    function load() {
+      if (loaded || busyLoad) return; busyLoad = true;
+      quiet('adminSiteCardGet', [], function (v) {
+        busyLoad = false; loaded = true;
+        if (img === 'logo') { if (v.pic && v.data) { img = 'keep'; src = v.data; } }
+        if (!$('scT').value) $('scT').value = v.t || DT;
+        if (!$('scD').value) $('scD').value = v.d || DD;
+        base = JSON.stringify([v.pic && v.data ? 'keep' : 'logo', v.t || '', v.d || '']);
+        if (img.indexOf('data:') !== 0) $('scInfo').textContent = v.missing ? 'The saved picture could not be read. Please choose it again.' : (v.pic ? 'Now: your saved picture.' : 'Now: the RD Booking System logo.') + ' JPEG, PNG or WebP.';
+        if (v.v) { $('scCur').textContent = 'Last saved ' + nice(String(v.at || '').slice(0, 10)) + '.'; follow(v.v, Date.parse(v.at) || 0, true); }
+        else $('scCur').textContent = 'Not changed here yet: the site uses its own logo card.';
+        paint();
+      }, function (m) { busyLoad = false; $('scInfo').textContent = /unknown action/i.test(m) ? 'Deploy License Admin update 25 first.' : m; });
+    }
+    function step(n) { $('scSt').hidden = false; [].forEach.call($('scSt').children, function (l, i) { l.className = i < n ? 'ok' : i === n ? 'now' : ''; }); }
+    // r/sitecard.json is written by the page job together with the page itself, so it tells when the new card is on the site
+    function follow(v, since, quietly) {
+      var my = ++live, t0 = Date.now();
+      if (!quietly) step(1);
+      $('scSt2').textContent = 'Updating the website (about 2 minutes)';
+      (function again() {
+        if (my !== live) return;
+        fetch('/r/sitecard.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (o) {
+          if (my !== live) return;
+          if (o && Number(o.v) >= Number(v)) { step(3); $('scCur').textContent = 'On the site: https://rdbookingms.com/' + (o.pic ? 'link-card.jpg' : 'og-image.jpg') + '?v=' + o.v; return; }
+          step(1);
+          if (Date.now() - t0 > GIVE_UP || (quietly && Date.now() - since > GIVE_UP)) { $('scSt').children[1].className = ''; $('scSt2').textContent = 'Not on the site yet. It follows with the next scheduled update (usually within a few hours).'; return; }
+          setTimeout(again, CHECK_MS);
+        });
+      })();
+    }
+    /* crop: cur = {im, x, y (picture point in the middle of the frame), z (zoom over "fills the frame")} */
+    function cov() { return Math.max(W / cur.im.width, H / cur.im.height); }
+    function draw() {
+      var g = $('scCv').getContext('2d'), k = cov() * cur.z, hw = W / 2 / k, hh = H / 2 / k;
+      cur.x = Math.min(cur.im.width - hw, Math.max(hw, cur.x)); cur.y = Math.min(cur.im.height - hh, Math.max(hh, cur.y));
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high';
+      g.drawImage(cur.im, W / 2 - cur.x * k, H / 2 - cur.y * k, cur.im.width * k, cur.im.height * k);
+      $('scZ').value = cur.z; $('scLow').hidden = k <= 1.3;
+    }
+    function zoom(z, px, py) {
+      if (px === undefined) { px = W / 2; py = H / 2; }
+      var a = cov() * cur.z; z = Math.min(4, Math.max(1, z)); var b = cov() * z;
+      cur.x += (px - W / 2) * (1 / a - 1 / b); cur.y += (py - H / 2) * (1 / a - 1 / b); cur.z = z; draw();
+    }
+    function fresh(im) { return { im: im, z: 1, x: im.width / 2, y: im.height / 2 }; }
+    function open(c) { cur = { im: c.im, z: c.z, x: c.x, y: c.y }; P = {}; back = document.activeElement; show('scBg', true); draw(); $('scStage').focus({ preventScroll: true }); }
+    function close() { show('scBg', false); P = {}; if (back && back.focus) back.focus({ preventScroll: true }); }
+    function pt(e) { var b = $('scStage').getBoundingClientRect(); return { x: (e.clientX - b.left) * W / b.width, y: (e.clientY - b.top) * H / b.height }; }
+    function pair() { var k = Object.keys(P), a = P[k[0]], b = P[k[1]]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+    function jpeg(cv) {      // the best quality that stays under 300 KB
+      var q = 0.92, d = '', kb = 0;
+      do { d = cv.toDataURL('image/jpeg', q); kb = (d.length - 23) * 0.75 / 1024; q -= 0.06; } while (kb > KB && q > 0.2);
+      return { d: d, kb: Math.round(kb) };
+    }
+    $('scFile').addEventListener('change', function () {
+      var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+      $('scMsg').textContent = '';
+      var u = URL.createObjectURL(f), im = new Image();
+      im.onload = function () { if (!im.width || !im.height) return im.onerror(); name = f.name; open(fresh(im)); };
+      im.onerror = function () { URL.revokeObjectURL(u); $('scMsg').textContent = 'That picture could not be opened. Please choose a JPEG, PNG or WebP.'; };
+      im.src = u;
+    });
+    $('scRe').addEventListener('click', function () { if (last) open(last); });
+    var st = $('scStage');
+    st.addEventListener('pointerdown', function (e) { if (e.button > 0 || Object.keys(P).length > 1) return; try { st.setPointerCapture(e.pointerId); } catch (x) {} P[e.pointerId] = pt(e); });
+    st.addEventListener('pointermove', function (e) {
+      var o = P[e.pointerId]; if (!o || !cur) return;
+      var n = pt(e), two = Object.keys(P).length > 1, was = two ? pair() : null, k = cov() * cur.z, m = two ? 2 : 1;
+      P[e.pointerId] = n; cur.x -= (n.x - o.x) / k / m; cur.y -= (n.y - o.y) / k / m;
+      if (two) { var now = pair(); zoom(cur.z * now.d / (was.d || 1), now.x, now.y); } else draw();
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { st.addEventListener(t, function (e) { delete P[e.pointerId]; }); });
+    st.addEventListener('wheel', function (e) { e.preventDefault(); var p = pt(e); zoom(cur.z * Math.exp(-e.deltaY / 600), p.x, p.y); }, { passive: false });
+    st.addEventListener('keydown', function (e) {
+      var s = 30 / (cov() * cur.z), m = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
+      if (m) { cur.x += m[0]; cur.y += m[1]; draw(); e.preventDefault(); } else if (e.key === '+' || e.key === '=') zoom(cur.z * 1.1); else if (e.key === '-') zoom(cur.z / 1.1);
+    });
+    $('scZ').addEventListener('input', function () { zoom(Number(this.value)); });
+    $('scZi').addEventListener('click', function () { zoom(cur.z * 1.15); }); $('scZo').addEventListener('click', function () { zoom(cur.z / 1.15); });
+    $('scRs').addEventListener('click', function () { cur = fresh(cur.im); draw(); });
+    $('scNo').addEventListener('click', close);
+    $('scBg').addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+      if (e.key !== 'Tab') return;      // Tab stays inside the window
+      var a = [st].concat([].slice.call($('scBg').querySelectorAll('button, input'))), f = a[0], l = a[a.length - 1];
+      if (e.shiftKey && document.activeElement === f) { l.focus(); e.preventDefault(); } else if (!e.shiftKey && document.activeElement === l) { f.focus(); e.preventDefault(); }
+    });
+    $('scGo').addEventListener('click', function () {
+      var r = jpeg($('scCv')); img = src = r.d; last = cur;
+      $('scInfo').textContent = name + ': cropped to 1200 \u00d7 630, ' + r.kb + ' KB JPEG. Not saved yet.';
+      close(); paint();
+    });
+    $('scLogo').addEventListener('click', function () { img = 'logo'; src = LOGO; $('scInfo').textContent = 'The RD Booking System logo.'; paint(); });
+    $('scDef').addEventListener('click', function () { $('scT').value = DT; $('scD').value = DD; paint(); });
+    $('scT').addEventListener('input', paint); $('scD').addEventListener('input', paint);
+    $('scTabs').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      [].forEach.call(this.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      $('scChat').className = 'sc-chat ' + b.getAttribute('data-t');
+    });
+    $('scSave').addEventListener('click', function () {
+      $('scMsg').textContent = '';
+      call('adminSiteCard', [{ img: img, t: own(T(), DT), d: own(D(), DD) }], function (v) {
+        if (v.pic) img = 'keep'; else { img = 'logo'; src = LOGO; }
+        $('scT').value = v.t || DT; $('scD').value = v.d || DD; last = null;
+        base = state(); paint();
+        $('scInfo').textContent = v.pic ? 'Now: your saved picture.' : 'Now: the RD Booking System logo.';
+        $('scCur').textContent = '';
+        toast(v.message || 'Saved.');
+        if (v.kick) follow(v.v, Date.now(), false);
+        else { live++; step(1); $('scSt').children[1].className = ''; $('scSt2').textContent = v.message; }
+      }, 'scMsg');
+    });
+    $('scT').value = ''; $('scD').value = ''; paint();
+    return { load: load };
+  })();
 
   /* ---------- update 12: start on the page used last (Overview the first time) ---------- */
   (function () { var v0 = ''; try { v0 = localStorage.getItem('rdla_view') || ''; } catch (e) {} showTab(VIEWS[v0] && v0 !== 'acc:all' ? v0 : HOME, true); })();

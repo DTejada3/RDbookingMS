@@ -18,6 +18,9 @@
 // a copy over 600 KB is swapped for the 640 px small copy, because WhatsApp leaves out large pictures. The tags carry
 // og:image:width / height / type, a ?v=<hash> on the picture link (so Facebook drops an old photo), and a square
 // picture uses twitter:card summary.
+// License Admin update 25 (2026-12-23): the main website's link card (License Admin > Link previews). siteCard() asks the
+// License Admin (action 'slog'), writes link-card.jpg and the og: / twitter: tags of index.html and app/index.html, and
+// keeps r/sitecard.json {v, at, t, d, pic}. The workflow also runs after a push of index.html, so a new build gets its card back.
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
@@ -256,6 +259,50 @@ async function marketersListOg() {
   return changed;
 }
 
+// the card's tags in one page; the site's own title and description are read from og:site_name and the description tag
+function siteCardTags(h, st) {
+  const get = re => (re.exec(h) || [])[1];
+  const title = st.t ? esc(st.t) : get(/<meta property="og:site_name" content="([^"]*)">/), desc = st.d ? esc(st.d) : get(/<meta name="description" content="([^"]*)">/);
+  if (!title || !desc || !/<meta property="og:image" content="[^"]*">/.test(h)) throw new Error('the page has no link tags');
+  const pic = SITE + (st.pic ? 'link-card.jpg' : 'og-image.jpg') + '?v=' + st.v;
+  const set = (attr, key, val) => { h = h.replace(new RegExp('(<meta ' + attr + '="' + key + '" content=")[^"]*(">)'), (m, a, b) => a + val + b); };
+  set('property', 'og:title', title); set('name', 'twitter:title', title);
+  set('property', 'og:description', desc); set('name', 'twitter:description', desc);
+  set('property', 'og:image', pic); set('name', 'twitter:image', pic);
+  h = h.replace(/<meta property="og:updated_time" content="[^"]*">\n?/g, '')
+       .replace(/(<meta property="og:url" content="[^"]*">\n?)/, (m) => m + '<meta property="og:updated_time" content="' + esc(st.at) + '">\n');
+  return h;
+}
+async function siteCard() {
+  const sf = path.join(ROOT, 'r', 'sitecard.json'), picF = path.join(ROOT, 'link-card.jpg');
+  let la = ''; try { la = (/RD_API_URL\s*=\s*'([^']+)'/.exec(fs.readFileSync(path.join(ROOT, 'license-config.js'), 'utf8')) || [])[1] || ''; } catch (e) {}
+  let st = {}; try { st = JSON.parse(fs.readFileSync(sf, 'utf8')) || {}; } catch (e) {}
+  if (st.pic && !fs.existsSync(picF)) st = {};      // the picture is gone: ask for everything again
+  let changed = 0;
+  if (la) {
+    try {
+      const r = await fetch(la, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'slog', v: String(st.v || '') }), redirect: 'follow' });
+      const o = await r.json();
+      if (o && o.ok && Number(o.v) > 0 && !o.same && Number(o.v) !== Number(st.v)) {
+        const buf = o.pic ? Buffer.from(String(o.data || ''), 'base64') : null, sz = buf && buf.length > 2000 && buf[0] === 0xFF && buf[1] === 0xD8 ? imgSize(buf) : null;
+        if (!o.pic || (sz && sz.w === 1200 && sz.h === 630)) {
+          if (buf && writeIfChanged(picF, buf)) changed++;
+          st = { v: Number(o.v), at: new Date(Number(o.v)).toISOString(), t: String(o.t || '').slice(0, 90), d: String(o.d || '').slice(0, 200), pic: !!o.pic };
+          console.log('website link card', st.v);
+        }
+      }
+    } catch (e) { console.log('website link card not checked', e.message); }
+  }
+  if (st.v) {
+    for (const f of ['index.html', 'app/index.html']) {
+      const p = path.join(ROOT, f); if (!fs.existsSync(p)) continue;
+      if (writeIfChanged(p, siteCardTags(fs.readFileSync(p, 'utf8'), st))) changed++;
+    }
+    if (writeIfChanged(sf, JSON.stringify(st) + '\n')) changed++;
+  }
+  return changed;
+}
+
 (async () => {
   const state = readState(), now = Date.now();
   const list = await call('listPublicPages', []);
@@ -298,6 +345,7 @@ async function marketersListOg() {
   }
   state.tpl = TPL_HASH;
   const mk = await marketerPages(now); changed += mk.changed;
+  try { changed += await siteCard(); } catch (e) { console.log('website link card not written', e.message); }      // 2026-12-23: never stops the rest of the job
   changed += await marketersListOg();      // 2026-12-12: the /marketers-list link preview
   changed += await marketersListData(now);      // 2026-12-20
 

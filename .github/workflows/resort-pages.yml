@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
+  push:      # a new build of the home page gets its link card back at once (the job's own commits do not start it again)
+    branches: [main]
+    paths: ['index.html', 'app/index.html', 'marketers-list/index.html', '.github/scripts/resort-pages.cjs']
 permissions:
   contents: write
 concurrency:
