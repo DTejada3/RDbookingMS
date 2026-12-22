@@ -38,9 +38,11 @@ if (!API || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) throw new Er
 const TEMPLATE = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
 if (!/<!--RD-META-->[\s\S]*<!--\/RD-META-->/.test(TEMPLATE)) throw new Error('404.html has no <!--RD-META--> block');
 const TPL_HASH = crypto.createHash('sha256').update(TEMPLATE).digest('hex').slice(0, 16);
-const MK_TPL = TPL_HASH + '-m4';      // m4 (2026-12-20): the page data (seed.json) is written into the page as window.RD_MK_SEED
+const RP_TPL = TPL_HASH + '-r2';      // r2 (2026-12-23): full link tags on the resort pages
+const MK_TPL = TPL_HASH + '-m5';      // m5 (2026-12-23): the address in the tags ends with / (without it Facebook saw a circular redirect)
+//      // m4 (2026-12-20): the page data (seed.json) is written into the page as window.RD_MK_SEED
 //        // marketer pages: tag layout of 2026-12-11 (a new layout rewrites every page; m3 = og:updated_time, Booking App update 59)
-const MK_PIC_MAX = 600 * 1024;          // bigger preview pictures are often left out by WhatsApp
+const MK_PIC_MAX = 300 * 1024;          // bigger preview pictures are often left out by WhatsApp
 // width and height of a JPEG, PNG or WebP picture (null when unknown)
 function imgSize(b) {
   try {
@@ -90,9 +92,15 @@ function writeIfChanged(file, data) {
   if (fs.existsSync(file) && fs.readFileSync(file).equals(buf)) return false;
   fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, buf); return true;
 }
+// type, size and ?v= of a picture already written to the site
+function picTags(file) {
+  const type = /\.png$/.test(file) ? 'image/png' : /\.webp$/.test(file) ? 'image/webp' : /\.gif$/.test(file) ? 'image/gif' : 'image/jpeg';
+  try { const b = fs.readFileSync(path.join(ROOT, file)), d = imgSize(b) || {}; return { type, w: d.w, h: d.h, v: '?v=' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 10) }; } catch (e) { return { type, v: '' }; }
+}
 function pageHtml(p, s) {
   const url = SITE + p + '/', desc = s.desc ? s.name + ': ' + s.desc + '. See which dates are free and contact the resort.' : 'See which dates are free at ' + s.name + ' and contact the resort.';
-  const img = s.photo ? url + s.photo : (s.logo ? url + s.logo : SITE + 'og-image.jpg');
+  const file = s.photo ? p + '/' + s.photo : (s.logo ? p + '/' + s.logo : 'og-image.jpg'), pt = picTags(file), img = SITE + file + pt.v;
+  const title = s.name + ': open dates', wide = s.photo || !s.logo;
   const page = { p, name: s.name, photo: s.photo ? '/' + p + '/' + s.photo : '', logo: s.logo ? '/' + p + '/' + s.logo : '' };
   const meta = [
     '<title>' + esc(s.name) + ' - open dates and contact</title>',
@@ -100,13 +108,21 @@ function pageHtml(p, s) {
     '<link rel="canonical" href="' + esc(url) + '">',
     '<meta property="og:type" content="website">',
     '<meta property="og:site_name" content="RD Booking">',
-    '<meta property="og:title" content="' + esc(s.name + ': open dates') + '">',
+    '<meta property="og:title" content="' + esc(title) + '">',
     '<meta property="og:description" content="' + esc(desc) + '">',
-    '<meta property="og:url" content="' + esc(url) + '">',
+    '<meta property="og:url" content="' + esc(url) + '">'
+  ].concat(s.u ? ['<meta property="og:updated_time" content="' + new Date(s.u).toISOString().replace(/\.\d{3}Z$/, '+00:00') + '">'] : []).concat([
     '<meta property="og:image" content="' + esc(img) + '">',
-    '<meta name="twitter:card" content="' + (s.photo ? 'summary_large_image' : 'summary') + '">',
+    '<meta property="og:image:secure_url" content="' + esc(img) + '">',
+    '<meta property="og:image:type" content="' + pt.type + '">'
+  ]).concat(pt.w && pt.h ? ['<meta property="og:image:width" content="' + pt.w + '">', '<meta property="og:image:height" content="' + pt.h + '">'] : []).concat([
+    '<meta property="og:image:alt" content="' + esc(s.name) + '">',
+    '<meta name="twitter:card" content="' + (wide ? 'summary_large_image' : 'summary') + '">',
+    '<meta name="twitter:title" content="' + esc(title) + '">',
+    '<meta name="twitter:description" content="' + esc(desc) + '">',
+    '<meta name="twitter:image" content="' + esc(img) + '">',
     '<script>window.RD_PAGE = ' + JSON.stringify(page).replace(/</g, '\\u003c') + ';</script>'
-  ].join('\n');
+  ]).join('\n');
   return TEMPLATE.replace(/<!--RD-META-->[\s\S]*<!--\/RD-META-->/, () => '<!--RD-META-->\n' + meta + '\n<!--/RD-META-->');
 }
 function readMkState() { try { const s = JSON.parse(fs.readFileSync(MK_STATE_FILE, 'utf8')); return s && s.pages ? s : { tpl: '', pages: {} }; } catch (e) { return { tpl: '', pages: {} }; } }
@@ -120,7 +136,7 @@ function mkSummary(name, resorts) {
   return txt;
 }
 function mkPageHtml(p, s) {
-  const url = SITE + p + '/resorts', title = s.name + ' · Resorts';
+  const url = SITE + p + '/resorts/', title = s.name + ' · Resorts';
   const img = s.photo ? SITE + p + '/resorts/' + s.photo + (s.v ? '?v=' + s.v : '') : SITE + 'og-image.jpg';
   const type = !s.photo ? 'image/jpeg' : /\.png$/.test(s.photo) ? 'image/png' : /\.webp$/.test(s.photo) ? 'image/webp' : /\.gif$/.test(s.photo) ? 'image/gif' : 'image/jpeg';
   const w = s.photo ? s.w : 1200, h = s.photo ? s.h : 630, square = w && h && Math.abs(w / h - 1) < 0.2;
@@ -268,7 +284,8 @@ function siteCardTags(h, st) {
   const set = (attr, key, val) => { h = h.replace(new RegExp('(<meta ' + attr + '="' + key + '" content=")[^"]*(">)'), (m, a, b) => a + val + b); };
   set('property', 'og:title', title); set('name', 'twitter:title', title);
   set('property', 'og:description', desc); set('name', 'twitter:description', desc);
-  set('property', 'og:image', pic); set('name', 'twitter:image', pic);
+  set('property', 'og:image', pic); set('property', 'og:image:secure_url', pic); set('name', 'twitter:image', pic);
+  if (st.pic) set('property', 'og:image:alt', title);      // 2026-12-23: the logo's own text only fits the logo
   h = h.replace(/<meta property="og:updated_time" content="[^"]*">\n?/g, '')
        .replace(/(<meta property="og:url" content="[^"]*">\n?)/, (m) => m + '<meta property="og:updated_time" content="' + esc(st.at) + '">\n');
   return h;
@@ -318,7 +335,7 @@ async function siteCard() {
     if (!s && fs.existsSync(dir)) { console.log('skipped (a folder of the website already has this name)', p); continue; }
     const fresh = s && s.u === live[p] && now - (s.checked || 0) < RECHECK_MS;
     if (fresh) {
-      if (state.tpl !== TPL_HASH && writeIfChanged(path.join(dir, 'index.html'), pageHtml(p, s))) changed++;
+      if (state.tpl !== RP_TPL && writeIfChanged(path.join(dir, 'index.html'), pageHtml(p, s))) changed++;
       continue;
     }
     let info;
@@ -343,7 +360,7 @@ async function siteCard() {
     state.pages[p] = next;
     console.log('page', p, '->', next.name);
   }
-  state.tpl = TPL_HASH;
+  state.tpl = RP_TPL;
   const mk = await marketerPages(now); changed += mk.changed;
   try { changed += await siteCard(); } catch (e) { console.log('website link card not written', e.message); }      // 2026-12-23: never stops the rest of the job
   changed += await marketersListOg();      // 2026-12-12: the /marketers-list link preview
@@ -354,7 +371,7 @@ async function siteCard() {
   if (fs.existsSync(smFile)) {
     const base = fs.readFileSync(smFile, 'utf8').split('\n').filter(l => !/<!--(rp|mp)-->/.test(l)).join('\n');
     const lines = Object.keys(state.pages).sort().map(p => '  <url><loc>' + SITE + p + '/</loc><changefreq>daily</changefreq><priority>0.5</priority></url><!--rp-->')
-      .concat(Object.keys(mk.state.pages).sort().map(p => '  <url><loc>' + SITE + p + '/resorts</loc><changefreq>weekly</changefreq><priority>0.5</priority></url><!--mp-->'));
+      .concat(Object.keys(mk.state.pages).sort().map(p => '  <url><loc>' + SITE + p + '/resorts/</loc><changefreq>weekly</changefreq><priority>0.5</priority></url><!--mp-->'));
     const sm = base.replace('</urlset>', (lines.length ? lines.join('\n') + '\n' : '') + '</urlset>');
     if (writeIfChanged(smFile, sm)) changed++;
   }
