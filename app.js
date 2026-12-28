@@ -290,10 +290,14 @@
       .map(function(w){ return w.trim(); }).filter(Boolean).sort(function(a,b){ return b.length - a.length; });
     if (!words.length) return esc(value);
     var literals = words.map(function(w){ return w.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g, '\\$&'); });
-    var pattern = new RegExp('(?<![\\p{L}\\p{N}_])(?:' + literals.join('|') + ')(?![\\p{L}\\p{N}_])', 'giu');
+    // update 95: no "look-behind" here, iPhones before iOS 16.4 refuse it and the app would not open; the letter before is checked below
+    var pattern = new RegExp('(?:' + literals.join('|') + ')(?![\\p{L}\\p{N}_])', 'giu');
     var color = /^#[a-f0-9]{6}$/i.test(settings.tagColor) ? settings.tagColor : '#ff0000';
     var end = 0, html = '', hit;
     while ((hit = pattern.exec(value))) {
+      if (/[\p{L}\p{N}_]$/u.test(value.slice(Math.max(0, hit.index - 2), hit.index))) {      // inside a longer word: look again from the next character
+        pattern.lastIndex = hit.index + (value.codePointAt(hit.index) > 0xffff ? 2 : 1); continue;
+      }
       html += esc(value.slice(end, hit.index)) + '<strong style="color:' + color + '">' + esc(hit[0]) + '</strong>';
       end = pattern.lastIndex;
     }
