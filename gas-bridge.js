@@ -41,6 +41,9 @@
   var CT = [];
   var EXEC_RE = /^https:\/\/script\.google\.com\/.+\/exec$/;
   function nowMs() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  // 2026-12-28: a time during which the page was in the background (phone locked, another app) is not the app's speed: left out.
+  var hidAt = document.visibilityState === 'hidden' ? nowMs() : -1;
+  function wasHidden(from) { return document.visibilityState === 'hidden' || hidAt >= from; }
   function ctPush(row) { if (!window.RD_TIMING) return; CT.push(row); if (CT.length > 60) CT.splice(0, CT.length - 60); }
   function ctTake(all) {
     if (!window.RD_TIMING || !CT.length || (!all && CT.length < 5)) return null;
@@ -56,9 +59,9 @@
   }
   /** A moment in the app (e.g. '@open:dashboard'), measured by the page itself, in milliseconds. */
   window.RD_TIMING_MARK = function (label, ms) {
-    if (typeof ms === 'number' && isFinite(ms) && ms >= 0) ctPush([String(label), Math.round(ms), -1]);
+    if (typeof ms === 'number' && isFinite(ms) && ms >= 0 && !wasHidden(nowMs() - ms)) ctPush([String(label), Math.round(ms), -1]);
   };
-  try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') ctFlush(); }); } catch (e) {}
+  try { document.addEventListener('visibilitychange', function () { hidAt = nowMs(); if (document.visibilityState === 'hidden') ctFlush(); }); } catch (e) {}
 
   function call(name, args, h, retried) {
     var gate = window.RD_AUTH_GATE;
@@ -97,7 +100,7 @@
         }
         throw makeError('Unexpected answer from the booking server (HTTP ' + r.status + '). Please try again.', 'ServerError');
       }
-      if (/^[A-Za-z]\w*$/.test(name)) ctPush([name, Math.round(nowMs() - t0), typeof o.ms === 'number' ? o.ms : -1]);
+      if (/^[A-Za-z]\w*$/.test(name) && !wasHidden(t0)) ctPush([name, Math.round(nowMs() - t0), typeof o.ms === 'number' ? o.ms : -1]);
       if (o.ok) { if (h.ok) later(function (v) { h.ok(v, h.user); }, o.result); }
       else if (gate && !retried && (o.name === 'GoogleSignInRequired' || o.name === 'NotOwner')) {
         gate.needed(o.error, o.name);                              // show the sign-in again, then repeat this call once

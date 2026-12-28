@@ -1451,20 +1451,33 @@
   function clearProof() { proofData = ''; proofUp = null; $('proofFile').value = ''; $('proofPrev').style.display = 'none'; }
   /* Update 36: the screenshot is uploaded right after it is attached, while the rest of the form is filled in, so Save
    * does not wait for Drive. If that upload is still running at Save, the save waits for it; if it failed, the
-   * screenshot is sent with the save as before. */
+   * screenshot is sent with the save as before. Update 94: a failed upload is tried once more after 3 seconds, unless
+   * Save is already waiting for it. */
   var proofUp = null;
   function startProofUpload_(data) {
     if (!TOKEN || !data || OFF.isOn() || TOKEN === 'offline') return;      // update 78: offline, the screenshot goes with the sync
-    var prev = proofUp, job = { state: 'up', data: data, id: '', waiters: [] }, session = TOKEN;
+    var prev = proofUp, job = { state: 'up', data: data, id: '', waiters: [], tries: 0, timer: 0 }, session = TOKEN;
     proofUp = job;
     var done = function(id){ job.state = 'done'; job.id = id || ''; var w = job.waiters; job.waiters = []; w.forEach(function(f){ try { f(); } catch (e) {} }); };
-    RUN.withSuccessHandler(function(r){ done(TOKEN === session && r && r.ok ? r.id : ''); })
-       .withFailureHandler(function(){ done(''); })
-       .uploadProof(TOKEN, data, prev && prev.id ? prev.id : '');
+    var send = function(){
+      job.timer = 0;
+      if (proofUp !== job || TOKEN !== session || OFF.isOn()) { done(''); return; }      // replaced, removed, signed out or offline by now
+      job.tries++;
+      RUN.withSuccessHandler(function(r){ done(TOKEN === session && r && r.ok ? r.id : ''); })
+         .withFailureHandler(function(e){
+           var why = String((e && e.message) || e || '');
+           if (job.tries < 2 && !job.waiters.length && proofUp === job && TOKEN === session && !/SESSION_EXPIRED|LICENSE_BLOCKED/.test(why)) { job.timer = setTimeout(send, 3000); return; }
+           done('');
+         })
+         .uploadProof(TOKEN, data, prev && prev.id ? prev.id : '');
+    };
+    job.giveUp = function(){ if (job.timer) { clearTimeout(job.timer); job.timer = 0; done(''); } };
+    send();
   }
   function proofThen_(go) {                      // runs go() once the screenshot upload (if any) has finished
     var job = proofUp;
     if (!job || job.state !== 'up' || job.data !== proofData) { go(); return; }
+    if (job.timer) { job.giveUp(); go(); return; }      // update 94: between two tries: the screenshot goes with this save
     setStatus('Uploading the payment screenshot...');
     job.waiters.push(go);
   }

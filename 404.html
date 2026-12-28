@@ -136,6 +136,8 @@
   .addr { display:flex; gap:8px; align-items:flex-start; margin-top:12px; font-size:14px; color:var(--muted); }
   .addr a { margin-left:auto; color:var(--teal); font-weight:700; text-decoration:none; padding:0 4px; white-space:nowrap; }
   .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .chk { margin:0 0 8px; padding:8px 12px; border-radius:10px; background:var(--tint); color:var(--ink); font-size:13.5px; text-align:center; }
+  .chk button { margin-left:6px; min-height:44px; padding:0 10px; border:0; background:none; color:var(--teal); font:inherit; font-weight:700; cursor:pointer; }
   .msg { text-align:center; color:var(--muted); font-size:14px; padding:6px 0; }
   .retry { margin-top:8px; min-height:44px; padding:0 18px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-weight:600; cursor:pointer; }
   .foot { text-align:center; font-size:12.5px; color:var(--muted); margin:18px 12px 0; line-height:1.6; }
@@ -167,6 +169,7 @@
       <div class="mpick"><select id="mSel" aria-label="Month"></select><select id="ySel" aria-label="Year"></select></div>
       <button class="nb" id="next" type="button" aria-label="Next month">&#8250;</button></div>
     <b id="mTitle" class="sr" aria-live="polite"></b>
+    <p class="chk" id="chk" role="status" hidden></p>
     <div class="grid" id="dws"></div>
     <div class="grid" id="days" style="margin-top:5px"></div>
     <div class="leg"><span><i style="background:var(--av)"></i>Available</span><span><i class="ksp"></i>Partly booked</span><span><i style="background:var(--bk)"></i>Fully Booked</span><span><i style="box-shadow:inset 0 0 0 2px var(--hol)"></i>Holiday</span>
@@ -239,6 +242,9 @@
       .then(function (o) { if (!o || !o.ok) throw new Error((o && o.error) || 'The server did not answer.'); return o.result; });
   }
 
+  // 2026-12-28 (speed): FRESH = the server has answered; OLD = the note shown while the calendar is this device's copy.
+  // The page the website job writes carries the name, contacts and booking types (PG.i), never booked dates.
+  var FRESH = false, OLD = '', ASKED = false, KEEP = 'rd_rp_' + slug, KEEP_MS = 7 * 864e5;
   var INFO = null, MONTHS = {}, today = '', cur = null, first = null, sel = '', SPAN = 23;      // update 67: this month + 23 ahead
   // the resort's booking types (the server sends them since Booking App update 49); these are the app's defaults
   var DEF_T = [{ k: 'day', n: 'Day Tour', i: '08:00', o: '17:00', d: 0, on: true }, { k: 'overnight', n: 'Overnight', i: '19:00', o: '06:00', d: 1, on: true },
@@ -269,22 +275,44 @@
     if (!MONTHS[k]) MONTHS[k] = api('getResortPage', [slug].concat(range(c))).then(function (r) { if (!r || r.ok === false) { delete MONTHS[k]; } return r; }, function (e) { delete MONTHS[k]; throw e; });
     return MONTHS[k];
   }
+  function keptFor(k) {      // the calendar this device saw last, only for the same month and at most 7 days old
+    try { var o = JSON.parse(localStorage.getItem(KEEP) || 'null'); if (o && o.k === k && o.r && o.r.found && Array.isArray(o.r.list) && Date.now() - o.at < KEEP_MS && o.at <= Date.now() + 6e4) return o; } catch (e) {}
+    return null;
+  }
+  function keepSave(k, r) { try { localStorage.setItem(KEEP, JSON.stringify({ k: k, at: Date.now(), r: r })); } catch (e) {} }
+  function keepDrop() { try { localStorage.removeItem(KEEP); } catch (e) {} }
+  function note(txt, again) {
+    OLD = txt || ''; $('chk').hidden = !txt; $('chk').textContent = txt || '';
+    if (!again) return;
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Try again'; b.onclick = function () { show(cur); }; $('chk').appendChild(b);
+  }
+  function when(ms) { var t = new Date(ms); return MN[t.getMonth()] + ' ' + t.getDate() + ', ' + t12(t.getHours() * 60 + t.getMinutes()); }
+  function holOf(r, d) { var h = (r.holidays || []).filter(function (x) { return x.d === d; })[0]; return h ? h.n : ''; }
   function show(c) {
     if (cur && (cur.y !== c.y || cur.m !== c.m)) clearSel();
     cur = c; $('mTitle').textContent = MN[c.m] + ' ' + c.y; pickers(c);
     $('prev').disabled = !first || idx(c) <= 0;
     $('next').disabled = !first || idx(c) >= SPAN;
-    var k = monthKey(c), done = false;
-    setTimeout(function () { if (!done && cur === c) skeleton(); }, 120);
+    var k = monthKey(c), done = false, old = MONTHS[k] && FRESH ? null : keptFor(k);
+    if (old) { if (!FRESH) setup(old.r, true); note('Checking the latest dates...'); draw(c, old.r); if (sel) details(sel, old.r, holOf(old.r, sel), true); }
+    else note('');
+    setTimeout(function () { if (!done && !old && cur === c) skeleton(); }, 120);
     load(c).then(function (r) {
       done = true; if (cur !== c) return;
-      if (!r || !r.found) return notFound();
-      if (r.ok === false) return failed(r.message);
-      if (!INFO) setup(r);
-      draw(c, r);
+      if (r && r.ok === false) return missed(old, r.message);      // busy, or a bad range: not "this page isn't available"
+      if (!r || !r.found) { keepDrop(); return notFound(); }
+      if (!FRESH) { setup(r); FRESH = true; }
+      if (k === monthKey(first)) keepSave(k, r);
+      note(''); draw(c, r);
+      if (sel) details(sel, r, holOf(r, sel), true);      // a date opened from the older copy: shown again from the fresh answer
       var n = c.m === 11 ? { y: c.y + 1, m: 0 } : { y: c.y, m: c.m + 1 };
       if (idx(n) <= SPAN) load(n).catch(function () {});      // the next month, ready for a tap
-    }).catch(function () { done = true; if (cur === c) failed('The calendar could not be loaded. Check your connection.'); });
+    }).catch(function () { done = true; if (cur === c) missed(old, 'The calendar could not be loaded. Check your connection.'); });
+  }
+  function missed(old, msg) {      // no fresh answer: the older calendar stays, clearly dated
+    if (!old) return failed(msg);
+    note('The latest dates could not be checked. This calendar is from ' + when(old.at) + '.', true);
+    if (sel) details(sel, old.r, holOf(old.r, sel), true);
   }
   function notFound() {
     $('rp').hidden = true; $('nf').hidden = false;
@@ -295,17 +323,17 @@
     $('days').innerHTML = '<div class="msg" style="grid-column:1/-1">' + esc(msg || 'Something went wrong.') + '<br><button class="retry" type="button" id="retry">Try again</button></div>';
     $('retry').onclick = function () { show(cur); };
   }
-  function setup(r) {
-    INFO = r; today = r.today;
+  function setup(r, early) {      // early = this device's copy or the page's own details: the date stays the device's
+    INFO = r; if (!early) today = r.today;
     var p = mainColor(r.c1); document.documentElement.style.setProperty('--p', p);
     var tm = document.querySelector('meta[name=theme-color]'); if (tm) tm.content = p;
     $('rName').textContent = r.resort; $('rDesc').textContent = r.desc || '';
     if (!(PG && PG.logo)) $('logo').textContent = initials(r.resort);
     document.title = r.resort + ' - open dates';
-    if (!(PG && PG.photo) && (r.hasPhoto || r.hasLogo)) api('getResortPagePhotos', [slug]).then(function (x) { if (x && x.found) { setPhoto(x.photo); if (!(PG && PG.logo)) setLogo(x.logo); } }).catch(function () {});
+    if (!ASKED && !(PG && PG.photo) && (r.hasPhoto || r.hasLogo)) { ASKED = true; api('getResortPagePhotos', [slug]).then(function (x) { if (x && x.found) { setPhoto(x.photo); if (!(PG && PG.logo)) setLogo(x.logo); } }).catch(function () {}); }
     var all = contactsHTML(r.resort, '');
     $('contactAll').innerHTML = all;
-    if (!all) $('ctH').textContent = 'Check open dates';      // nothing to contact: the card is only the hint
+    $('ctH').textContent = all ? 'Contact the Resort' : 'Check open dates';      // nothing to contact: the card is only the hint
   }
   // ----- update 67: booking types, day/night halves -----
   function types() { var t = INFO && INFO.types && INFO.types.length ? INFO.types : DEF_T; return t; }
@@ -386,10 +414,11 @@
     if (ct.addr) out += '<div class="addr">' + ICON.pin + '<span>' + esc(ct.addr) + '</span><a href="' + esc(/^https:\/\//.test(ct.map || '') ? ct.map : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ct.map || ct.addr)) + '" target="_blank" rel="noopener">Map</a></div>';
     return out;
   }
-  function details(d, r, holName) {
+  function details(d, r, holName, still) {
     var inf = dayInfo(r.list || [], d), pill = { av: '<span class="pill av">Available</span>', pt: '<span class="pill pt">Partly booked</span>', bk: '<span class="pill bk">Fully Booked</span>' }[inf.st];
     var li = function (t, ok) { return '<li class="tp ' + (ok ? 'ok' : 'no') + '"><span class="ic2" aria-hidden="true">' + (ok ? '&#10003;' : '&#10005;') + '</span><span><b>' + esc(t.n) + '</b><small>' + esc(span(t)) + '</small></span>' + (ok ? '' : '<span class="tg">Booked</span>') + '</li>'; };
     var h = '<div class="row1"><div><h2>' + esc(nice(d)) + '</h2><div style="margin-top:6px">' + pill + '</div></div><button class="x" type="button" id="selX" aria-label="Close and show the resort\'s contacts">&#10005;</button></div>' + (holName ? '<p class="note holn">Holiday: ' + esc(holName) + '</p>' : '');
+    if (OLD) h += '<p class="note">' + esc(OLD) + '</p>';
     if (inf.open.length) h += '<p class="sub2">Open for booking</p><ul class="tps">' + inf.open.map(function (t) { return li(t, true); }).join('') + '</ul>';
     else h += '<p class="note">' + (inf.st === 'bk' ? 'This date is fully booked. Message the resort to ask about other dates.' : 'Contact the resort to ask about this date.') + '</p>';
     if (inf.open.length && inf.shut.length) h += '<p class="sub2">Already taken</p><ul class="tps">' + inf.shut.map(function (t) { return li(t, false); }).join('') + '</ul>';
@@ -397,7 +426,7 @@
     h += '<p class="sub2">' + (inf.open.length ? 'Book this date' : 'Ask the resort') + '</p>' + (c || '<p class="note">The resort has not added contact details yet.</p>');
     $('sheet').innerHTML = h; $('sheet').hidden = false; $('contactCard').hidden = true;
     $('selX').onclick = clearSel;
-    if (window.innerWidth < 700) $('sheet').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (!still && window.innerWidth < 700) $('sheet').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   $('prev').onclick = function () { if (!cur) return; show(cur.m === 0 ? { y: cur.y - 1, m: 11 } : { y: cur.y, m: cur.m - 1 }); };
   $('next').onclick = function () { if (!cur) return; show(cur.m === 11 ? { y: cur.y + 1, m: 0 } : { y: cur.y, m: cur.m + 1 }); };
@@ -432,6 +461,7 @@
   });
   document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('pk').hidden) { pickClose(); return; } if (sel) clearSel(); });
   var now = new Date(); first = { y: now.getFullYear(), m: now.getMonth() }; today = ymd(first.y, first.m, now.getDate());
+  if (PG && PG.i && typeof PG.i === 'object') try { setup(PG.i, true); } catch (e) { INFO = null; }
   show(first);
 })();
 </script>

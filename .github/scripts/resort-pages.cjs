@@ -38,7 +38,7 @@ if (!API || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) throw new Er
 const TEMPLATE = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
 if (!/<!--RD-META-->[\s\S]*<!--\/RD-META-->/.test(TEMPLATE)) throw new Error('404.html has no <!--RD-META--> block');
 const TPL_HASH = crypto.createHash('sha256').update(TEMPLATE).digest('hex').slice(0, 16);
-const RP_TPL = TPL_HASH + '-r2';      // r2 (2026-12-23): full link tags on the resort pages
+const RP_TPL = TPL_HASH + '-r3';      // r3 (2026-12-28): the page carries the resort's contacts and booking types      // r2 (2026-12-23): full link tags on the resort pages
 const MK_TPL = TPL_HASH + '-m5';      // m5 (2026-12-23): the address in the tags ends with / (without it Facebook saw a circular redirect)
 //      // m4 (2026-12-20): the page data (seed.json) is written into the page as window.RD_MK_SEED
 //        // marketer pages: tag layout of 2026-12-11 (a new layout rewrites every page; m3 = og:updated_time, Booking App update 59)
@@ -71,7 +71,7 @@ async function call(fn, args) {
   if (++calls > MAX_CALLS) throw new Error('call limit');
   for (let attempt = 1; ; attempt++) {
     try {
-      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }), redirect: 'follow' });
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args, job: 1 }), redirect: 'follow' });
       const o = await r.json();
       if (!o || !o.ok) throw new Error((o && o.error) || 'no answer');
       return o.result;
@@ -97,11 +97,23 @@ function picTags(file) {
   const type = /\.png$/.test(file) ? 'image/png' : /\.webp$/.test(file) ? 'image/webp' : /\.gif$/.test(file) ? 'image/gif' : 'image/jpeg';
   try { const b = fs.readFileSync(path.join(ROOT, file)), d = imgSize(b) || {}; return { type, w: d.w, h: d.h, v: '?v=' + crypto.createHash('sha1').update(b).digest('hex').slice(0, 10) }; } catch (e) { return { type, v: '' }; }
 }
-function pageHtml(p, s) {
+// 2026-12-28 (speed): what the page can show before the server answers. Only what the owner chose to show, and no booked dates.
+function pageInfo(r) {
+  const c = r.contacts || {}, s = (v, n) => String(v == null ? '' : v).slice(0, n);
+  return { resort: s(r.resort, 80), desc: s(r.desc, 200), c1: s(r.c1, 9),
+    contacts: { phone: s(c.phone, 60), xph: (Array.isArray(c.xph) ? c.xph : []).slice(0, 5).map(x => s(x, 60)), wa: s(c.wa, 60), vb: s(c.vb, 60), msgr: s(c.msgr, 300), email: s(c.email, 200), addr: s(c.addr, 300), map: s(c.map, 400) },
+    types: (Array.isArray(r.types) ? r.types : []).slice(0, 8).map(t => ({ k: s(t.k, 20), n: s(t.n, 80), i: s(t.i, 5), o: s(t.o, 5), d: Number(t.d) || 0, on: t.on !== false })) };
+}
+// the details already in a written page (kept out of r/pages.json so they are in one place only)
+function keptInfo(p) {
+  try { const m = /window\.RD_PAGE = (\{.*\});<\/script>/.exec(fs.readFileSync(path.join(ROOT, p, 'index.html'), 'utf8')); return (m && JSON.parse(m[1]).i) || null; } catch (e) { return null; }
+}
+function pageHtml(p, s, i) {
   const url = SITE + p + '/', desc = s.desc ? s.name + ': ' + s.desc + '. See which dates are free and contact the resort.' : 'See which dates are free at ' + s.name + ' and contact the resort.';
   const file = s.photo ? p + '/' + s.photo : (s.logo ? p + '/' + s.logo : 'og-image.jpg'), pt = picTags(file), img = SITE + file + pt.v;
   const title = s.name + ': open dates', wide = s.photo || !s.logo;
   const page = { p, name: s.name, photo: s.photo ? '/' + p + '/' + s.photo : '', logo: s.logo ? '/' + p + '/' + s.logo : '' };
+  if (i) page.i = i;
   const meta = [
     '<title>' + esc(s.name) + ' - open dates and contact</title>',
     '<meta name="description" content="' + esc(desc) + '">',
@@ -333,9 +345,9 @@ async function siteCard() {
   for (const p of Object.keys(live)) {
     const dir = path.join(ROOT, p), s = state.pages[p];
     if (!s && fs.existsSync(dir)) { console.log('skipped (a folder of the website already has this name)', p); continue; }
-    const fresh = s && s.u === live[p] && now - (s.checked || 0) < RECHECK_MS;
+    const had = s ? keptInfo(p) : null, fresh = s && had && s.u === live[p] && now - (s.checked || 0) < RECHECK_MS;
     if (fresh) {
-      if (state.tpl !== RP_TPL && writeIfChanged(path.join(dir, 'index.html'), pageHtml(p, s))) changed++;
+      if (state.tpl !== RP_TPL && writeIfChanged(path.join(dir, 'index.html'), pageHtml(p, s, had))) changed++;
       continue;
     }
     let info;
@@ -356,7 +368,7 @@ async function siteCard() {
       console.log('pictures kept for', p, e.message);
       if (s) { next.photo = s.photo; next.logo = s.logo; }
     }
-    if (writeIfChanged(path.join(dir, 'index.html'), pageHtml(p, next))) changed++;
+    if (writeIfChanged(path.join(dir, 'index.html'), pageHtml(p, next, pageInfo(info)))) changed++;
     state.pages[p] = next;
     console.log('page', p, '->', next.name);
   }
