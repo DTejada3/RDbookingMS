@@ -60,7 +60,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="/app.css?v=38dcb4ba18">
+<link rel="stylesheet" href="/app.css?v=cfea6e9ee6">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -1396,6 +1396,7 @@
   <div class="modal" style="max-width:860px">
     <header><h3>Receipt preview (sample data)</h3><button class="x" id="btnPrevClose" type="button">&times;</button></header>
     <div class="list" style="padding:12px"><div class="rc-bar"><label for="prevTpl">Receipt template</label><select id="prevTpl"><option value="Modern">Style 1 (Glossy / Updated)</option><option value="Modern 1">Style 2 (Voucher Card)</option><option value="Classic">Style 3 (Classic / Updated)</option><option value="Old Modern">Style 4 (Modern / Legacy)</option><option value="Classic (Legacy)">Style 5 (Classic / Legacy)</option></select><div class="rc-hint" id="prevTplHint"></div></div><div id="prevWrap" style="overflow:hidden"><div id="prevScaler" style="transform-origin:top left"></div></div></div>
+    <div class="prev-foot"><button class="primary" id="btnPrevDl" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 20h16"/></svg><span id="btnPrevDlT">Download Preview Receipt</span></button></div>
   </div>
 </div>
 
@@ -1632,7 +1633,7 @@
   </div>
 </div>
 
-<script src="/app.js?v=46ce7d8208"></script>
+<script src="/app.js?v=ba9bf76cc2"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

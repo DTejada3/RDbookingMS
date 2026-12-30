@@ -1866,6 +1866,16 @@
   #qkBar::before { content:''; position:absolute; left:11px; top:50%; width:11px; height:11px; margin-top:-6.5px; border:2px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; animation:qkSpin .8s linear infinite; }
   @keyframes qkSpin { to { transform:rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { #qkBar::before { animation:none; } }
+  /* UPDATE 96: "Download Preview Receipt" under the receipt preview; always in sight below the scrolling preview; both looks */
+  .prev-foot { flex:none; padding:12px; border-top:1px solid #E2E8F0; background:#fff; border-radius:0 0 14px 14px; }
+  .prev-foot button { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; max-width:420px; min-height:48px; margin:0 auto; padding:10px 16px; font-size:15.5px; line-height:1.25; font-weight:700; }
+  .prev-foot button svg { flex:none; width:20px; height:20px; }
+  .prev-foot button[aria-busy="true"] { opacity:.85; cursor:progress; }
+  .prev-foot button[aria-busy="true"] svg { display:none; }
+  .prev-foot button[aria-busy="true"]::before { content:''; flex:none; width:16px; height:16px; border:2px solid rgba(255,255,255,.45); border-top-color:#fff; border-radius:50%; animation:qkSpin .8s linear infinite; }
+  @media (prefers-reduced-motion: reduce) { .prev-foot button[aria-busy="true"]::before { animation:none; } }
+  html.prev-toast .dl-toast { bottom:calc(88px + env(safe-area-inset-bottom, 0px)) !important; }      /* above the button, not over it */
+  html.dark .prev-foot { background:#1E293B !important; border-top-color:#334155 !important; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

@@ -5170,7 +5170,7 @@
     var t = new Date(), iso = t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate());
     var d = addDays(iso, 14);
     fillMap(root, receiptMap({name:'Juan Dela Cruz', contact:'0917 123 4567', address:'Quezon City', invoiceNo:(CFG.settings.invoicePrefix || 'INV#') + t.getFullYear() + '-00001',
-      dpDate:iso, bookingFee:5000, downPayment:1500, balance:3500, mode:'GCash', checkIn:d + 'T08:00', checkOut:d + 'T17:00', pax:8, marketer:'Ana',roomsIncluded:'Rooms 1 and 2',extraField1:'Sample detail',extraField2:'',extraField3:''}));
+      dpDate:iso, bookingFee:5000, downPayment:1500, balance:3800, mode:'GCash', bookType:'day', resort:shown.name, checkIn:d + 'T08:00', checkOut:d + 'T17:00', pax:8, marketer:'Ana',roomsIncluded:'Rooms 1 and 2',extraField1:'Sample detail',extraField2:'',extraField3:''}));
     var rows = [{name:'Extra item', p:300, d:'per item', q:1, on:true}, {name:'Another item', p:500, d:'', q:1, on:false}, {name:'Wi-Fi', p:0, d:'Free', q:1, on:true}, {name:'Pool access', p:0, d:'Free', q:1, on:true}];
     renderReceiptFees(root, rows); setFeeCell(root, rows, '');
     return root;
@@ -5184,6 +5184,28 @@
     var w = $('prevWrap').clientWidth || 700, s = Math.min(1, w / 800);
     $('prevScaler').style.transform = 'scale(' + s + ')';
     $('prevWrap').style.height = (root.offsetHeight * s) + 'px';
+  }
+
+  // update 96: the preview as a picture, drawn by the same code as a guest's receipt, with the settings now in the editor (saved or not)
+  function prevFile_(name) {
+    var s = String(name || ''); if (s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return (s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'Resort') + '-Receipt-Preview.png';
+  }
+  function downloadPreview_() {
+    var root = $('prevScaler').firstElementChild, b = $('btnPrevDl'); if (!root || b.disabled) return;
+    var name = $('re_name').value.trim() || 'Sample Resort';
+    var busy = function(on){
+      b.disabled = on; $('prevTpl').disabled = on; b.setAttribute('aria-busy', on ? 'true' : 'false');
+      $('btnPrevDlT').textContent = on ? 'Preparing your receipt...' : 'Download Preview Receipt';
+    };
+    var told = function(msg, kind){ var h = document.documentElement; h.classList.add('prev-toast'); clearTimeout(told.t); told.t = setTimeout(function(){ h.classList.remove('prev-toast'); }, 4600); notify(msg, kind); };
+    busy(true);
+    setTimeout(function(){                                     // lets the button show its loading state first
+      Promise.resolve().then(function(){ return receiptPng_(root, 'preview', name); })
+        .then(function(r){ return DL.save(r.blob, prevFile_(name)); })
+        .then(function(s){ busy(false); told(s && s.where === 'folder' ? 'Preview receipt downloaded to ' + s.folder + '.' : 'Preview receipt downloaded.'); })
+        .catch(function(e){ busy(false); var m = (e && e.message) || String(e); if (!/canceled/i.test(m)) told('The preview could not be downloaded: ' + m, 'err'); });
+    }, 60);
   }
 
   /* ---------- financial report ---------- */
@@ -6189,6 +6211,7 @@
   $('btnPubQrX').addEventListener('click', function () { $('pubQrBg').style.display = 'none'; });
   $('btnPubQrDl').addEventListener('click', function () { var p = PUB.saved; $('pubQrCanvas').toBlob(function (b) { if (b) DL.save(b, p + '-qr-code.png'); }, 'image/png'); });
   $('btnResPreview').addEventListener('click', showPreview);
+  $('btnPrevDl').addEventListener('click', downloadPreview_);
   $('re_tableLayout').addEventListener('click', function(e){
     var btn = e.target.closest('[data-layout-move]'); if (!btn || btn.disabled) return;
     moveTableLayoutField(btn.getAttribute('data-layout-for'), Number(btn.getAttribute('data-layout-move')));
