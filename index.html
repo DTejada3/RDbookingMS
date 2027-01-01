@@ -60,7 +60,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="/app.css?v=ad49ec7766">
+<link rel="stylesheet" href="/app.css?v=8ffcc080c0">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -841,6 +841,7 @@
     <h2>Resort</h2>
     <label>Select resort to book *</label>
     <select id="resort"></select>
+    <div class="rl-box" id="resLockBox" role="status" hidden></div>
 
     <h2>Invoice</h2>
     <label id="lbl_invoice">Invoice No.</label>
@@ -980,6 +981,7 @@
     </div>
     <div class="mv-chips" id="calMvChips" role="group" aria-label="Resort colours. Tap a resort to hide or show it on this device." hidden></div>
     <div class="cal-pub" id="calPub" hidden></div>
+    <div class="rl-box" id="calLock" role="status" hidden></div>
     <div class="cal-msg" id="calMsg"></div>
     <div class="list" style="padding:0 0 4px"><div class="cal-grid" id="calGrid"></div></div>
     <div class="cal-legend" id="calLeg">
@@ -1635,7 +1637,7 @@
   </div>
 </div>
 
-<script src="/app.js?v=1393d7eb45"></script>
+<script src="/app.js?v=fbb83b4317"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

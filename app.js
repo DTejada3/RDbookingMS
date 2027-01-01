@@ -281,6 +281,56 @@
   var CFG = {settings: {businessName: 'Resort Booking System', currency: '₱', invoicePrefix: 'INV#', agentEnabled: true, agentOptions: [20, 15, 10], agentDefault: 20}, resorts: []};
   var RESORTS = {};          // resort name -> its settings
   var CUR = '₱';        // currency symbol
+  /* ---------- update 99: booking access per resort ----------
+   * The provider can switch one resort off. The server (Code 87) sends resLocks {resort: {t: badge, w: note}} with the
+   * settings, the Dashboard and every refresh, and refuses writes for it. Here it is only shown: that resort is read-only. */
+  var LOCKS = {};
+  var LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  function lockOf_(n) { return Object.prototype.hasOwnProperty.call(LOCKS, n) ? LOCKS[n] : null; }
+  function lockBadge_(n) { var l = lockOf_(n); return l ? ' <span class="rl-b">' + LOCK_SVG + esc(l.t) + '</span>' : ''; }
+  function lockTxt_(n) { var l = lockOf_(n); return (l.w ? l.w.replace(/[.\s]+$/, '') + '. ' : '') + 'Bookings for ' + n + ' are read-only. Your data is safe' + ((CFG.resorts || []).length > 1 ? ', and your other resorts work as usual' : '') + '. Contact your provider to restore access.'; }
+  function lockFill_(box, n, lead) { var l = n ? lockOf_(n) : null; if (!box) return; box.hidden = !l; box.innerHTML = l ? LOCK_SVG + '<div><b>' + esc(l.t) + '</b>' + (lead || '') + esc(lockTxt_(n)) + '</div>' : ''; }
+  function lockStop_(n) { var l = lockOf_(n); if (l) notify(n + ': ' + l.t + '. ' + lockTxt_(n), 'err'); return !!l; }
+  function lockInert_(el, on) { el.classList.toggle('rl-in', on); if (on) el.setAttribute('inert', ''); else el.removeAttribute('inert'); }
+  function locksSet_(o) {      // undefined = an older server: nothing changes
+    if (!o || typeof o !== 'object' || JSON.stringify(o) === JSON.stringify(LOCKS)) return;
+    LOCKS = o; if (CFG) CFG.resLocks = o;
+    if (CFG_READY) locksPaint_();
+  }
+  function locksPaint_() {
+    var all = CFG.resorts.map(function(r){ return r.name; }), act = CFG.resorts.filter(function(r){ return r.active; }).map(function(r){ return r.name; });
+    if (!act.length) act = all;
+    fillSelect('resort', act, false); fillSelect('qdResort', act, false); fillSelect('calResort', all, false); fillSelect('admResort', all, false);
+    syncSaveLock_(); calPubSync_(); if (calModel && calModel.multi) $('calMvChips').innerHTML = MV.chipsHtml(calModel);
+    renderBanner();
+    if ($('modalBg').style.display === 'flex') renderUpcoming();
+    if (CLOSED.length && $('clList').innerHTML) renderClosed();
+    if ($('alBg').style.display === 'flex') renderAlerts();
+    renderResortList(); ADMS.lock(); OFF.unlock();
+  }
+  var formLocked_ = false;
+  function lockForm_() {      // the booking form of a switched-off resort: shown, not editable (the resort can still be changed)
+    var n = $('resort').value, on = !!lockOf_(n), box = $('resLockBox');
+    lockFill_(box, n);
+    if (!on && !formLocked_) return on;
+    formLocked_ = on;
+    for (var el = box.nextElementSibling; el; el = el.nextElementSibling) if (!el.classList.contains('btns') && el.id !== 'status') lockInert_(el, on);
+    ['btnDownload', 'btnSaveChanges'].forEach(function(id){
+      var b = $(id), was = b.getAttribute('data-rl-t');
+      if (on && was === null) { b.setAttribute('data-rl-t', b.innerHTML); b.textContent = 'Booking is locked'; }
+      else if (!on && was !== null) { b.innerHTML = was; b.removeAttribute('data-rl-t'); }
+    });
+    return on;
+  }
+  function lockCal_() {
+    var box = $('calLock'), g = $('calGrid'); if (!box || !g) return;
+    if (MV.live()) {
+      var ns = Object.keys(LOCKS).filter(function(n){ return RESORTS[n]; }); g.classList.remove('rl-dim'); box.hidden = !ns.length;
+      box.innerHTML = ns.length ? LOCK_SVG + '<div><b>Booking access is off</b>' + ns.map(function(n){ return esc(n) + ': ' + esc(LOCKS[n].t); }).join('<br>') + '<br>These bookings are read-only. Your other resorts work as usual.</div>' : '';
+      return;
+    }
+    var v = $('calResort').value; lockFill_(box, v); g.classList.toggle('rl-dim', !!lockOf_(v));
+  }
   var CFG_READY = false;
 
   function esc(t){ var d = document.createElement('div'); d.textContent = (t === null || t === undefined) ? '' : String(t); return d.innerHTML; }
@@ -880,7 +930,8 @@
   /* ---------- load the settings and use them everywhere ---------- */
   function fillSelect(id, names, withAll, allLabel) {
     var el = $(id), cur = el.value, h = withAll ? '<option value="">' + allLabel + '</option>' : '';
-    names.forEach(function(n){ h += '<option>' + esc(n) + '</option>'; });
+    var lk = /^(resort|qdResort|calResort|admResort)$/.test(id);      // update 99: the value stays the plain name
+    names.forEach(function(n){ var l = lk ? lockOf_(n) : null; h += '<option' + (l ? ' value="' + attr(n) + '">' + esc(n + ' (' + l.t + ')') : '>' + esc(n)) + '</option>'; });
     el.innerHTML = h;
     if (names.indexOf(cur) > -1 || (withAll && cur === '')) el.value = cur;
   }
@@ -1001,6 +1052,7 @@
     RESORTS = {};
     cfg.resorts.forEach(function(r){ RESORTS[r.name] = r; });
     DEFAULT_RESORT = cfg.defaultResort || (cfg.resorts[0] && cfg.resorts[0].name) || '';
+    locksSet_(cfg.resLocks || {}); LOCKS = cfg.resLocks || {};      // update 99
     fillResortSelects(); buildAgentOptions(); applyBusinessText(); buildModeOptions(); buildTypeOptions();
     if ($('resort').value) { applyResortUI(); mountReceipt($('receipt'), $('resort').value); }
     CFG_READY = true;
@@ -1009,6 +1061,7 @@
     calPubSync_();      // update 66
     renderUpcomingSummary(); renderBanner(); renderClientReferral(LIC && LIC.referral);
     loadPendingImages_(cfg);
+    syncSaveLock_(); ADMS.lock(); OFF.unlock();      // update 99
   }
   /* ---------- first-time setup wizard (6 steps, shown once to a new business) ---------- */
   var WZ = null;
@@ -1533,10 +1586,10 @@
   function conflictBlocks_() { return hasConflict && !datesUnchanged_() && !dblWarn_(); }
   var CONFLICT_MSG = 'These dates overlap another booking at this resort. Change the check-in or check-out before saving.';
   function syncSaveLock_() {
-    var block = conflictBlocks_();
+    var lk = lockForm_(), block = lk || conflictBlocks_();      // update 99: lk
     SAVE_BTNS.forEach(function(id){
       var b = $(id); if (!b) return;
-      if (block) { b.disabled = true; b.title = CONFLICT_MSG; b.setAttribute('data-conflict-lock', '1'); b.classList.add('conflict-locked'); }
+      if (block) { b.disabled = true; b.title = lk ? 'Booking is locked' : CONFLICT_MSG; b.setAttribute('data-conflict-lock', '1'); b.classList.add('conflict-locked'); }
       else if (b.getAttribute('data-conflict-lock')) { b.removeAttribute('data-conflict-lock'); b.title = ''; b.classList.remove('conflict-locked'); if (!saving) b.disabled = false; }
     });
   }
@@ -1582,20 +1635,20 @@
     }
     box.innerHTML = rows.map(function(r){
       var b = r.b, canceled = (b.status === 'Canceled');
-      var c = overlaps(b);
+      var c = overlaps(b), dis = lockOf_(b.resort || DEFAULT_RESORT) ? ' disabled' : '';      // update 99: dis
       var pay = canceled ? '<span class="badge canceled">Canceled</span>'
         : (b.balance > 0
             ? '<span class="badge pending">Pending balance: ' + esc(peso(b.balance)) + '</span>'
             : '<span class="badge paid">Fully paid</span>');
-      return '<div class="bk' + (canceled ? ' canceled' : (c ? ' conflict' : '')) + '"><b>' + esc(b.name) + '</b><span class="chip">' + esc(b.resort || DEFAULT_RESORT) + '</span>' + pay + rvBadge_(b.invoiceNo, b.proofs, b.name) +
+      return '<div class="bk' + (canceled ? ' canceled' : (c ? ' conflict' : '')) + '"><b>' + esc(b.name) + '</b><span class="chip">' + esc(b.resort || DEFAULT_RESORT) + '</span>' + lockBadge_(b.resort || DEFAULT_RESORT) + pay + rvBadge_(b.invoiceNo, b.proofs, b.name) +
         (c ? '<span class="tag">Overlaps your dates</span>' : '') +
         '<div class="dt">In: ' + esc(fmtDateTime(b.checkIn.replace(' ','T'))) + '</div>' +
         '<div class="dt">Out: ' + esc(fmtDateTime(b.checkOut.replace(' ','T'))) + '</div>' +
         (b.bookType ? '<div class="dt">Type: ' + esc(bookingTypeName(b)) + '</div>' : '') + '<div class="dt">' + esc(b.invoiceNo) + (b.pax ? ' &middot; ' + esc(b.pax) + ' pax' : '') + '</div>' +
         (b.notes ? '<div class="up-notes"><b>Notes:</b> ' + esc(b.notes) + '</div>' : '') +
         '<div class="actions">' +
-          (canceled ? '' : '<button type="button" class="btn-regen" data-i="' + r.i + '">Regenerate Receipt</button><button type="button" class="btn-edit" data-i="' + r.i + '">Modify</button><button type="button" class="btn-cancel" data-i="' + r.i + '">Cancel Booking</button>') +
-          '<button type="button" class="btn-delperm" data-i="' + r.i + '">Delete</button></div></div>';
+          (canceled ? '' : '<button type="button" class="btn-regen" data-i="' + r.i + '">Regenerate Receipt</button><button type="button" class="btn-edit"' + dis + ' data-i="' + r.i + '">Modify</button><button type="button" class="btn-cancel"' + dis + ' data-i="' + r.i + '">Cancel Booking</button>') +
+          '<button type="button" class="btn-delperm"' + dis + ' data-i="' + r.i + '">Delete</button></div></div>';
     }).join('');
   }
   var pendingDelete = null;
@@ -2780,7 +2833,7 @@
     function chipsHtml(M) {
       return '<span class="mv-lh">Resort colours</span>' + M.chips.map(function(n, i){
         var r = M.R[n] || info(n, null, M.ord);
-        return '<button type="button" class="mv-chip" data-mvi="' + i + '" aria-pressed="' + !M.off[n] + '" title="' + ea((M.off[n] ? 'Show ' : 'Hide ') + n + ' on this device') + '"><i style="background:' + r.c + '"></i>' + esc(n) + '</button>';
+        return '<button type="button" class="mv-chip" data-mvi="' + i + '" aria-pressed="' + !M.off[n] + '" title="' + ea((M.off[n] ? 'Show ' : 'Hide ') + n + ' on this device') + '"><i style="background:' + r.c + '"></i>' + esc(n) + (!M.pin && lockOf_(n) ? '<span class="rl-i" title="' + ea(lockOf_(n).t) + '">' + LOCK_SVG + '</span>' : '') + '</button>';
       }).join('');
     }
     function keyHtml(M) {
@@ -3149,6 +3202,7 @@
       })
       .withFailureHandler(function(e){
         if (TOKEN !== session || authFail(e)) return;
+        if (/^Booking access for /.test(e.message)) loadDashboard(true);      // update 99: switched off since the app was opened
         if (/overlap/i.test(e.message)) { markMissing(['checkIn', 'checkOut']); loadUpcoming(); }     // someone else booked these dates first
         if (OFF.isNet(e) && OFF.canOff()) { done('No internet: the booking was not saved. Choose "Yes, Start Offline Booking" to save it on this phone, then save again.', 'err'); return; }      // update 78
         done('Could not save: ' + e.message, 'err');
@@ -3578,7 +3632,7 @@
       rows.map(function(b){
         return '<tr class="cl-row" data-inv="' + esc(b.invoiceNo) + '"><td class="cl-inv">' + esc(b.invoiceNo) + rvBadge_(b.invoiceNo, b.proofs, b.name, true) + (b.reopened ? '<span class="cl-tag">Reopened</span>' : b.balanceDue ? '<span class="cl-tag">Balance due ' + esc(peso(b.balance || 0)) + '</span>' : '') + '</td><td>' + esc(b.name) + '</td><td class="cl-hide">' + esc(b.resort) + '</td>' +
           '<td class="cl-hide">' + esc(b.bookType ? bookingTypeName(b) : (b.typeName || '')) + '</td><td>' + esc(clDateText_(b.checkIn)) + '</td><td class="cl-hide">' + esc(clDateText_(b.checkOut)) + '</td>' +
-          '<td><button class="ghost cl-ed-btn" type="button" data-inv="' + esc(b.invoiceNo) + '">Edit</button></td></tr>';
+          (lockOf_(b.resort) ? '<td>' + lockBadge_(b.resort) + ' ' : '<td>') + '<button class="ghost cl-ed-btn" type="button"' + (lockOf_(b.resort) ? ' disabled' : '') + ' data-inv="' + esc(b.invoiceNo) + '">Edit</button></td></tr>';
       }).join('') + '</tbody></table>';
   }
   function sendClosedCode(again) {
@@ -3724,9 +3778,9 @@
       box.innerHTML = list.map(function(g){
         var due = g.balance > 0.004;
         return '<div class="gb"><div class="tagline">Guest in-house now</div>' +
-          '<span class="who">' + esc(g.name) + '</span><span class="chip2">' + esc(g.resort) + '</span>' +
+          '<span class="who">' + esc(g.name) + '</span><span class="chip2">' + esc(g.resort) + '</span>' + lockBadge_(g.resort) +
           '<span class="meta">Check-out: <b>' + esc(coText(g.checkOut)) + '</b></span><span class="sp"></span>' +
-          (due ? '<span class="meta">Balance: <b>' + esc(peso(g.balance)) + '</b></span><button type="button" data-settle="' + attr(g.invoiceNo) + '">Confirm balance paid</button>'
+          (due ? '<span class="meta">Balance: <b>' + esc(peso(g.balance)) + '</b></span><button type="button"' + (lockOf_(g.resort) ? ' disabled' : '') + ' data-settle="' + attr(g.invoiceNo) + '">Confirm balance paid</button>'
                : '<span class="paidtag">&#10003; Fully paid</span>') + '</div>';
       }).join('');
       box.style.display = 'block'; return;
@@ -3737,8 +3791,8 @@
       return '<div class="gb' + (due ? ' due' : '') + '"><div class="gb-top"><span class="tagline">Guest in-house now</span>' +
         (due ? '<span class="gb-pill am">Balance ' + esc(peso(g.balance)) + '</span>' : '<span class="gb-pill em">&#10003; Fully paid</span>') + '</div>' +
         '<span class="who">' + esc(g.name) + '</span>' +
-        '<span class="meta">' + esc(g.resort) + ' &middot; Check-out: <b>' + esc(coText(g.checkOut)) + '</b></span>' +
-        '<div class="gb-acts">' + (due ? '<button type="button" class="gb-main" data-settle="' + attr(g.invoiceNo) + '">Settle balance</button>' : '') +
+        '<span class="meta">' + esc(g.resort) + ' &middot; Check-out: <b>' + esc(coText(g.checkOut)) + '</b></span>' + lockBadge_(g.resort) +
+        '<div class="gb-acts">' + (due ? '<button type="button" class="gb-main"' + (lockOf_(g.resort) ? ' disabled' : '') + ' data-settle="' + attr(g.invoiceNo) + '">Settle balance</button>' : '') +
         '<button type="button" data-send="' + attr(g.invoiceNo) + '">Send receipt</button></div></div>';
     }).join('') + '</div>';
     box.style.display = 'block';
@@ -3752,14 +3806,14 @@
   }
   function renderAlerts() {
     var box = $('alList'), list = DASH.alerts || [];
-    $('btnMarkAllPaid').disabled = !list.some(function(b){ return !b.settledOn; });
+    $('btnMarkAllPaid').disabled = !list.some(function(b){ return !b.settledOn && !lockOf_(b.resort); });
     if (!list.length) { box.innerHTML = '<div class="empty">All clear. No ended bookings need attention.</div>'; return; }
     box.innerHTML = list.map(function(b){
-      var due = b.balance > 0.004;
+      var due = b.balance > 0.004, lk = !!lockOf_(b.resort), dis = lk ? ' disabled' : '';      // update 99: lk, dis
       var xl = (b.extras || []).map(function(x){
         return '<li>' + esc(x.d) + ': ' + esc(peso(x.a)) + (x.on ? ' <span style="color:#8a9a9f">(' + esc(x.on) + ')</span>' : '') + '</li>';
       }).join('');
-      return '<div class="bk al' + (due ? '' : ' paid') + '" data-inv="' + attr(b.invoiceNo) + '"><b>' + esc(b.name) + '</b><span class="chip">' + esc(b.resort) + '</span>' +
+      return '<div class="bk al' + (due ? '' : ' paid') + '" data-inv="' + attr(b.invoiceNo) + '"><b>' + esc(b.name) + '</b><span class="chip">' + esc(b.resort) + '</span>' + lockBadge_(b.resort) +
         (due ? '<span class="badge pending">Balance due: ' + esc(peso(b.balance)) + '</span>' : '<span class="badge paid">Fully paid</span>') +
         (b.manual ? '<div class="dt as-note">Automatic settlement is off for this resort. Confirm it when everything is paid.</div>' : '') +      // update 87
         '<div class="dt">' + esc(b.invoiceNo) + (b.pax ? ' &middot; ' + esc(b.pax) + ' pax' : '') + '</div>' +
@@ -3767,12 +3821,12 @@
         '<div class="dt">Out: ' + esc(fmtDateTime(b.checkOut.replace(' ', 'T'))) + ' &middot; ended ' + esc(agoText(b.checkOut)) + '</div>' +
         (b.notes ? '<div class="up-notes"><b>Notes:</b> ' + esc(b.notes) + '</div>' : '') +
         (xl ? '<div class="dt"><b>Extra charges logged (' + esc(peso(b.extra)) + '):</b></div><ul class="xl">' + xl + '</ul>' : '') +
-        (!b.extrasLocked && !b.settledOn ? '<div class="xform' + (alOpenInv === b.invoiceNo ? ' on' : '') + '"><div class="row" style="grid-template-columns:1fr 130px">' +
+        (!b.extrasLocked && !b.settledOn ? '<div class="xform' + (alOpenInv === b.invoiceNo && !lk ? ' on' : '') + '"><div class="row" style="grid-template-columns:1fr 130px">' +
           '<div><label>What is the charge for?</label><input type="text" maxlength="80" data-xd placeholder="e.g. Late check-out, broken glass"></div>' +
           '<div><label>Amount</label><input type="number" min="0" step="0.01" inputmode="decimal" data-xa placeholder="0.00"></div></div>' +
           '<div style="text-align:right;margin-top:8px"><button type="button" class="btn-xc" data-xadd style="margin-right:0">Add charge</button></div></div>' : '<div class="dt">Extra charges are locked for this settled booking.</div>') +
-        '<div class="actions">' + (!b.extrasLocked && !b.settledOn ? '<button type="button" class="btn-xc" data-xtoggle>Log extra charge</button>' : '') +
-        '<button type="button" class="btn-pay" data-settle="' + attr(b.invoiceNo) + '">' + (due ? 'Confirm payment received' : 'Confirm fully paid') + '</button></div></div>';
+        '<div class="actions">' + (!b.extrasLocked && !b.settledOn ? '<button type="button" class="btn-xc"' + dis + ' data-xtoggle>Log extra charge</button>' : '') +
+        '<button type="button" class="btn-pay"' + dis + ' data-settle="' + attr(b.invoiceNo) + '">' + (due ? 'Confirm payment received' : 'Confirm fully paid') + '</button></div></div>';
     }).join('');
   }
   function resetDash() {
@@ -3798,6 +3852,7 @@
   var dashLoadedAt = 0, dashReq = 0, sessionLoading = false;
   function applyDashboardData(d) {
     DASH = d || {active:[],alerts:[]}; dashLoadedAt = Date.now();
+    locksSet_(DASH.resLocks);      // update 99
     renderUpcomingSummary(); renderBanner(); renderBell();
     OFF.keep();      // update 93
   }
@@ -3836,7 +3891,7 @@
     $('alBg').style.display = 'flex';
   }
   function askSettle(inv) {
-    var b = findDash(inv); if (!b) return;
+    var b = findDash(inv); if (!b || lockStop_(b.resort)) return;      // update 99
     var due = b.balance > 0.004;
     pendingSettle = {inv: inv, amount: b.balance, name: b.name};
     $('stlTitle').textContent = 'Confirm payment'; $('btnStlGo').textContent = 'Yes, fully paid';
@@ -3848,7 +3903,7 @@
     $('stlBg').style.display = 'flex';
   }
   function askSettleAll() {
-    var list = (DASH.alerts || []).filter(function(b){ return !b.settledOn; });
+    var list = (DASH.alerts || []).filter(function(b){ return !b.settledOn && !lockOf_(b.resort); });      // update 99: a switched-off resort is left out
     if (!list.length) return;
     var amount = list.reduce(function(sum,b){ return sum + (Number(b.balance) || 0); },0);
     pendingSettle = {bulk:true,amount:amount,items:list.map(function(b){ return {invoiceNo:b.invoiceNo,balance:Number(b.balance)||0,snapshot:b.snapshot,rowNumber:b.rowNumber}; })};
@@ -4156,7 +4211,7 @@
       // ---- Per resort
       R.appendChild(el('div', 'as-rbar',
         '<div class="as-pills" role="tablist" aria-label="Resort" id="asPills"></div>' +
-        '<div class="as-ed"><span class="as-b as-br" data-asr id="asEdB"></span><span class="as-edt">Changes here affect only this resort.</span><button type="button" class="ghost as-copy" id="asCopy">⧉ Copy settings…</button></div>'));
+        '<div class="as-ed"><span class="as-b as-br" data-asr id="asEdB"></span><span class="as-edt">Changes here affect only this resort.</span><button type="button" class="ghost as-copy" id="asCopy">⧉ Copy settings…</button></div><div class="rl-box" id="asLock" role="status" hidden></div>'));
       R.appendChild($('resEdMsg'));
       var g = edGroups(), gk = function(n){ return Object.keys(g).filter(function(k){ return k.toLowerCase().indexOf(n.toLowerCase()) === 0; })[0] || n; }, P1 = acc('r-prof', 'Resort profile & identity', 'Name, active, ownership, contact, map, public page', 'r'), P2 = acc('r-rule', 'Booking rules & automation', 'Automatic settlement, double booking, times, numbering, fields', 'r'),
           P3 = acc('r-add', 'Add-ons & amenities', 'Chargeable add-ons and free amenities', 'r'), P4 = acc('r-rcpt', 'Receipts & guest templates', 'Template, colours, terms, field names, preview', 'r');
@@ -4251,11 +4306,18 @@
       var list = (CFG && CFG.resorts) || [];
       $('asPills').innerHTML = list.map(function(r){
         var on = !NEWRES && r.name === SEL, c = (CFG.calView && CFG.calView.rs && CFG.calView.rs[r.name] && CFG.calView.rs[r.name].c) || '';
-        return '<button type="button" role="tab" class="as-pill" data-asp="' + attr(r.name) + '" aria-selected="' + on + '"' + (on ? '' : ' tabindex="-1"') + '>' + (c ? '<i style="background:' + attr(c) + '"></i>' : '') + esc(r.name) + (r.active === false ? ' <small>inactive</small>' : '') + '</button>';
+        return '<button type="button" role="tab" class="as-pill" data-asp="' + attr(r.name) + '" aria-selected="' + on + '"' + (on ? '' : ' tabindex="-1"') + '>' + (c ? '<i style="background:' + attr(c) + '"></i>' : '') + esc(r.name) + (r.active === false ? ' <small>inactive</small>' : '') + lockBadge_(r.name) + '</button>';
       }).join('') + (NEWRES ? '<button type="button" role="tab" class="as-pill" aria-selected="true">New resort</button>' : '') + '<button type="button" class="as-pill add" data-asp="+">+ Add resort</button>';
       var nm = NEWRES ? 'New resort' : SEL;
       Array.prototype.forEach.call(document.querySelectorAll('[data-asr]'), function(b){ b.textContent = 'Per-resort: ' + nm; });
       $('asSegR').textContent = nm; $('asCopy').hidden = NEWRES || list.length < 2; $('asDel').parentNode.hidden = NEWRES;
+      lockR_();
+    }
+    function lockR_() {      // update 99: the settings of a switched-off resort can be read, not changed
+      var n = NEWRES ? '' : SEL, on = !!(n && lockOf_(n));
+      lockFill_($('asLock'), n, 'Settings are locked. ');
+      Array.prototype.forEach.call(document.querySelectorAll('#asR .as-in'), function(x){ lockInert_(x, on); });
+      if (on && resDirty()) { ['res', 'times', 'fees'].forEach(function(k){ delete DIRTY[k]; }); bar(); }
     }
     function select(n) {
       var ns = names();
@@ -4350,7 +4412,8 @@
     var COPY_RULES = ['autoSettle', 'dblWarn', 'optional', 'hide', 'custom', 'invoiceMode'];
     function copyOpen() {
       if (resDirty()) { notify('Save or discard your changes to ' + SEL + ' first.', 'err'); return; }
-      var others = names().filter(function(n){ return n !== SEL; });
+      var others = names().filter(function(n){ return n !== SEL && !lockOf_(n); });      // update 99: not to a switched-off resort
+      if (!others.length) { notify('There is no other resort to copy to right now.', 'err'); return; }
       sheet(true, 'Copy settings from ' + SEL,
         '<p class="adm-hint">Pick the resorts to copy to, then what to copy. A resort’s own name, logo, photo, contacts, map, public page, ownership and invoice prefix and next number are never copied.</p>' +
         '<p class="as-shh">Copy to</p><div class="as-tochips">' + others.map(function(n){ return '<button type="button" class="as-pill" aria-pressed="false" data-cpto="' + attr(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' +
@@ -4458,7 +4521,7 @@
       if (Q) search();
     }
     function saved(n) { NEWRES = false; if (n) { SEL = n; ls(LS_RES, n); } }      // after Save resort (a new or renamed resort stays selected)
-    return { after: after, saved: saved, inline: function(){ return built; }, mark: mark, bar: bar, chime: chime, smallFill: smallFill, dev: devLabel, saveAll: saveAll };
+    return { lock: function(){ if (built) pills(); }, after: after, saved: saved, inline: function(){ return built; }, mark: mark, bar: bar, chime: chime, smallFill: smallFill, dev: devLabel, saveAll: saveAll };
   })();
   // update 88: the account switches (Settings sheet, server update 80) that change how the app looks or behaves
   function asOpt_(id) { var e = $(id); return e && !e.disabled ? e.checked : undefined; }      // update 88: left out = kept by the server
@@ -4543,18 +4606,18 @@
   function asSwitch_(r) {
     if (!('autoSettle' in r)) return '';
     var on = r.autoSettle !== false, n = esc(r.name).replace(/"/g, '&quot;');
-    return '<label class="as-sw"><input type="checkbox" class="rdsw" role="switch" aria-checked="' + on + '" data-as="' + n + '"' + (on ? ' checked' : '') + ' aria-label="Automatic settlement for ' + n + '"><span>Automatic settlement</span></label>' +
+    return '<label class="as-sw"><input type="checkbox" class="rdsw" role="switch" aria-checked="' + on + '"' + (lockOf_(r.name) ? ' disabled' : '') + ' data-as="' + n + '"' + (on ? ' checked' : '') + ' aria-label="Automatic settlement for ' + n + '"><span>Automatic settlement</span></label>' +
       '<div class="dt as-h">' + (on ? 'On: a fully paid booking is settled 48 hours after check-out.' : 'Off: ended bookings wait in the ended bookings list (bell) until you confirm them.') + '</div>';
   }
   function renderResortList() {
     $('resList').innerHTML = CFG.resorts.map(function(r){
       return '<div class="res-row"><div class="res-logo">' + logoHTML(r) + '</div>' +
         '<div class="res-info"><b>' + esc(r.name) + '</b> <span class="chip">' + esc(rcName_(r.style)) + '</span> ' +
-        '<span class="badge ' + (r.active ? 'paid' : 'canceled') + '">' + (r.active ? 'Active' : 'Inactive') + '</span>' + pubChip_(r.name) +
+        '<span class="badge ' + (r.active ? 'paid' : 'canceled') + '">' + (r.active ? 'Active' : 'Inactive') + '</span>' + lockBadge_(r.name) + pubChip_(r.name) +
         '<div class="dt">' + esc([r.contactPerson, r.phone].filter(Boolean).join(' / ') || 'No contact set') + '</div><div class="dt">' + esc(r.address || '') + '</div>' +
         '<div class="dt">' + esc(ownershipText(r)) + '</div>' + asSwitch_(r) + '</div>' +
         '<div class="res-btns"><button type="button" class="btn-edit" data-edit="' + esc(r.name).replace(/"/g, '&quot;') + '">Edit</button>' +
-        '<button type="button" class="btn-cancel" data-del="' + esc(r.name).replace(/"/g, '&quot;') + '">Delete</button></div></div>';
+        '<button type="button" class="btn-cancel"' + (lockOf_(r.name) ? ' disabled' : '') + ' data-del="' + esc(r.name).replace(/"/g, '&quot;') + '">Delete</button></div></div>';
     }).join('') || '<div class="empty">No resorts yet.</div>';
   }
 
@@ -5142,6 +5205,7 @@
     el.hidden = !u; el.setAttribute('data-r', u ? r.resort : '');
   }
   function calPubSync_() {
+    lockCal_();      // update 99
     var el = $('calPub'), sel = $('calResort'); if (!el || !sel) return;
     if (MV.live()) { el.hidden = true; return; }      // update 86
     var u = pubLink_(sel.value);
@@ -6138,7 +6202,7 @@
   $('mnClosed').addEventListener('click', function(){ if (needCfg()) return; menuNote(''); openClosed(); });
   $('btnClBack').addEventListener('click', function(){ showScreen('menu'); });
   $('clSearch').addEventListener('input', deb_(renderClosed, 150));      // update 93
-  $('clList').addEventListener('click', function(e){ var t = e.target.closest && e.target.closest('[data-inv]'); if (t) startClosedEdit(t.getAttribute('data-inv')); });
+  $('clList').addEventListener('click', function(e){ var t = e.target.closest && e.target.closest('[data-inv]'); if (t && CLOSED.some(function(b){ return b.invoiceNo === t.getAttribute('data-inv') && lockStop_(b.resort); })) return; if (t) startClosedEdit(t.getAttribute('data-inv')); });
   $('btnClOtpX').addEventListener('click', closedOtpBack); $('btnClOtpBack').addEventListener('click', closedOtpBack);
   $('btnClOtpResend').addEventListener('click', function(){ sendClosedCode(true); });
   $('btnClOtpGo').addEventListener('click', closedVerify);
@@ -7649,7 +7713,10 @@
     if (r && r.ok && !r.enabled) { box.hidden = true; pcPubSync_(null); pcRemember_(r, year, month); return; }
     if (!r || !r.ok) { $('pcStatus').textContent = r && r.busy ? 'Please wait a minute, then refresh. You can still sign in below.' : 'Calendar unavailable. Refresh to try again, or sign in below.'; return; }
     try {
-      $('pcStatus').textContent = ''; $('pcResort').innerHTML = r.resorts.map(function(nm){return '<option>' + esc(nm) + '</option>';}).join(''); $('pcResort').value = r.resort;
+      $('pcStatus').textContent = ''; $('pcResort').innerHTML = r.resorts.map(function(nm){return '<option value="' + attr(nm) + '">' + esc(nm) + ((r.off || []).indexOf(nm) >= 0 ? ' (Not available)' : '') + '</option>';}).join(''); $('pcResort').value = r.resort;
+      var poff = (r.off || []).filter(function(n){ return (r.multi && r.multi.on) || n === r.resort; });      // update 99: marked without the reason
+      if (poff.length) $('pcStatus').textContent = (r.multi && r.multi.on ? poff.join(', ') + ': not' : 'Not') + ' accepting bookings right now.';
+      $('pcGrid').classList.toggle('rl-dim', poff.length > 0 && !(r.multi && r.multi.on));
       $('pcHeading').textContent = r.business ? r.business + ' · Booking calendar' : 'Booking calendar'; bizSave_(r.business);
       var pmv = !!(r.multi && r.multi.on);      // update 86: Calendar Multi View
       $('pcResort').hidden = pmv; $('pcMvChips').hidden = !pmv; $('pcLegend').classList.toggle('mvon', pmv); $('pcGrid').classList.toggle('mv-grid', pmv);
@@ -8388,9 +8455,12 @@
       setStatus('Editing an offline booking. Save it again to keep the changes.', '');
     }
     function formReset() { editCid = ''; }
+    // update 99: a booking for a switched-off resort stays here until access is back (q.hold: asked again after 15 minutes at the earliest)
+    function sendable(q) { return q.k === LKEY && q.st !== 'bad' && !lockOf_(q.resort) && !(q.hold > Date.now()); }
+    function unlock() { if (!queue.length) return; queue.forEach(function(q){ if (!lockOf_(q.resort)) q.hold = 0; }); paint(); setTimeout(sync, 1500); }
     function sync() {
       if (syncing || on || !realTok_() || PROVIDER || navigator.onLine === false || !(window.google && google.script)) return;
-      var wait = queue.filter(function(q){ return q.k === LKEY && q.st !== 'bad'; }); if (!wait.length) return;
+      var wait = queue.filter(sendable); if (!wait.length) return;
       var batch = wait[0].d.proof ? [wait[0]] : wait.filter(function(q){ return !q.d.proof; }).slice(0, 10);
       var tok = TOKEN, d = dev(); if (!d) return;
       syncing = true; paint();
@@ -8400,13 +8470,15 @@
         (r.results || []).forEach(function(x){
           var q = queue.filter(function(z){ return z.cid === x.cid; })[0]; if (!q) return;
           if (x.ok) { SYNC_N.ok++; if (x.conflict) SYNC_N.conf++; jobs.push(del(q.cid)); }
+          else if (x.locked) { SYNC_N.lock++; q.hold = Date.now() + 900000; }
           else { SYNC_N.bad++; q.st = 'bad'; q.msg = x.message || 'Could not save this booking.'; jobs.push(tx(QS, 'readwrite', function(s){ return s.put(q); }).catch(function(){})); }
         });
         if (Array.isArray(r.conflicts)) setConf(r.conflicts);
+        var hold = SYNC_N.lock; SYNC_N.lock = 0; if (hold) { setTimeout(function(){ locksSet_(r.resLocks); }, 0); notify(hold + (hold === 1 ? ' offline booking stays' : ' offline bookings stay') + ' on this phone until booking access is back.'); }
         Promise.all(jobs).then(function(){
           syncing = false; paint();
-          if (queue.some(function(q){ return q.st !== 'bad'; })) { setTimeout(sync, 300); return; }
-          var n = SYNC_N; SYNC_N = { ok: 0, conf: 0, bad: 0 };
+          if (queue.some(sendable)) { setTimeout(sync, 300); return; }
+          var n = SYNC_N; SYNC_N = { ok: 0, conf: 0, bad: 0, lock: 0 };
           if (n.ok || n.bad) {
             var look = n.conf + n.bad;
             notify('Back online. ' + n.ok + (n.ok === 1 ? ' offline booking' : ' offline bookings') + ' synced' + (look ? ', ' + look + (look === 1 ? ' needs' : ' need') + ' a look.' : '.'), look ? 'err' : '');
@@ -8415,7 +8487,7 @@
         });
       }).withFailureHandler(function(e){ syncing = false; paint(); if (tok === TOKEN && !isNet(e)) authFail(e); }).syncOfflineBookings(tok, d, batch.map(function(q){ return { cid: q.cid, at: q.at, d: q.d }; }));
     }
-    var SYNC_N = { ok: 0, conf: 0, bad: 0 };
+    var SYNC_N = { ok: 0, conf: 0, bad: 0, lock: 0 };
     setInterval(function(){ if (queue.length) sync(); }, 60000);
     window.addEventListener('online', function(){ setTimeout(on ? ping : sync, 800); });
     window.addEventListener('offline', function(){ if (TOKEN || isShown_($('pinScreen'))) ask('offline'); });
@@ -8456,7 +8528,7 @@
       $('offQSync').hidden = on || !mine.length || !realTok_();
       $('offQList').innerHTML = mine.length ? mine.map(function(q){
         return '<div class="oq-it' + (q.st === 'bad' ? ' bad' : '') + '"><div><b>' + esc(q.name || 'Guest') + '</b> · ' + esc(q.inv || 'Provisional') + '<br><span>' + esc(q.resort || '') + ' · ' + esc(dt(q.d.checkIn)) + ' to ' + esc(dt(q.d.checkOut)) + '</span>' +
-          '<div class="oq-st">' + (q.st === 'bad' ? 'Needs a look: ' + esc(q.msg) : 'Waiting to sync') + '</div></div>' +
+          '<div class="oq-st">' + (q.st === 'bad' ? 'Needs a look: ' + esc(q.msg) : lockOf_(q.resort) || q.hold > Date.now() ? 'Waiting until booking access is back' : 'Waiting to sync') + '</div></div>' +
           '<div class="oq-b"><button type="button" data-oq-r="' + attr(q.cid) + '">Receipt</button><button type="button" data-oq-e="' + attr(q.cid) + '">Edit</button><button type="button" class="oq-del" data-oq-d="' + attr(q.cid) + '">Remove</button></div></div>';
       }).join('') : '<p class="oq-none">Nothing is waiting to sync.</p>';
     }
@@ -8489,7 +8561,7 @@
       $('offNew').onclick = function(){ openForm(); };
       $('offWait').onclick = qOpen;
       $('btnOffQX').onclick = function(){ $('offQBg').style.display = 'none'; };
-      $('offQSync').onclick = function(){ queue.forEach(function(q){ if (q.st === 'bad') q.st = 'wait'; }); sync(); };
+      $('offQSync').onclick = function(){ queue.forEach(function(q){ if (q.st === 'bad') q.st = 'wait'; q.hold = 0; }); sync(); };
       $('btnOffBlkNew').onclick = function(){ blkClose(); if (TOKEN) openForm(); };
       $('btnOffBlkTry').onclick = function(){ notify('Checking the connection...'); ping(); };
       $('btnOffBlkBack').onclick = blkClose;
@@ -8502,7 +8574,7 @@
       isOn: function(){ return on; }, isNet: isNet, canOff: canOff, ask: ask, down: down, up: up, slow: slow, slowDone: slowDone,
       keep: keep, prep: prep, fresh: function(){ fromSnap = false; up(); }, setConf: setConf, confDay: confDay, pinSet: pinSet, pinForget: pinForget, pinMode: pinMode,
       pinUnlock: pinUnlock, notePin: function(p){ lastPin = String(p || ''); }, saveOffline: saveOffline, formReset: formReset,
-      sync: sync, load: load, paint: paint, editing: function(){ return editCid; },
+      sync: sync, unlock: unlock, load: load, paint: paint, editing: function(){ return editCid; },
       quickSnap: quickSnap, applySnap: applySnap,      // update 93
       ready: function(){ return readyP || new Promise(function(r){ document.addEventListener('DOMContentLoaded', function(){ setTimeout(function(){ (readyP || Promise.resolve()).then(r, r); }, 0); }); }); }      // the copy is read once the page is wired (DOMContentLoaded)
     };

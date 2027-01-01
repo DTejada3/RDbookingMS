@@ -1897,6 +1897,16 @@
   html.dark #dlRetry button { background:#fff !important; color:#9F1239 !important; }
   html.prev-toast #dlRetry { bottom:calc(88px + env(safe-area-inset-bottom, 0px)); }
   @media (max-width:959px) { html.has-nav #dlRetry { bottom:calc(80px + env(safe-area-inset-bottom, 0px)); } html.has-nav.prev-toast #dlRetry { bottom:calc(88px + env(safe-area-inset-bottom, 0px)); } }
+  /* UPDATE 99: a resort whose booking access is switched off by the provider; both looks */
+  .rl-b { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:#FEF3C7; color:#92400E; font-size:12px; font-weight:700; line-height:1.5; white-space:nowrap; vertical-align:middle; }
+  .rl-b svg, .rl-i svg { width:12px; height:12px; flex:none; } .rl-i { display:inline-flex; margin-left:4px; color:#92400E; }
+  .rl-box { display:flex; gap:10px; margin:10px 0; padding:12px 14px; border:1px solid #F59E0B; border-radius:12px; background:#FFFBEB; color:#78350F; font-size:14px; line-height:1.5; text-align:left; }
+  .rl-box[hidden] { display:none; } .rl-box > svg { width:20px; height:20px; flex:none; margin-top:1px; } .rl-box b { display:block; } .rl-box > div { min-width:0; overflow-wrap:anywhere; }
+  #calLock { margin:8px 18px; }
+  .rl-in { opacity:.55; pointer-events:none; } .cal-grid.rl-dim { opacity:.5; filter:grayscale(1); }
+  .bk .actions button:disabled, .gb button:disabled, .cl-ed-btn:disabled, .res-btns button:disabled { opacity:.45; cursor:not-allowed; }
+  html.dark .rl-box { background:#3A2A0A !important; border-color:#B45309 !important; color:#FDE68A !important; } html.dark .rl-box b { color:#FDE68A !important; }
+  html.dark .rl-b { background:#451A03 !important; color:#FDE68A !important; } html.dark .rl-i { color:#FBBF24 !important; }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

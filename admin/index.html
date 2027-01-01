@@ -553,6 +553,17 @@
   html.dark .sw.sw span, html.dark .tsw.tsw i { background:#CBD5E1; } html.dark .sw.sw input:checked + span, html.dark .tsw.tsw input:checked + i { background:#2DD4BF; }
   html.dark .sw.sw span:after, html.dark .tsw.tsw i::after { background:#fff; }
   html.dark input.swi.swi.swi:focus-visible, html.dark .sw.sw input:focus-visible + span, html.dark .tsw.tsw input:focus-visible + i { outline-color:#5EEAD4; }
+  /* Admin 22: booking access per resort */
+  .ra { border:1px solid var(--line); border-radius:12px; margin:0 0 12px; overflow:hidden; }
+  .ra-h { padding:8px 12px; background:var(--sl); font-size:12.5px; font-weight:700; }
+  .ra-r { padding:10px 12px; border-top:1px solid var(--line); }
+  .ra-t { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:34px; }
+  .ra-t b { display:block; overflow-wrap:anywhere; } .ra-t small { color:var(--muted); font-size:12.5px; } .ra-t > span { min-width:0; }
+  .ra-t .sw { flex:none; position:relative; } .ra-t .sw::after { content:''; position:absolute; inset:-10px; }
+  .ra-w { margin-top:8px; padding:10px; border-radius:10px; background:var(--warn-bg); } .ra-w p { margin:0 0 6px; font-size:12.5px; font-weight:700; color:var(--warn); }
+  .ra-c { display:flex; flex-wrap:wrap; gap:8px; } .ra-c button { min-height:40px; padding:6px 14px; border:1px solid var(--field-line); border-radius:999px; background:var(--card); color:var(--ink); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+  .ra-c button[aria-pressed="true"] { border-color:var(--warn); box-shadow:inset 0 0 0 1px var(--warn); color:var(--warn); } .ra-c button:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+  .ra-o { display:flex; gap:8px; margin-top:8px; } .ra-o input { flex:1; min-width:0; min-height:44px; font-size:16px; } .ra-o .btn { min-height:44px; }
   @media (prefers-reduced-motion:reduce) { input.swi.swi.swi, .sw.sw span, .sw.sw span:after, .tsw.tsw i, .tsw.tsw i::after { transition:none; } }
 </style>
 </head>
@@ -2004,6 +2015,49 @@
       return '<div' + (p.isVoid ? ' class="void"' : '') + '><span>' + esc(nice(p.date)) + ' &middot; ' + esc(p.tier) + (p.periods > 1 ? ' &times; ' + p.periods : '') + (p.pending && !p.isVoid ? ' &middot; pending' : '') + '</span><span>' + esc(money(p.amount)) + '</span></div>';
     }).join('') + '</div>';
   }
+  /* ---------- update 22: booking access per resort (Resort Owners). The reason is what the owner's app shows. ---------- */
+  var RA_WHY = ['Pending payment', 'Not approved yet'], RA_OPEN = {};
+  function raOn(c) { return !isMk(c) && !!c.resortAccess; }      // an older server sends no resortAccess: only the names, as before
+  function raList(c) {      // the resorts by name, plus a switched-off one that is no longer in the owner's list (so it can be switched on again)
+    var m = c.resortAccess || {}, seen = {}, out = (c.resortNames || []).map(function (n) { seen[n.toLowerCase()] = 1; return { n: n, off: m[n.toLowerCase()] || null }; });
+    Object.keys(m).forEach(function (k) { if (!seen[k]) out.push({ n: m[k].n, off: m[k], gone: true }); });
+    return out;
+  }
+  function raHtml(c) {
+    var list = raOn(c) ? raList(c) : []; if (!list.length) return '';
+    var k = esc(c.key), inc = incOf(c), lim = resortLimit(c);
+    return '<div class="ra" role="group" aria-label="Booking access per resort"><div class="ra-h">Booking access per resort</div>' + list.map(function (r, i) {
+      var n = esc(r.n), at = ' data-rk="' + k + '" data-rn="' + n + '"', w = r.off ? r.off.w : '', oth = r.off && (RA_OPEN[c.key + '|' + r.n] || RA_WHY.indexOf(w) < 0);
+      return '<div class="ra-r"><div class="ra-t"><span><b>' + n + '</b><small>' + (r.gone ? 'Not in the owner\'s list now' : lim === null || i < inc ? 'Included in the plan' : 'Extra resort') + '. Booking Access: ' + (r.off ? 'Disabled' : 'Active') + '</small></span>' +
+        '<label class="sw"><input type="checkbox" role="switch" aria-checked="' + !r.off + '" data-ra="1"' + at + (r.off ? '' : ' checked') + ' aria-label="Booking access for ' + n + '"><span></span></label></div>' +
+        (r.off ? '<div class="ra-w"><p>Reason shown to the owner</p><div class="ra-c">' + RA_WHY.map(function (x) { return '<button type="button" data-raw="' + x + '"' + at + ' aria-pressed="' + (!oth && w === x) + '">' + x + '</button>'; }).join('') +
+          '<button type="button" data-raw=""' + at + ' aria-pressed="' + !!oth + '">Other reason</button></div>' +
+          (oth ? '<div class="ra-o"><input type="text" maxlength="80" data-rai="1"' + at + ' aria-label="Reason" placeholder="Type a short reason" value="' + (RA_WHY.indexOf(w) < 0 ? esc(w) : '') + '"><button type="button" class="btn sm pri" data-ras="1"' + at + '>Save</button></div>' : '') + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  function raSave(key, name, on, why, msg) {
+    delete RA_OPEN[key + '|' + name];
+    call('adminSetResortAccess', [key, name, on, why || ''], function () { toast(msg); raPush(key); }, '', function () { setTimeout(render, 0); });
+  }
+  function raPush(key) {      // the owner's app reads the change now; if it can't, it follows with its own 15-minute check
+    var c = byKey(key); if (!c || !c.sheetId) return;
+    quiet('adminBookingTool', ['resAccess', key], function (r) {
+      if (r.changed) quiet('adminGetAll', [qrMem().id], function (v) { if (v.clients) load(v); }, function () {});      // a resort was added or renamed since the last sign-in
+    }, function () { toast('Saved. The owner\'s app could not be reached now; it follows within about 15 minutes.', true); });
+  }
+  function raClick(b) {
+    var key = b.getAttribute('data-rk'), name = b.getAttribute('data-rn');
+    if (b.hasAttribute('data-ras')) { raType(b.parentNode.querySelector('input')); return; }
+    var w = b.getAttribute('data-raw');
+    if (w) { if (b.getAttribute('aria-pressed') !== 'true') raSave(key, name, false, w, 'Reason saved'); return; }
+    RA_OPEN[key + '|' + name] = 1; render();
+    Array.prototype.forEach.call(document.querySelectorAll('#list [data-rai]'), function (i) { if (i.getAttribute('data-rk') === key && i.getAttribute('data-rn') === name) i.focus(); });
+  }
+  function raType(i) {
+    var w = i.value.replace(/\s+/g, ' ').trim();
+    if (!w) { toast('Type a short reason first.', true); i.focus(); return; }
+    raSave(i.getAttribute('data-rk'), i.getAttribute('data-rn'), false, w, 'Reason saved');
+  }
   function cardHTML(c) {
     var k = esc(c.key), open = !!OPEN[c.key], pr = totalOf(c, c.tier), lim = resortLimit(c), names = c.resortNames || [];
     var ec = c.lifetime ? '' : c.status === 'expired' || c.daysLeft < 0 ? 'ro' : c.daysLeft <= 7 ? 'am' : '';
@@ -2014,7 +2068,8 @@
     var xr = c.extraResorts || 0, inc = incOf(c);      // update 8: a Marketer's plan has its own resort count
     var resorts = (lim === null ? names.length + ' (unlimited, no extra charge)' : names.length ? names.length + ' of ' + lim : 'Limit ' + lim) +
       (xr && lim !== null ? ' <span class="em">(' + inc + ' + ' + xr + ' extra' + (isMk(c) ? (c.extraPerPeriod ? ': +' + esc(money(c.extraPerPeriod)) + ' ' + PERIOD[c.tier] : '') : extraOf(c, c.tier) ? ': +' + esc(money(extraOf(c, c.tier))) : (c.tier === 'Lifetime' && extraFee() ? ': +' + esc(money(extraFee() * xr)) + ' per month' : '')) + ')</span>' : '') +
-      (names.length ? '<div class="em">' + names.map(esc).join(', ') + '</div>' : '<div class="em">Names arrive with the next direct sign-in.</div>');
+      (raOn(c) && Object.keys(c.resortAccess).length ? '<span>, ' + Object.keys(c.resortAccess).length + ' with booking access off</span>' : '') +      // update 22
+      (names.length ? (raOn(c) ? '' : '<div class="em">' + names.map(esc).join(', ') + '</div>') : '<div class="em">Names arrive with the next direct sign-in.</div>');
     var act = c.activity || null, actCls = act && act.status === 'active' ? 'b-ok' : act && act.status === 'risk' ? 'b-bad' : act && act.status === 'rare' ? 'b-warn' : 'b-off';
     var price = c.tier === 'Demo' && !pr ? 'Free' : pr ? esc(money(pr)) + ' ' + PERIOD[c.tier] : 'No price set';
     return '<div class="cc' + (open ? ' open' : '') + '" data-card="' + k + '">' +
@@ -2032,7 +2087,7 @@
         '<dt>Referral code</dt><dd>' + (refLine(c) || '<span class="em">None</span>') + '</dd>' +
         '<dt>Last sign-in</dt><dd>' + (c.directLogin ? esc(c.directLogin) : '<span class="em">Not recorded yet</span>') + (act ? ' <span class="badge ' + actCls + '">' + esc(act.label) + '</span>' : '') + '</dd>' +
         '<dt>License key</dt><dd><span class="badge b-code" data-copy="' + k + '" title="Click to copy">' + k + '</span></dd>' +
-      '</dl>' + histHTML(c) +
+      '</dl>' + raHtml(c) + histHTML(c) +
       '<div class="qa"><button class="btn sm pri" data-pay="' + k + '" type="button">Renew / extend</button>' +
         '<button class="btn sm" data-edit="' + k + '" type="button">Change plan</button>' +
         (c.sheetId ? '<button class="btn sm" data-dash="' + k + '" type="button" title="Open this client\'s booking app without their PIN">Open dashboard</button>' : '') +
@@ -3008,7 +3063,7 @@
   $('pq').addEventListener('input', renderMoney);
   $('btnAdd').addEventListener('click', function () { openEdit(null); });
   $('btnPayNew').addEventListener('click', function () { openPay(null); });
-  $('list').addEventListener('keydown', function (e) { var i = e.target; if (e.key === 'Enter' && i && i.hasAttribute && i.hasAttribute('data-mlin')) { e.preventDefault(); mlSave(i.getAttribute('data-mlin')); } });      // update 9
+  $('list').addEventListener('keydown', function (e) { var i = e.target; if (e.key === 'Enter' && i && i.hasAttribute && i.hasAttribute('data-rai')) { e.preventDefault(); raType(i); return; } if (e.key === 'Enter' && i && i.hasAttribute && i.hasAttribute('data-mlin')) { e.preventDefault(); mlSave(i.getAttribute('data-mlin')); } });      // update 9
   $('list').addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
     var tg = b.getAttribute('data-tog');
@@ -3017,6 +3072,7 @@
       var card = b.closest('.cc'); if (card) card.classList.toggle('open', !!OPEN[tg]); b.setAttribute('aria-expanded', !!OPEN[tg]);
       return;
     }
+    if (b.hasAttribute('data-raw') || b.hasAttribute('data-ras')) { raClick(b); return; }      // update 22
     if (b.hasAttribute('data-mlload')) { mlLoad(b.getAttribute('data-mlload')); return; }      // update 9
     if (b.hasAttribute('data-mlsave')) { mlSave(b.getAttribute('data-mlsave')); return; }
     if (b.hasAttribute('data-mrload')) { mrLoad(b.getAttribute('data-mrload')); return; }      // update 10
@@ -3036,6 +3092,11 @@
     else if (b.hasAttribute('data-dash')) openDash(c); else if (b.hasAttribute('data-loginlink')) copyClientLoginLink(c); else openEdit(c);
   });
   $('list').addEventListener('change', function (e) {
+    if (e.target.hasAttribute && e.target.hasAttribute('data-ra')) {      // update 22: booking access of one resort
+      var rn = e.target.getAttribute('data-rn'), ro = e.target.checked;
+      raSave(e.target.getAttribute('data-rk'), rn, ro, '', 'Booking access ' + (ro ? 'on' : 'off') + ' for ' + rn);
+      return;
+    }
     var k = e.target.getAttribute && e.target.getAttribute('data-acc'); if (!k) return;
     var on = e.target.checked, c = byKey(k);
     call('adminSetAccess', [k, on], function () { toast((c ? c.name + ': ' : '') + 'access turned ' + (on ? 'on' : 'off') + '. The app follows within about 10 minutes.'); });

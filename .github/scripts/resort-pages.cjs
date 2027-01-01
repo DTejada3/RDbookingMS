@@ -38,7 +38,8 @@ if (!API || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) throw new Er
 const TEMPLATE = fs.readFileSync(path.join(ROOT, '404.html'), 'utf8');
 if (!/<!--RD-META-->[\s\S]*<!--\/RD-META-->/.test(TEMPLATE)) throw new Error('404.html has no <!--RD-META--> block');
 const TPL_HASH = crypto.createHash('sha256').update(TEMPLATE).digest('hex').slice(0, 16);
-const RP_TPL = TPL_HASH + '-r3';      // r3 (2026-12-28): the page carries the resort's contacts and booking types      // r2 (2026-12-23): full link tags on the resort pages
+const RP_TPL = TPL_HASH + '-r4';      // r4 (2027-01-02): a resort whose booking access is off (closed)
+//       r3 (2026-12-28): the page carries the resort's contacts and booking types      // r2 (2026-12-23): full link tags on the resort pages
 const MK_TPL = TPL_HASH + '-m5';      // m5 (2026-12-23): the address in the tags ends with / (without it Facebook saw a circular redirect)
 //      // m4 (2026-12-20): the page data (seed.json) is written into the page as window.RD_MK_SEED
 //        // marketer pages: tag layout of 2026-12-11 (a new layout rewrites every page; m3 = og:updated_time, Booking App update 59)
@@ -100,6 +101,7 @@ function picTags(file) {
 // 2026-12-28 (speed): what the page can show before the server answers. Only what the owner chose to show, and no booked dates.
 function pageInfo(r) {
   const c = r.contacts || {}, s = (v, n) => String(v == null ? '' : v).slice(0, n);
+  if (r.closed) return { resort: s(r.resort, 80), desc: '', c1: s(r.c1, 9), closed: true, contacts: {}, types: [] };      // booking access switched off by the provider: no contacts in the page
   return { resort: s(r.resort, 80), desc: s(r.desc, 200), c1: s(r.c1, 9),
     contacts: { phone: s(c.phone, 60), xph: (Array.isArray(c.xph) ? c.xph : []).slice(0, 5).map(x => s(x, 60)), wa: s(c.wa, 60), vb: s(c.vb, 60), msgr: s(c.msgr, 300), email: s(c.email, 200), addr: s(c.addr, 300), map: s(c.map, 400) },
     types: (Array.isArray(r.types) ? r.types : []).slice(0, 8).map(t => ({ k: s(t.k, 20), n: s(t.n, 80), i: s(t.i, 5), o: s(t.o, 5), d: Number(t.d) || 0, on: t.on !== false })) };

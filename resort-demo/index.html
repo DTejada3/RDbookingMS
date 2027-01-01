@@ -158,6 +158,8 @@
   .chk button { margin-left:6px; min-height:44px; padding:0 10px; border:0; background:none; color:var(--teal); font:inherit; font-weight:700; cursor:pointer; }
   .msg { text-align:center; color:var(--muted); font-size:14px; padding:6px 0; }
   .retry { margin-top:8px; min-height:44px; padding:0 18px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-weight:600; cursor:pointer; }
+  .shut { display:flex; gap:12px; align-items:flex-start; } .shut[hidden] { display:none; } .shut svg { width:26px; height:26px; flex:0 0 auto; color:var(--p); margin-top:1px; } html.dark .shut svg { color:#5eead4; }
+  .shut h2 { font-size:17px; margin:0 0 4px; } .shut p { margin:0; color:var(--muted); font-size:14.5px; }
   .foot { text-align:center; font-size:12.5px; color:var(--muted); margin:18px 12px 0; line-height:1.6; }
   .foot a { color:var(--teal); font-weight:600; text-decoration:none; }
   @media (min-width:600px) { .rp { padding-top:16px; } .hero { border-radius:18px; margin:0 12px; min-height:210px; } }
@@ -182,7 +184,8 @@
     <div class="in"><div class="logo" id="logo" aria-hidden="true"></div>
       <div><h1 id="rName">&nbsp;</h1><p class="ds" id="rDesc"></p></div></div>
   </header>
-  <section class="card" aria-label="Availability calendar">
+  <section class="card shut" id="shutCard" role="status" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><div><h2>Not accepting bookings right now</h2><p>This resort is unavailable for new inquiries. Please check back later.</p></div></section>
+  <section class="card" id="calCard" aria-label="Availability calendar">
     <div class="mnav"><button class="nb" id="prev" type="button" aria-label="Previous month">&#8249;</button>
       <div class="mpick"><select id="mSel" aria-label="Month"></select><select id="ySel" aria-label="Year"></select></div>
       <button class="nb" id="next" type="button" aria-label="Next month">&#8250;</button></div>
@@ -195,7 +198,7 @@
   </section>
   <section class="card sheet" id="sheet" aria-live="polite" hidden></section>
   <section class="card" id="contactCard"><h2 style="font-size:16px;margin:0" id="ctH">Contact the Resort</h2><p class="hint2">Tap a date on the calendar to see which booking types are still open.</p><div id="contactAll"></div></section>
-  <p class="foot">Dates update as bookings are made. Prices and bookings are arranged with the resort.<br>
+  <p class="foot"><span id="rpFoot">Dates update as bookings are made. Prices and bookings are arranged with the resort.<br></span>
     Calendar by <a href="/">RD Booking</a> &middot; <a href="/privacy.html">Privacy</a></p>
 </div>
 
@@ -319,7 +322,8 @@
       done = true; if (cur !== c) return;
       if (r && r.ok === false) return missed(old, r.message);      // busy, or a bad range: not "this page isn't available"
       if (!r || !r.found) { keepDrop(); return notFound(); }
-      if (!FRESH) { setup(r); FRESH = true; }
+      if (!FRESH || r.closed || (INFO && INFO.closed)) { setup(r); FRESH = true; }
+      if (r.closed) { keepDrop(); MONTHS = {}; note(''); return; }
       if (k === monthKey(first)) keepSave(k, r);
       note(''); draw(c, r);
       if (sel) details(sel, r, holOf(r, sel), true);      // a date opened from the older copy: shown again from the fresh answer
@@ -341,13 +345,16 @@
     $('days').innerHTML = '<div class="msg" style="grid-column:1/-1">' + esc(msg || 'Something went wrong.') + '<br><button class="retry" type="button" id="retry">Try again</button></div>';
     $('retry').onclick = function () { show(cur); };
   }
+  // 2027-01-02: the provider switched this resort's booking access off: no calendar, no contacts
+  function shut(on) { $('shutCard').hidden = !on; $('calCard').hidden = on; if (on) clearSel(); $('contactCard').hidden = on || !!sel; $('rpFoot').hidden = on; }
   function setup(r, early) {      // early = this device's copy or the page's own details: the date stays the device's
     INFO = r; if (!early) today = r.today;
+    shut(r.closed === true);
     var p = mainColor(r.c1); document.documentElement.style.setProperty('--p', p);
     var tm = document.querySelector('meta[name=theme-color]'); if (tm) tm.content = p;
     $('rName').textContent = r.resort; $('rDesc').textContent = r.desc || '';
     if (!(PG && PG.logo)) $('logo').textContent = initials(r.resort);
-    document.title = r.resort + ' - open dates';
+    document.title = r.resort + (r.closed ? '' : ' - open dates');
     if (!ASKED && !(PG && PG.photo) && (r.hasPhoto || r.hasLogo)) { ASKED = true; api('getResortPagePhotos', [slug]).then(function (x) { if (x && x.found) { setPhoto(x.photo); if (!(PG && PG.logo)) setLogo(x.logo); } }).catch(function () {}); }
     var all = contactsHTML(r.resort, '');
     $('contactAll').innerHTML = all;
