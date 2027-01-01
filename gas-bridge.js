@@ -71,7 +71,7 @@
       else if (window.console) console.error(err);
     }
     if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API)) {
-      fail(makeError('The app is not connected yet: put the Booking App /exec link in config.js.', 'ConfigError'));
+      fail(makeError('The app did not finish loading. Close it, check your internet connection, then open it again.', 'ConfigError'));
       return;
     }
     var undef = [];
@@ -96,7 +96,7 @@
       try { o = JSON.parse(r.text); } catch (e) { o = null; }
       if (!o || typeof o !== 'object') {
         if (/<html|<!doctype/i.test(r.text)) {
-          throw makeError('The booking server answered with a web page instead of data. Check that the Booking App is deployed with "Who has access: Anyone" and that config.js has the current /exec link.', 'ServerError');
+          throw makeError('The booking server answered with a web page instead of data. Check that the Booking App is deployed with "Who has access: Anyone" and that config.js had the current /exec link when update-web.cjs was last run.', 'ServerError');
         }
         throw makeError('Unexpected answer from the booking server (HTTP ' + r.status + '). Please try again.', 'ServerError');
       }

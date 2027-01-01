@@ -12,8 +12,8 @@
  *  - 2026-12-12 (Index 78, offline bookings): the receipt maker (html2canvas) is saved at install, so an offline
  *    booking can make its receipt even if the app was never used to make one before.
  */
-const BUILD = 'd2fead6149';
-const ASSETS = ["./","app.css?v=cfea6e9ee6","app.js?v=ba9bf76cc2","gas-bridge.js?v=c805f9ae85","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
+const BUILD = 'ec83e18456';
+const ASSETS = ["./","app.css?v=cfea6e9ee6","app.js?v=ba9bf76cc2","gas-bridge.js?v=cce85aae61","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
 const CACHE = 'rdb-' + BUILD;
 const RUNTIME = 'rdb-runtime';
 const H2C = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';      // Index 78
@@ -36,13 +36,17 @@ function pageKey(url) { return /\/(index\.html)?$/.test(url.pathname) ? './' : u
 function networkFirst(request, key, timeoutMs) {
   return new Promise(resolve => {
     let settled = false;
-    const fallback = () => caches.match(key, { ignoreSearch: true }).then(r => r || caches.match('./'));
+    const nav = request.mode === 'navigate';                          // 2027-01-01: the app page only stands in for a page, never for a script or picture
+    const fallback = () => caches.match(key, { ignoreSearch: true }).then(r => r || (nav ? caches.match('./') : undefined));
     const timer = timeoutMs ? setTimeout(() => {
       fallback().then(r => { if (r && !settled) { settled = true; resolve(r); } });
     }, timeoutMs) : null;
     fetch(request).then(res => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
-      if (!settled) { settled = true; clearTimeout(timer); resolve(res); }
+      if (settled) return;
+      // 2027-01-01: a passing website error (5xx, 429) gives way to the saved copy
+      if (res && (res.status >= 500 || res.status === 429)) return fallback().then(r => { if (!settled) { settled = true; clearTimeout(timer); resolve(r || res); } });
+      settled = true; clearTimeout(timer); resolve(res);
     }).catch(() => {
       fallback().then(r => { if (!settled) { settled = true; clearTimeout(timer); resolve(r || Response.error()); } });
     });
