@@ -12,8 +12,8 @@
  *  - 2026-12-12 (Index 78, offline bookings): the receipt maker (html2canvas) is saved at install, so an offline
  *    booking can make its receipt even if the app was never used to make one before.
  */
-const BUILD = 'ec83e18456';
-const ASSETS = ["./","app.css?v=cfea6e9ee6","app.js?v=ba9bf76cc2","gas-bridge.js?v=cce85aae61","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
+const BUILD = 'ff073fd12c';
+const ASSETS = ["./","app.css?v=ad49ec7766","app.js?v=86d3bc85c2","gas-bridge.js?v=cce85aae61","config.js","terms.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon-32.png"];
 const CACHE = 'rdb-' + BUILD;
 const RUNTIME = 'rdb-runtime';
 const H2C = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';      // Index 78

@@ -1876,6 +1876,27 @@
   @media (prefers-reduced-motion: reduce) { .prev-foot button[aria-busy="true"]::before { animation:none; } }
   html.prev-toast .dl-toast { bottom:calc(88px + env(safe-area-inset-bottom, 0px)) !important; }      /* above the button, not over it */
   html.dark .prev-foot { background:#1E293B !important; border-top-color:#334155 !important; }
+  /* UPDATE 97: one loading screen for every download (the DLO module), and the red "Try again" message; both looks */
+  #dlOv { position:fixed; inset:0; z-index:100000; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(8,38,36,.58); opacity:0; visibility:hidden; transition:opacity .16s; touch-action:none; overscroll-behavior:contain; cursor:progress; outline:none; }
+  #dlOv.on { opacity:1; visibility:visible; }
+  .dlo-card { width:min(280px,86vw); box-sizing:border-box; padding:26px 20px 22px; border-radius:18px; background:#fff; color:#0F172A; text-align:center; box-shadow:0 18px 50px rgba(0,0,0,.3); }
+  .dlo-ring { position:relative; width:68px; height:68px; margin:0 auto 14px; }
+  .dlo-ring i { position:absolute; inset:0; box-sizing:border-box; border-radius:50%; border:5px solid #CCEBE7; border-top-color:#0F766E; will-change:transform; animation:dloSpin .9s linear infinite; }      /* transform only: keeps turning while the picture is drawn */
+  .dlo-ring svg { position:absolute; left:20px; top:20px; width:28px; height:28px; color:#0F766E; }
+  .dlo-card strong { display:block; font-size:18px; line-height:1.35; }
+  .dlo-card span { display:block; margin-top:2px; font-size:14px; color:#475569; }
+  @keyframes dloSpin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .dlo-ring i { animation-duration:2.4s; } }
+  #dlRetry { position:fixed; left:50%; bottom:calc(22px + env(safe-area-inset-bottom, 0px)); z-index:9300; display:flex; align-items:center; gap:12px; width:min(460px, calc(100vw - 24px)); box-sizing:border-box; min-height:56px; padding:8px 8px 8px 16px; border-radius:14px; background:#9F1239; color:#fff; font-size:15px; line-height:1.35; box-shadow:0 8px 28px rgba(0,0,0,.3); transform:translateX(-50%); }
+  #dlRetry[hidden] { display:none; }
+  #dlRetry div { flex:1; min-width:0; overflow-wrap:anywhere; }
+  #dlRetry b { display:block; }
+  #dlRetry small { display:block; font-size:13px; }
+  #dlRetry button { flex:none; width:auto; min-height:44px; margin:0; padding:0 14px; border:0; border-radius:10px; background:#fff; color:#9F1239; font-size:15px; font-weight:700; }
+  html.dark #dlRetry { background:#9F1239 !important; color:#fff !important; }
+  html.dark #dlRetry button { background:#fff !important; color:#9F1239 !important; }
+  html.prev-toast #dlRetry { bottom:calc(88px + env(safe-area-inset-bottom, 0px)); }
+  @media (max-width:959px) { html.has-nav #dlRetry { bottom:calc(80px + env(safe-area-inset-bottom, 0px)); } html.has-nav.prev-toast #dlRetry { bottom:calc(88px + env(safe-area-inset-bottom, 0px)); } }
   #ui-theme-start {}
 
   /* ================= UPDATE 39: MODERN TROPICAL HOSPITALITY THEME =================

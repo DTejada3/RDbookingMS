@@ -60,7 +60,7 @@
     addEventListener('load', function () { setTimeout(function () { load().catch(function () {}); }, 2500); });
   })();
 </script>
-<link rel="stylesheet" href="/app.css?v=cfea6e9ee6">
+<link rel="stylesheet" href="/app.css?v=ad49ec7766">
 <script>
   /* ---------- DARK MODE (update 44) ----------
    * The sun/moon button beside the bell switches it; the choice is kept on this device (localStorage rd_dark = '1').
@@ -1050,6 +1050,8 @@
   </div>
 </div>
 <div class="dl-toast" id="dlToast" role="status" aria-live="polite"></div>
+<div id="dlRetry" role="alert" hidden><div><b id="dlRetryT"></b><small id="dlRetryS"></small></div><button type="button" id="btnDlRetry">Try again</button></div>
+<div id="dlOv" role="alertdialog" aria-modal="true" aria-labelledby="dlOvT" aria-describedby="dlOvS" tabindex="-1"><div class="dlo-card"><div class="dlo-ring" aria-hidden="true"><i></i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></div><strong id="dlOvT">Preparing download...</strong><span id="dlOvS"></span></div></div>
 
 <div class="modal-bg" id="clOtpBg" style="z-index:90">
   <div class="modal cl-otp" role="dialog" aria-labelledby="clOtpTitle">
@@ -1633,7 +1635,7 @@
   </div>
 </div>
 
-<script src="/app.js?v=ba9bf76cc2"></script>
+<script src="/app.js?v=86d3bc85c2"></script>
 <script>
   // Install-as-app and fast repeat visits (sw.js). Skipped on plain http except localhost testing.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

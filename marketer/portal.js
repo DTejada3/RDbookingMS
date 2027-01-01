@@ -1168,7 +1168,18 @@
   };
   $('qrX').onclick = function () { $('qrBg').hidden = true; };
   $('qrBg').onclick = function (e) { if (e.target === this) this.hidden = true; };
-  $('qrDl').onclick = function () { var a = document.createElement('a'); a.href = qrData; a.download = 'QR - ' + D.profile.slug + '.png'; document.body.appendChild(a); a.click(); a.remove(); };
+  /* 2027-01-01: the same download loading screen as the Booking App */
+  var dlBusy = false;
+  $('qrDl').onclick = function () {
+    if (dlBusy) return; dlBusy = true;
+    $('dlOvS').textContent = 'QR code'; $('dlOv').classList.add('on'); try { $('dlOv').focus({ preventScroll: true }); } catch (e) {}
+    setTimeout(function () {
+      var ok = true;
+      try { var a = document.createElement('a'); a.href = qrData; a.download = 'QR - ' + D.profile.slug + '.png'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { ok = false; }
+      dlBusy = false; $('dlOv').classList.remove('on'); toast(ok ? 'QR code downloaded.' : 'The download did not finish. Please try again.');
+    }, 500);
+  };
+  document.addEventListener('keydown', function (e) { if (dlBusy) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
   /* ---------- resorts list ---------- */
   function count(r) { var n = 0; (r.sec || []).forEach(function (s) { n += (s.p || []).length; }); return n; }
@@ -1849,7 +1860,7 @@
       if (!armed) return;
       var sid = e.state && typeof e.state.mk === 'number' ? e.state.mk : 0;
       if (pend) { pend--; if (!pend) { clearTimeout(pendT); settle(); } return; }
-      if (LD.on()) { history.pushState({ mk: STEPS.length ? STEPS[STEPS.length - 1].id : 1 }, ''); return; }      // busy: Back waits
+      if (LD.on() || dlBusy) { history.pushState({ mk: STEPS.length ? STEPS[STEPS.length - 1].id : 1 }, ''); return; }      // busy: Back waits
       if (exiting) { if (sid > 0) history.back(); else leave(); return; }      // Exit: walk down to the page's own entry, then leave
       var top; while ((top = STEPS[STEPS.length - 1]) && top.id > sid) { STEPS.pop(); undo(top); }
       if (sid === 0) { guard = false; if (!$('app').hidden) ask(); }

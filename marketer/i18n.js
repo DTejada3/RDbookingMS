@@ -224,6 +224,9 @@
     'Download': 'I-download',
     'Close': 'Isara',
     'QR code': 'QR code',
+    'Preparing download...': 'Inihahanda ang download...',
+    'QR code downloaded.': 'Na-download na ang QR code.',
+    'The download did not finish. Please try again.': 'Hindi natapos ang download. Subukan ulit.',
     /* my resorts */
     'My resorts': 'Mga resort ko',
     'Create your public link first.': 'Gawin muna ang public link mo.',
