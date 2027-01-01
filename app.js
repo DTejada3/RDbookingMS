@@ -1966,6 +1966,15 @@
     g.restore();
     return H;
   }
+  // update 98: soft rounded corners (see-through outside them) and a thin edge, so the picture looks like a card in a chat
+  function calSoft_(cv) {
+    var g = cv.getContext('2d'), W = cv.width, H = cv.height, r = 48;
+    function card(i) { var a = r - i; g.beginPath(); g.moveTo(r, i); g.arcTo(W - i, i, W - i, H - i, a); g.arcTo(W - i, H - i, i, H - i, a); g.arcTo(i, H - i, i, i, a); g.arcTo(i, i, W - i, i, a); g.closePath(); }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'destination-in'; g.fillStyle = '#000000'; card(0); g.fill();
+    g.globalCompositeOperation = 'source-over'; g.strokeStyle = 'rgba(15,23,42,.22)'; g.lineWidth = 2; card(1); g.stroke();
+    g.restore();
+  }
   // the header's heavy lettering is loaded before the picture is drawn (at most 1.5 s)
   function calFont_() {
     if (!(document.fonts && document.fonts.load)) return Promise.resolve();
@@ -2517,7 +2526,7 @@
   // update 97: the calendar picture of one resort, or of every resort (Multi View), behind the download loading screen
   function calPicture_(model, src) {
     return DLO.run('Calendar picture', function(){
-      return Promise.all([new Promise(function(res){ withLogo(src, res); setTimeout(function(){ res(null); }, 8000); }), calFont_()])
+      return Promise.all([new Promise(function(res){ Promise.resolve(typeof src === 'function' ? src() : src).then(function(s){ withLogo(s, res); }, function(){ res(null); }); setTimeout(function(){ res(null); }, 8000); }), calFont_()])
         .then(function(a){ return model.multi ? MV.image(model, a[0]) : drawCalendarImage(a[0], model); });
     }, function(){ calPicture_(model, src); }).then(function(s){ dlDone_(s, 'Calendar downloaded.'); }, function(){});
   }
@@ -2626,7 +2635,7 @@
       holLines.forEach(function(t, i){ g.fillText(t, pad + 24, ly + 97 + i * 20); });
     }
     var calFile = 'Calendar_' + M.resort.replace(/[^a-z0-9]+/gi, '-') + '_' + M.y + '-' + pad2(M.m + 1) + '.png';
-    return canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, calFile); });
+    calSoft_(cv); return canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, calFile); });
   }
 
   /* ---------- CALENDAR MULTI VIEW (update 86) ----------
@@ -2905,7 +2914,7 @@
       g.fillStyle = '#5b6f75'; g.font = '500 12.5px ' + F;
       g.fillText('Each line is one resort in its colour: a time range for a same-day booking, In and Out for a longer one. No guest details.', pad, ly + lines.length * 24 + 12);
       var file = 'Calendar_All-resorts_' + M.y + '-' + pad2(M.m + 1) + '.png';
-      return canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, file); });
+      calSoft_(cv); return canvasBlob_(cv, 'image/png').then(function(blob){ return DL.save(blob, file); });
     }
     return { PAL: PAL, PAL_N: PAL_N, live: live, remember: remember, wasOn: wasOn, order: order, info: info, initials: initials, toggle: toggle,
              model: model, html: html, chipsHtml: chipsHtml, keyHtml: keyHtml, chipName: chipName, openDay: openDay, image: image, ea: ea };
@@ -7689,7 +7698,18 @@
   }
   $('pcPrev').onclick = function(){pcDate.setMonth(pcDate.getMonth()-1); loadPinCalendar();}; $('pcNext').onclick = function(){pcDate.setMonth(pcDate.getMonth()+1); loadPinCalendar();}; $('pcResort').onchange = loadPinCalendar; $('pcRefresh').onclick = loadPinCalendar;
   $('pcToday').onclick = function(){ var now = new Date(); pcDate = new Date(now.getFullYear(), now.getMonth(), 1); loadPinCalendar(); };
-  $('pcDownload').onclick = function(){ if (pcModel && !pcLoading) calPicture_(pcModel, ''); };
+  $('pcDownload').onclick = function(){ if (pcModel && !pcLoading) calPicture_(pcModel, pcLogo_(pcModel.multi ? '*' : pcModel.resort)); };
+  // update 98: the PIN screen's picture gets its logo when Download is tapped (Code 86); kept until the page closes. None or an older server = no logo
+  var PC_LOGO = {};
+  function pcLogo_(resort) {
+    var key = LKEY, id = key + '|' + resort;
+    return function () {
+      if (PC_LOGO[id] !== undefined) return PC_LOGO[id];
+      return new Promise(function (ok) {
+        google.script.run.withSuccessHandler(function (r) { if (r && r.ok) PC_LOGO[id] = r.logo || ''; ok(r && r.logo || ''); }).withFailureHandler(function () { ok(''); }).getPublicCalendarLogo(key, resort);
+      });
+    };
+  }
   /* ---------- DAY DETAILS: tap a date on either calendar ----------
    * Signed in: guest names, exact times, type, payment status and notes come from getDayDetails.
    * PIN-page calendar (not signed in): only the booked times and types are shown, never guest details. */
